@@ -60,23 +60,8 @@
         ]
       ]
     },
-    "torano_gt": {
-      "name": "Torano GT",
-      "wheel": "wheel_star",
-      "wheel_size": 14,
-      "wheels": [
-        [
-          21,
-          25
-        ],
-        [
-          76,
-          25
-        ]
-      ]
-    },
-    "raiden_gts": {
-      "name": "Raiden GT-S",
+    "kagero_rs": {
+      "name": "Kagero RS",
       "wheel": "wheel_sport",
       "wheel_size": 14,
       "wheels": [
@@ -86,6 +71,21 @@
         ],
         [
           77,
+          25
+        ]
+      ]
+    },
+    "raiden_gts": {
+      "name": "Raiden GT-S",
+      "wheel": "wheel_star",
+      "wheel_size": 14,
+      "wheels": [
+        [
+          21,
+          25
+        ],
+        [
+          76,
           25
         ]
       ]

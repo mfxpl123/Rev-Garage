@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hohmwm0vlbmt"
-path="res://.godot/imported/torano_gt_niebieski.png-ca9126e3c37cdc64e7b71b5e3c412082.ctex"
+uid="uid://bf4ir0rg52u4c"
+path="res://.godot/imported/kagero_rs_niebieski.png-a44dcb3ee8bcea420f8e36779a24496e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cars/torano_gt_niebieski.png"
-dest_files=["res://.godot/imported/torano_gt_niebieski.png-ca9126e3c37cdc64e7b71b5e3c412082.ctex"]
+source_file="res://assets/sprites/cars/kagero_rs_niebieski.png"
+dest_files=["res://.godot/imported/kagero_rs_niebieski.png-a44dcb3ee8bcea420f8e36779a24496e.ctex"]
 
 [params]
 

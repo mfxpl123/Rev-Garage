@@ -4,7 +4,7 @@ Gra mobilna na Androida: retro wyścigi drag w nocnym mieście. Pixel art z wido
 grube czarne obrysy, mocne kolory. Silnik **Godot 4** (GDScript), cały interfejs po polsku.
 
 Wszystkie grafiki są oryginalne i powstają ze skryptu `tools/generate_sprites.py`.
-Auta i marki są fikcyjne (Hayate Kei, Hayate R, Torano GT, Raiden GT-S).
+Auta i marki są fikcyjne (Hayate Kei, Hayate R, Kagero RS, Raiden GT-S).
 
 **Zagraj w przeglądarce (także na iPhonie):** https://mfxpl123.github.io/Rev-Garage/
 

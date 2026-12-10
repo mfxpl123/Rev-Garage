@@ -42,7 +42,7 @@ const SPECS := {
 		"wheel_inertia": 1.8,
 		"shift_time": 0.22,
 	},
-	"torano_gt": {
+	"kagero_rs": {
 		"drive": "FR",
 		"mass": 1480.0,
 		"torque_curve": [[800, 170], [1500, 230], [2500, 330], [3500, 405], [4500, 420],

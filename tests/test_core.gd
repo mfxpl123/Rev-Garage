@@ -70,21 +70,24 @@ func _run() -> void:
 	# Zapis w wersji 1 ze starymi identyfikatorami aut -> nowe nazwy.
 	f = FileAccess.open(TEST_SAVE, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"version": 1,
-		"garage": {"owned": ["mirai_kei", "kazu_s13r", "raijin_rz"], "current": "kazu_s13r",
-			"paint": {"mirai_kei": "niebieski", "kazu_s13r": "zolty"}, "upgrades": {"raijin_rz": {"turbo": 2}}},
+		"garage": {"owned": ["mirai_kei", "kazu_s13r", "raijin_rz", "torano_gt"], "current": "kazu_s13r",
+			"paint": {"mirai_kei": "niebieski", "kazu_s13r": "zolty", "torano_gt": "bialy"},
+			"upgrades": {"raijin_rz": {"turbo": 2}, "torano_gt": {"ecu": 1}}},
 		"progress": {"races": 4, "best_times": {"mirai_kei": 15.9}}}))
 	f.close()
 	gs.load_game()
 	var g: Dictionary = gs.data["garage"]
-	_check(g["owned"] == ["hayate_kei", "hayate_r", "raiden_gts"], "migracja: posiadane auta")
+	_check(g["owned"] == ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"], "migracja: posiadane auta")
 	_check(gs.current_car_id() == "hayate_r", "migracja: bieżące auto")
-	_check(g["paint"] == {"hayate_kei": "niebieski", "hayate_r": "zolty"}, "migracja: lakiery (stary wybór zostaje)")
-	_check(g["upgrades"].has("raiden_gts") and not g["upgrades"].has("raijin_rz"), "migracja: ulepszenia")
+	_check(g["paint"] == {"hayate_kei": "niebieski", "hayate_r": "zolty", "raiden_gts": "bialy"},
+		"migracja: lakiery (stary wybór zostaje)")
+	_check(g["upgrades"].keys() == ["kagero_rs", "raiden_gts"] and int(g["upgrades"]["kagero_rs"]["turbo"]) == 2
+		and int(g["upgrades"]["raiden_gts"]["ecu"]) == 1, "migracja: ulepszenia")
 	_check(gs.best_time("hayate_kei") == 15.9 and int(gs.data["progress"]["races"]) == 4, "migracja: rekordy i postęp")
 	gs.save_game()
 	_check(int(JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE))["version"]) == 2,
 		"migracja: zapis w nowej wersji")
-	for model_id in ["hayate_kei", "hayate_r", "raiden_gts", "torano_gt"]:
+	for model_id in ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]:
 		_check(CarDB.has_model(model_id), "dane auta: %s" % model_id)
 
 	# Uszkodzony plik -> wartości domyślne.
@@ -151,7 +154,7 @@ func _quarter_mile(spec: Dictionary, launch_rpm: float, temp: float) -> Dictiona
 
 func _test_physics() -> void:
 	var ets := {}
-	for model in ["hayate_kei", "hayate_r", "torano_gt", "raiden_gts"]:
+	for model in ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]:
 		_check(CarDB.has_model(model), "dane techniczne: %s" % model)
 		var spec := CarDB.build_spec(model)
 		var car := CarPhysics.new(spec)
@@ -171,8 +174,8 @@ func _test_physics() -> void:
 		_check(spin["sixty"] > best["sixty"], "%s: start z odcięcia wolniej (uślizg)" % model)
 	_check(ets["hayate_kei"] > 14.5 and ets["hayate_kei"] < 17.5, "Hayate Kei: czas 1/4 mili %.2f" % ets["hayate_kei"])
 	_check(ets["raiden_gts"] > 10.5 and ets["raiden_gts"] < 12.8, "Raiden GT-S: czas 1/4 mili %.2f" % ets["raiden_gts"])
-	_check(ets["hayate_kei"] > ets["hayate_r"] and ets["hayate_r"] > ets["torano_gt"]
-		and ets["torano_gt"] > ets["raiden_gts"], "kolejność aut od najwolniejszego")
+	_check(ets["hayate_kei"] > ets["hayate_r"] and ets["hayate_r"] > ets["kagero_rs"]
+		and ets["kagero_rs"] > ets["raiden_gts"], "kolejność aut od najwolniejszego")
 
 	var car := CarPhysics.new(CarDB.build_spec("hayate_kei"))
 	# Wolne obroty na postoju.

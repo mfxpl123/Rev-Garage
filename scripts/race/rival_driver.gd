@@ -7,7 +7,7 @@ extends RefCounted
 ## co 4 poziomy lepszy model, w obrębie modelu rośnie moc, a z każdym poziomem
 ## krótszy czas reakcji, celniejsze obroty startu i zmiany biegów.
 
-const MODELS: Array[String] = ["hayate_kei", "hayate_r", "torano_gt", "raiden_gts"]
+const MODELS: Array[String] = ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]
 const NICKS: Array[String] = [
 	"Nocny Marek", "Turbo Zenek", "Kocur GT", "Szybka Ola", "Kaczor Drift", "Sakura R",
 	"Zygmunt V8", "Lis z Osiedla", "Pani Gaz", "Wiesiek W8", "Kapitan Nitro",

@@ -23,7 +23,7 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 - Rozdzielczość bazowa 480x270, poziomo, skalowanie całkowite, filtr Nearest.
 - Wszystkie grafiki ORYGINALNE.
   - Nie kopiuj grafik, nazw, logo ani układu z istniejących gier.
-  - Żadnych prawdziwych marek aut: tylko fikcyjne modele (obecnie „Hayate Kei”, „Hayate R”, „Torano GT”, „Raiden GT-S”).
+  - Żadnych prawdziwych marek aut: tylko fikcyjne modele (obecnie „Hayate Kei”, „Hayate R”, „Kagero RS”, „Raiden GT-S”).
 - Grafiki generuje skrypt Python + Pillow (`tools/generate_sprites.py`) do `assets/`:
   - auta z boku (ok. 96x32 px, osobne koła do obracania, 4–6 kolorów lakieru);
   - tło miasta nocą (paralaksa);
@@ -177,19 +177,25 @@ Zrzut: `docs/zrzut_wynik.png`.
 - balans rywali i nagród względem cen części (etap 5) i aut (etap 6): teraz co 4 poziomy
   rywal ma lepsze auto, a Hayate Kei bez ulepszeń wygrywa mniej więcej do poziomu 4.
 
-### Zmiana nazw aut po etapie 4 (`fa016f8`)
+### Zmiana nazw aut po etapie 4 (`fa016f8`, poprawka `RENAME_HASH`)
 
 Na prośbę użytkownika; stare nazwy przypominały prawdziwe auta („Mirai” to model istniejącej
 marki, „S13” to kod nadwozia istniejącego coupé, „RZ” to oznaczenie wersji istniejącego modelu).
+Pierwsza wersja (`fa016f8`, niewypchnięta) zostawiała Torano GT; w poprawce użytkownik przemianował
+Torano GT na Raiden GT-S (najszybsze), a czwarte auto (dawny Raijin RZ) dostało nową nazwę Kagero RS.
 
 | Było (id) | Jest (id) | Nazwa w grze | Rola |
 |-----------|-----------|--------------|------|
-| `mirai_kei` | `hayate_kei` | Hayate Kei | auto startowe |
-| `kazu_s13r` | `hayate_r` | Hayate R | coupé (także w menu) |
-| `torano_gt` | `torano_gt` | Torano GT | bez zmian |
-| `raijin_rz` | `raiden_gts` | Raiden GT-S | najszybsze |
+| `mirai_kei` | `hayate_kei` | Hayate Kei | auto startowe, FF |
+| `kazu_s13r` | `hayate_r` | Hayate R | coupé (także w menu), FR |
+| `raijin_rz` | `kagero_rs` | Kagero RS | trzecie auto, FR |
+| `torano_gt` | `raiden_gts` | Raiden GT-S | najszybsze, 4x4 |
 
-- Grafiki te same, zmieniły się nazwy plików (`assets/sprites/cars/<id>_<lakier>.png`).
+- Każda nazwa trzyma się swojego nadwozia z generatora (sylwetka Torano GT nazywa się teraz Raiden GT-S).
+  Dane techniczne zostały przy kolejności: najszybsze auto (4x4, 455 Nm) to Raiden GT-S,
+  trzecie (FR, 420 Nm) to Kagero RS.
+- Nazwy sprawdzone wyszukiwarką: żadna nie jest marką ani modelem produkowanego auta.
+- Pliki grafik: `assets/sprites/cars/<id>_<lakier>.png`.
 - Zapis w wersji 2: `GameState._migrate()` przenosi stare id w `garage` (owned, current, paint,
   upgrades) i `progress.best_times`. Kolejne zmiany id dopisuj do `RENAMED_CARS`
   i podbijaj `SAVE_VERSION`.
@@ -267,7 +273,7 @@ godot --headless --path . --export-release "Web" build/web/index.html
 - Modele (`assets/sprites/cars/cars.json`):
   - `hayate_kei` (Hayate Kei): auto startowe gracza, przedni napęd;
   - `hayate_r` (Hayate R): coupé z menu, tylny napęd;
-  - `torano_gt` (Torano GT): tylny napęd;
+  - `kagero_rs` (Kagero RS): tylny napęd;
   - `raiden_gts` (Raiden GT-S): najszybsze, napęd 4x4.
 - Lakiery: `czerwony`, `niebieski`, `bialy`, `czarny`, `zolty`, `zielony`.
 - `CarView` (`scripts/car/car_view.gd`) składa nadwozie, koła i cień.
@@ -341,7 +347,7 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
 - **Dane aut** (`scripts/race/car_db.gd`): moment, masa, grip, napęd, biegi czterech modeli.
   `CarDB.build_spec(model_id, upgrades)` to miejsce na ulepszenia części z etapu 5
   (teraz zwraca kopię danych bazowych). Czasy 1/4 mili przy dobrej jeździe:
-  Hayate Kei ok. 15,6 s, Hayate R 12,6 s, Torano GT 12,0 s, Raiden GT-S 11,3 s.
+  Hayate Kei ok. 15,6 s, Hayate R 12,6 s, Kagero RS 12,0 s, Raiden GT-S 11,3 s.
 - **Rywale** (`scripts/race/rival_driver.gd`): poziom wyznacza auto (co 4 poziomy lepsze), moc
   (mnożnik momentu) i umiejętność (reakcja, celność obrotów startu i zmiany biegów, burnout).
   Rywal steruje tym samym modelem fizyki co gracz.

@@ -14,11 +14,12 @@ signal setting_changed(key: String, value: Variant)
 const SAVE_VERSION := 2
 
 ## Zmiany identyfikatorów aut między wersjami zapisu (stary -> nowy).
-## Wersja 2: nowe fikcyjne nazwy (Hayate Kei, Hayate R, Raiden GT-S).
+## Wersja 2: nowe fikcyjne nazwy (Hayate Kei, Hayate R, Kagero RS, Raiden GT-S).
 const RENAMED_CARS := {
 	"mirai_kei": "hayate_kei",
 	"kazu_s13r": "hayate_r",
-	"raijin_rz": "raiden_gts",
+	"raijin_rz": "kagero_rs",
+	"torano_gt": "raiden_gts",
 }
 
 ## Ścieżka pliku zapisu (zmienna, żeby testy mogły używać osobnego pliku).
