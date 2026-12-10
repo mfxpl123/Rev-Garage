@@ -6,6 +6,8 @@ extends Control
 ## Prędkość "jazdy" w px/s (0 = postój). Warstwy przesuwają się z własnym mnożnikiem.
 @export var drive_speed: float = 0.0
 @export var show_car := true
+## Model auta na ulicy; pusty = aktualne auto gracza. Lakier zawsze z zapisu gracza.
+@export var car_model := ""
 ## Pozioma pozycja auta jako ułamek szerokości ekranu.
 @export_range(0.0, 1.0) var car_x_ratio := 0.3
 ## Odległość ziemi pod autem od dołu ekranu (px).
@@ -23,7 +25,7 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	if not Engine.is_editor_hint():
-		car.model_id = GameState.current_car_id()
+		car.model_id = car_model if car_model != "" else GameState.current_car_id()
 		car.paint_id = GameState.current_paint_id()
 
 

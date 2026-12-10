@@ -27,8 +27,8 @@ Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
 ## Wymagania
 
 - **Godot 4.7** (wersja standardowa, nie .NET). Projekt powinien działać na każdej wersji 4.3+.
-- **Python 3.8+ z Pillow** — tylko jeśli chcesz ponownie wygenerować grafiki
-  (`pip install pillow`). Gotowe grafiki są już w repozytorium.
+- **Python 3.8+ z Pillow i fontTools** — tylko jeśli chcesz ponownie wygenerować grafiki
+  i czcionkę (`pip install pillow fonttools`). Gotowe pliki są już w repozytorium.
 
 ## Uruchomienie
 
@@ -58,8 +58,9 @@ Skrypt jest deterministyczny i nadpisuje pliki w `assets/`:
 | `assets/sprites/track/` | trybuny, nawierzchnia toru, opony-bandy, linia startu/mety, tablica META |
 | `assets/hud/` | choinka startowa + lampki, obrotomierz, prędkościomierz (km/h i mph), wskazówki, LCD, diody, kontrolki, pedały, łopatki, paski |
 | `assets/ui/` | przyciski-klocki (9-patch), panel, żetony walut, ikony, logo REV GARAGE |
+| `assets/fonts/` | pikselowa czcionka **Rev Pixel** (`RevPixel-Regular.ttf`, budowana z `tools/pixel_font.py`) |
 
-Arkusz podglądu wszystkich grafik: `docs/podglad_grafik.png`.
+Arkusz podglądu wszystkich grafik: `docs/podglad_grafik.png`, podgląd czcionki: `docs/podglad_czcionki.png`.
 
 Po wygenerowaniu otwórz projekt w Godot (albo `godot --headless --path . --import`), żeby
 zaimportował zmienione pliki.
@@ -84,7 +85,7 @@ scripts/autoload/        GameState, Economy, AdManager, AudioManager
 scripts/car/car_view.gd  auto z obracającymi się kołami
 scripts/ui/              warstwa paralaksy, logika elementów UI
 ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
-tools/                   generator grafik (Python + Pillow)
+tools/                   generator grafik i czcionki (Python + Pillow + fontTools)
 tests/                   testy logiki
 export_presets.cfg       preset eksportu Web
 .github/workflows/       budowanie wersji Web i publikacja na GitHub Pages
@@ -111,10 +112,20 @@ Czarne pasy mają najwyżej kilka pikseli urządzenia, a interfejs jest zakotwic
 
 ## Czcionki i licencje
 
-- [Jersey 10](https://fonts.google.com/specimen/Jersey+10) — SIL Open Font License 1.1 (`assets/fonts/OFL-Jersey10.txt`)
-- [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) — SIL Open Font License 1.1 (`assets/fonts/OFL-PressStart2P.txt`)
+- **Rev Pixel** — własna czcionka bitmapowa projektu, główna czcionka interfejsu.
+  Każdy znak, w tym ą ć ę ł ń ó ś ź ż i wielkie Ą Ć Ę Ł Ń Ó Ś Ź Ż, jest narysowany ręcznie
+  piksel po pikselu w `tools/pixel_font.py` (siatka 12 wierszy: strefa ogonków i kresek
+  nad literą, wersaliki 7 px, opadające 2 px). Skrypt składa z tego plik TTF, w którym jeden
+  piksel czcionki to jeden kwadrat, więc w rozmiarze 12 rysuje się 1:1, a w 24 dokładnie 2×.
+  Licencja SIL Open Font License 1.1 (`assets/fonts/OFL-RevPixel.txt`).
+- [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) — cyfry na wyświetlaczach,
+  SIL Open Font License 1.1 (`assets/fonts/OFL-PressStart2P.txt`).
+- [Jersey 10](https://fonts.google.com/specimen/Jersey+10) — tylko do narysowania napisu
+  REV GARAGE w logo (leży w `tools/fonts/`, nie trafia do gry), SIL Open Font License 1.1
+  (`tools/fonts/OFL-Jersey10.txt`).
 
-Obie mają polskie znaki (ą ć ę ł ń ó ś ź ż). Czcionki importowane są bez wygładzania.
+Czcionki importowane są bez wygładzania i bez hintingu. Używaj rozmiarów będących
+wielokrotnością 12 (12, 24, 36), żeby piksele zostały ostre.
 
 ## Wersja Web (testy na iPhonie)
 

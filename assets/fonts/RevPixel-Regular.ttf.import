@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://3m2ir5ev2pe4"
-path="res://.godot/imported/Jersey10-Regular.ttf-200460e514ca6d2634756f713ee1b38e.fontdata"
+uid="uid://bhv2mrd5rj2kg"
+path="res://.godot/imported/RevPixel-Regular.ttf-08825ff228d0cd04fa933caefa043a62.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Jersey10-Regular.ttf"
-dest_files=["res://.godot/imported/Jersey10-Regular.ttf-200460e514ca6d2634756f713ee1b38e.fontdata"]
+source_file="res://assets/fonts/RevPixel-Regular.ttf"
+dest_files=["res://.godot/imported/RevPixel-Regular.ttf-08825ff228d0cd04fa933caefa043a62.fontdata"]
 
 [params]
 

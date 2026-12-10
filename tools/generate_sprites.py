@@ -6,7 +6,7 @@ Rev Garage — generator grafik pixel-art.
 Uruchomienie (z katalogu głównego projektu):
     python3 tools/generate_sprites.py
 
-Wymaga: Python 3.8+ i Pillow (pip install pillow). Nic więcej.
+Wymaga: Python 3.8+, Pillow i fontTools (pip install pillow fonttools).
 
 Wszystkie grafiki są rysowane proceduralnie od zera (piksel po pikselu, wielokąty,
 ręcznie zaprojektowane mapy pikseli). Marki, modele aut i napisy są fikcyjne.
@@ -26,10 +26,14 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
+import pixel_font as pf
+
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 DOCS = ROOT / "docs"
-FONT_MAIN = ASSETS / "fonts" / "Jersey10-Regular.ttf"
+# Jersey 10 (OFL) służy tylko do wielkich liter logo i ikony; napisy w grze i na
+# grafikach używają własnej czcionki Rev Pixel (tools/pixel_font.py).
+FONT_LOGO = ROOT / "tools" / "fonts" / "Jersey10-Regular.ttf"
 
 GENERATED = []  # (ścieżka względna, obraz) — do arkusza podglądu
 
@@ -175,7 +179,7 @@ def vline(img, x, y0, y1, c):
 
 
 def ttf(size):
-    return ImageFont.truetype(str(FONT_MAIN), size)
+    return ImageFont.truetype(str(FONT_LOGO), size)
 
 
 def text_mask(text, size):
@@ -588,16 +592,20 @@ def gen_logo():
     shadow.alpha_composite(img)
     img = shadow
     # Podtytuł na skośnej czarnej opasce.
-    sub = text_mask("NOCNE WYŚCIGI DRAG", 10)
-    bw = sub.width + 16
-    by = y0 + th + 6
+    # Czcionka Rev Pixel: akcent nad Ś ma własny wiersz, więc napis jest czytelny.
+    subtitle = "NOCNE WYŚCIGI DRAG"
+    bw = pf.text_width(subtitle) + 16
+    by = y0 + th + 5
     bx = img.width - bw - 6
-    band = new(img.width, img.height)
+    band = new(img.width, img.height + 4)
     d = ImageDraw.Draw(band)
-    d.polygon([(bx + 4, by), (bx + bw + 4, by), (bx + bw, by + 11), (bx, by + 11)], fill=rgba(OUT))
+    d.polygon([(bx + 4, by), (bx + bw + 4, by), (bx + bw + 1, by + 13), (bx - 3, by + 13)], fill=rgba(OUT))
     hline(band, bx + 4, bx + bw + 3, by, RED)
-    band.paste(Image.new("RGBA", sub.size, rgba(WHITE)), (bx + 9, by + 2), sub)
-    img.alpha_composite(band)
+    pf.draw(band, bx + 8, by + 2, subtitle, WHITE)
+    full = new(img.width, img.height + 4)
+    full.alpha_composite(img)
+    full.alpha_composite(band)
+    img = full
     bbox = img.getbbox()
     img = img.crop((0, 0, bbox[2] + 1, bbox[3] + 1))
     save(img, "ui/logo.png")
@@ -643,24 +651,29 @@ CAR_MODELS = {
         ],
     },
     "kazu_s13r": {
+        # Niskie, dwudrzwiowe coupé: długa maska, krótki tył, mocno pochylona szyba.
         "name": "Kazu S13R",
         "wheel": "wheel_mesh", "wheel_size": 14,
-        "wheels": [(20, 25), (75, 25)],
-        "body": [(2, 25), (2, 19), (4, 17), (8, 16), (24, 15), (31, 8), (35, 7), (52, 7),
-                 (56, 8), (66, 14), (80, 15), (90, 17), (94, 19), (94, 25), (92, 27), (3, 27)],
-        "extra": [[(2, 15), (9, 15), (9, 16), (2, 17)]],                         # kaczy ogon
-        "glass": [[(28, 14), (33, 9), (42, 9), (42, 14)],
-                  [(44, 9), (53, 9), (61, 14), (44, 14)]],
+        "wheels": [(20, 25), (76, 25)],
+        "body": [(2, 25), (2, 19), (3, 17), (6, 16), (22, 15), (34, 10), (37, 9), (49, 9),
+                 (53, 10), (64, 15), (80, 16), (89, 17), (93, 18), (94, 20), (94, 25), (92, 27), (3, 27)],
+        "extra": [[(2, 14), (9, 14), (9, 15), (2, 16)]],                         # spojler na klapie
+        "glass": [[(28, 14), (34, 11), (39, 11), (39, 14)],
+                  [(41, 11), (51, 11), (57, 14), (41, 14)]],
         "crease": 22, "sill": 26,
-        "shoulder": (16, 6, 88),
+        "shoulder": (17, 6, 90),
         "details": [
-            ("hline", 8, 90, 21, TRIM),                                         # listwa boczna
-            ("rect", 2, 17, 3, 19, TAIL), ("px", 3, 17, TAIL2),
-            ("rect", 90, 18, 93, 19, HEAD), ("px", 93, 21, INDIC),
-            ("vline", 43, 15, 25, "dark"), ("vline", 64, 15, 25, "dark"),
-            ("hline", 47, 49, 17, TRIM),
-            ("rect", 62, 12, 64, 13, TRIM),
-            ("rect", 85, 26, 93, 27, TRIM),                                     # dokładka przednia
+            ("rect", 40, 11, 40, 14, TRIM),                                     # słupek B
+            ("rect", 27, 25, 67, 26, TRIM),                                     # próg
+            ("rect", 2, 17, 3, 20, TAIL), ("px", 3, 17, TAIL2),                 # tylne światło
+            ("hline", 82, 88, 17, "dark"),                                      # zamknięte lampy
+            ("rect", 90, 19, 93, 20, HEAD), ("px", 93, 22, INDIC),
+            ("vline", 40, 15, 24, "dark"), ("vline", 63, 16, 24, "dark"),        # długie drzwi
+            ("hline", 43, 45, 17, TRIM),                                        # klamka
+            ("rect", 58, 12, 60, 13, TRIM),                                     # lusterko
+            ("rect", 2, 14, 9, 14, "light"), ("hline", 2, 9, 15, "dark"),
+            ("rect", 84, 26, 93, 27, TRIM),                                     # dokładka przednia
+            ("rect", 2, 26, 8, 27, TRIM),                                       # dyfuzor
         ],
     },
     "torano_gt": {
@@ -940,12 +953,23 @@ def buildings_row(rnd, h, hmin, hmax, wmin, wmax):
     return out
 
 
-def fake_glyph(img, x, y, c, rnd):
-    """Fikcyjny 'znak' 3x3 na neonie (bez prawdziwego tekstu)."""
-    pat = rnd.randint(1, 510)
-    for i in range(9):
-        if pat >> i & 1:
-            put(img, x + i % 3, y + i // 3, c)
+def neon_text(img, x, y, text, col, vertical=False):
+    """Napis neonowy (czcionka Rev Pixel): jasny rdzeń + przygaszona poświata 1 px.
+    Pionowo litery są ułożone jedna pod drugą co 9 px (jak na azjatyckich szyldach)."""
+    layer = new(img.width, img.height)
+    if vertical:
+        for i, ch in enumerate(text):
+            pf.draw(layer, x + (5 - pf.text_width(ch)) // 2, y + i * 9, ch, WHITE)
+    else:
+        pf.draw(layer, x, y, text, WHITE, center=True)
+    m = alpha_mask(layer)
+    halo = ImageChops.subtract(dilate(m, diag=True), m)
+    img.paste(Image.new("RGBA", img.size, rgba(lerp(col, OUT, 0.5))), (0, 0), halo)
+    img.paste(Image.new("RGBA", img.size, rgba(lerp(col, WHITE, 0.45))), (0, 0), m)
+
+
+NEON_VERTICAL = ["BAR", "HOTEL", "KLUB", "SUSHI", "NEON"]
+NEON_BOARDS = ["RAMEN", "24H", "TAXI", "HOTEL", "SUSHI"]
 
 
 def gen_city():
@@ -1006,21 +1030,24 @@ def gen_city():
         elif r < 0.55:
             tx = x0 + rnd.randint(2, max(2, w - 10))
             rect(mid, tx, top - 4, tx + 7, top - 1, (40, 34, 66))
-    # neony pionowe i billboardy
+    # neony pionowe i billboardy z czytelnymi krótkimi napisami
+    n_vert = n_board = 0
     for i, (x0, w, bh) in enumerate(rows):
         top = h - bh
-        if i % 2 == 0 and bh > 70:
+        word = NEON_VERTICAL[n_vert % len(NEON_VERTICAL)]
+        nh = 9 * len(word) + 3
+        if i % 2 == 0 and bh > nh + 16:
+            n_vert += 1
             nc = rnd.choice([PINK, CYAN, (255, 120, 60), (180, 120, 255)])
-            nx = x0 + w - 7 if rnd.random() < 0.5 else x0 + 2
-            ny = top + 10
-            nh = rnd.randint(24, 40)
-            rect(mid, nx, ny, nx + 5, ny + nh, OUT)
-            rect(mid, nx, ny, nx + 5, ny + nh, OUT)
-            ImageDraw.Draw(mid).rectangle([nx, ny, nx + 5, ny + nh], outline=rgba(nc))
-            for gy in range(ny + 2, ny + nh - 3, 5):
-                fake_glyph(mid, nx + 1, gy, lerp(nc, WHITE, 0.55), rnd)
-        elif i % 3 == 1 and w >= 36:
-            bw = min(w - 6, 38)
+            nx = x0 + w - 11 if rnd.random() < 0.5 else x0 + 2
+            ny = top + 8
+            rect(mid, nx, ny, nx + 8, ny + nh, OUT)
+            ImageDraw.Draw(mid).rectangle([nx, ny, nx + 8, ny + nh], outline=rgba(nc))
+            neon_text(mid, nx + 2, ny, word, nc, vertical=True)
+        elif i % 3 == 1 and w >= 30:
+            word = NEON_BOARDS[n_board % len(NEON_BOARDS)]
+            n_board += 1
+            bw = min(w - 4, pf.text_width(word) + 10)
             bx = x0 + (w - bw) // 2
             by = top - 16
             nc = rnd.choice([PINK, CYAN, YELLOW])
@@ -1028,8 +1055,7 @@ def gen_city():
             vline(mid, bx + bw - 5, by + 12, top, (40, 34, 66))
             rect(mid, bx, by, bx + bw - 1, by + 11, OUT)
             ImageDraw.Draw(mid).rectangle([bx, by, bx + bw - 1, by + 11], outline=rgba(nc))
-            for gx in range(bx + 3, bx + bw - 4, 5):
-                fake_glyph(mid, gx, by + 4, lerp(nc, WHITE, 0.5), rnd)
+            neon_text(mid, bx + bw // 2, by - 1, word, nc)
     save(mid, "sprites/bg/city_mid.png")
 
     # --- bliska warstwa: niskie sklepy i latarnie ---
@@ -1160,7 +1186,7 @@ def gen_track():
         x0 = i * 80
         rect(st, x0 + 1, 81, x0 + 78, 90, bg)
         hline(st, x0 + 1, x0 + 78, 81, lerp(bg, WHITE, 0.35))
-        draw_text(st, x0 + 40, 82, txt, 10, fg, center=True)
+        pf.draw(st, x0 + 40, 79, txt, fg, center=True)
     # barierka
     rect(st, 0, 92, BG_W - 1, 99, (20, 20, 28))
     hline(st, 0, BG_W - 1, 93, (170, 170, 186))
@@ -1258,7 +1284,7 @@ def gen_track():
         for x in range(2, 38):
             put(sg, x, y, WHITE if ((x // 3) + (y // 3)) % 2 else (30, 30, 36))
     rect(sg, 6, 6, 33, 17, OUT)
-    draw_text(sg, 20, 7, "META", 10, YELLOW, center=True)
+    pf.draw(sg, 20, 4, "META", YELLOW, center=True)
     sg = outline(sg)
     save(sg, "sprites/track/sign_meta.png")
 
@@ -1604,7 +1630,24 @@ def gen_preview():
     sheet.convert("RGB").save(DOCS / "podglad_grafik.png")
 
 
+def gen_font():
+    """Czcionka Rev Pixel: plik TTF dla Godota + arkusz podglądu."""
+    pf.build_ttf(ASSETS / "fonts" / "RevPixel-Regular.ttf")
+    lines = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ  0123456789", "ĄĆĘŁŃÓŚŹŻ  ąćęłńóśźż",
+             "abcdefghijklmnopqrstuvwxyz  .,:;!?-+%/()$×→•…°",
+             "Zażółć gęślą jaźń. MENU GŁÓWNE • WYŚCIG • GARAŻ • SKLEP CZĘŚCI"]
+    img = Image.new("RGBA", (360, 14 * len(lines) + 34), (24, 22, 36, 255))
+    y = 2
+    for line in lines:
+        pf.draw(img, 4, y, line, (240, 240, 248))
+        y += 14
+    pf.draw(img, 4, y, "SKLEP CZĘŚCI  ŻÓŁĆ 24 px", YELLOW, scale=2)
+    DOCS.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").resize((img.width * 2, img.height * 2), Image.NEAREST).save(DOCS / "podglad_czcionki.png")
+
+
 def main():
+    gen_font()
     gen_ui()
     gen_icons()
     gen_logo()
