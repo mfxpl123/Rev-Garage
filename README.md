@@ -6,6 +6,8 @@ grube czarne obrysy, mocne kolory. Silnik **Godot 4** (GDScript), cały interfej
 Wszystkie grafiki są oryginalne i powstają ze skryptu `tools/generate_sprites.py`.
 Auta i marki są fikcyjne (Mirai Kei, Kazu S13R, Torano GT, Raijin RZ).
 
+**Zagraj w przeglądarce (także na iPhonie):** https://mfxpl123.github.io/Rev-Garage/
+
 ![Menu główne](docs/zrzut_menu.png)
 
 Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
@@ -141,7 +143,7 @@ python3 -m http.server 8000 --directory build/web    # http://localhost:8000
 Workflow `.github/workflows/web.yml` po **każdym pushu** (na dowolną gałąź): pobiera
 Godota 4.7.2 i jednowątkowy szablon Web (z pamięcią podręczną), importuje zasoby, uruchamia
 testy logiki i eksportuje grę. Wersja z gałęzi **main** trafia na GitHub Pages:
-`https://<login>.github.io/rev-garage/`.
+**https://mfxpl123.github.io/Rev-Garage/**.
 
 Jednorazowo w repozytorium: *Settings → Pages → Build and deployment → Source:*
 **GitHub Actions**. Na darmowym koncie GitHub Pages wymaga repozytorium publicznego.
