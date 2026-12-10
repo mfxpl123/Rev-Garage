@@ -1007,101 +1007,91 @@ TAIL2 = (255, 120, 104)
 INDIC = (255, 156, 32)
 
 CAR_MODELS = {
-    "hayate_kei": {
-        "name": "Hayate Kei",
-        "wheel": "wheel_kei", "wheel_size": 12,
-        "wheels": [(27, 26), (70, 26)],
-        "body": [(14, 27), (14, 9), (15, 5), (17, 4), (54, 4), (58, 6), (65, 14), (77, 15),
-                 (81, 17), (82, 19), (82, 26), (80, 27)],
-        "extra": [],
-        "glass": [[(17, 6), (30, 6), (30, 13), (17, 13)],
-                  [(32, 6), (44, 6), (44, 13), (32, 13)],
-                  [(46, 6), (55, 6), (62, 13), (46, 13)]],
-        "crease": 22, "sill": 26,
-        "shoulder": (15, 16, 76),
+    # Nazwy aut są tylko w config/cars.json; tutaj id i rysunek nadwozia.
+    "hayate_epr": {
+        # Trzydrzwiowy hatchback: krótka maska przechodząca w długą, pochyloną szybę,
+        # prawie pionowa klapa z małym spojlerem na dachu, wysokie pionowe lampy z tyłu.
+        "wheel": "wheel_epr", "wheel_size": 12,
+        "wheels": [(22, 26), (70, 26)],
+        "body": [(11, 28), (10, 26), (10, 19), (11, 12), (12, 8), (14, 6), (40, 5), (45, 5), (47, 6),
+                 (64, 14), (80, 17), (84, 18), (87, 21), (87, 27), (85, 28)],
+        "extra": [[(8, 5), (16, 5), (16, 6), (9, 7)]],                            # spojler na dachu
+        "glass": [[(18, 8), (28, 8), (28, 13), (16, 11)],
+                  [(31, 8), (49, 8), (59, 13), (31, 13)]],
+        "crease": 22, "sill": 27,
+        "shoulder": (17, 11, 80),
         "details": [
-            ("rect", 14, 23, 17, 27, TRIM), ("rect", 78, 23, 82, 27, TRIM),     # zderzaki
-            ("rect", 14, 15, 15, 19, TAIL), ("px", 15, 15, TAIL2),               # tylne światło
-            ("rect", 79, 16, 81, 18, HEAD), ("px", 81, 18, HEAD2),               # okrągła lampa
-            ("px", 82, 21, INDIC),
-            ("vline", 45, 15, 24, "dark"), ("vline", 63, 15, 24, "dark"),        # drzwi
-            ("hline", 48, 50, 17, TRIM),                                        # klamka
-            ("rect", 62, 11, 64, 12, TRIM),                                     # lusterko
+            ("rect", 29, 8, 30, 13, TRIM),                                      # słupek B
+            ("vline", 52, 9, 13, TRIM),                                         # trójkątna szybka
+            ("rect", 10, 11, 11, 18, TAIL), ("px", 11, 11, TAIL2),              # pionowe lampy
+            ("rect", 10, 24, 14, 28, TRIM),                                     # zderzak tylny
+            ("rect", 77, 17, 83, 18, HEAD), ("px", 84, 19, HEAD2),              # lampa przednia
+            ("px", 86, 21, INDIC),
+            ("rect", 78, 24, 87, 25, TRIM),                                     # wlot w zderzaku
+            ("vline", 30, 14, 26, "dark"), ("vline", 60, 14, 26, "dark"),        # długie drzwi
+            ("hline", 33, 35, 16, TRIM),                                        # klamka
+            ("rect", 56, 11, 58, 12, TRIM),                                     # lusterko
+            ("rect", 8, 5, 16, 5, "light"), ("hline", 9, 16, 6, "dark"),
         ],
     },
-    "hayate_r": {
-        # Niskie, dwudrzwiowe coupé: długa maska, krótki tył, mocno pochylona szyba.
-        "name": "Hayate R",
-        "wheel": "wheel_mesh", "wheel_size": 14,
-        "wheels": [(20, 25), (76, 25)],
-        "body": [(2, 25), (2, 19), (3, 17), (6, 16), (22, 15), (34, 10), (37, 9), (49, 9),
-                 (53, 10), (64, 15), (80, 16), (89, 17), (93, 18), (94, 20), (94, 25), (92, 27), (3, 27)],
-        "extra": [[(2, 14), (9, 14), (9, 15), (2, 16)]],                         # spojler na klapie
-        "glass": [[(28, 14), (34, 11), (39, 11), (39, 14)],
-                  [(41, 11), (51, 11), (57, 14), (41, 14)]],
-        "crease": 22, "sill": 26,
-        "shoulder": (17, 6, 90),
+    "kessler_k140": {
+        # Pięciodrzwiowy hatchback z tylnym napędem: długa maska, kabina przesunięta do tyłu,
+        # krótki zwis z przodu, mocno pochylona klapa, podwójny wydech.
+        "wheel": "wheel_k140", "wheel_size": 14,
+        "wheels": [(22, 25), (74, 25)],
+        "body": [(5, 27), (4, 25), (4, 18), (5, 15), (9, 10), (14, 7), (18, 6), (30, 4), (38, 4),
+                 (40, 5), (53, 12), (78, 14), (84, 15), (88, 17), (89, 20), (89, 26), (87, 27)],
+        "extra": [[(10, 7), (18, 5), (18, 6), (11, 8)]],                          # lotka na klapie
+        "glass": [[(16, 8), (27, 7), (27, 12), (12, 12)],
+                  [(30, 7), (41, 7), (50, 12), (30, 12)]],
+        "crease": 21, "sill": 26,
+        "shoulder": (15, 6, 85),
         "details": [
-            ("rect", 40, 11, 40, 14, TRIM),                                     # słupek B
-            ("rect", 27, 25, 67, 26, TRIM),                                     # próg
-            ("rect", 2, 17, 3, 20, TAIL), ("px", 3, 17, TAIL2),                 # tylne światło
-            ("hline", 82, 88, 17, "dark"),                                      # zamknięte lampy
-            ("rect", 90, 19, 93, 20, HEAD), ("px", 93, 22, INDIC),
-            ("vline", 40, 15, 24, "dark"), ("vline", 63, 16, 24, "dark"),        # długie drzwi
-            ("hline", 43, 45, 17, TRIM),                                        # klamka
-            ("rect", 58, 12, 60, 13, TRIM),                                     # lusterko
-            ("rect", 2, 14, 9, 14, "light"), ("hline", 2, 9, 15, "dark"),
-            ("rect", 84, 26, 93, 27, TRIM),                                     # dokładka przednia
-            ("rect", 2, 26, 8, 27, TRIM),                                       # dyfuzor
+            ("rect", 28, 7, 29, 12, TRIM),                                      # słupek B
+            ("rect", 4, 15, 7, 16, TAIL), ("rect", 4, 17, 5, 17, TAIL), ("px", 7, 15, TAIL2),
+            ("rect", 82, 16, 87, 16, HEAD), ("px", 88, 17, HEAD2),              # wąska lampa
+            ("px", 89, 19, INDIC),
+            ("rect", 82, 22, 88, 24, TRIM),                                     # duży wlot boczny
+            ("rect", 83, 26, 88, 27, TRIM),
+            ("vline", 29, 13, 25, "dark"), ("vline", 52, 13, 25, "dark"),        # drzwi przednie
+            ("vline", 13, 13, 16, "dark"),                                      # tylne drzwi
+            ("hline", 32, 34, 14, TRIM), ("hline", 16, 18, 14, TRIM),           # klamki
+            ("rect", 48, 10, 50, 11, TRIM),                                     # lusterko
+            ("rect", 4, 25, 8, 27, TRIM),                                       # dyfuzor
+            ("hline", 5, 6, 26, (150, 150, 164)), ("hline", 8, 9, 26, (150, 150, 164)),  # końcówki wydechu
+            ("hline", 11, 18, 6, "light"),
         ],
     },
-    "kagero_rs": {
-        "name": "Kagero RS",
-        "wheel": "wheel_sport", "wheel_size": 14,
-        "wheels": [(21, 25), (77, 25)],
-        "body": [(2, 25), (2, 17), (4, 15), (24, 13), (36, 9), (54, 9), (72, 15), (90, 18),
-                 (94, 21), (94, 25), (92, 27), (3, 27)],
-        "extra": [[(1, 7), (17, 7), (17, 8), (1, 8)],                             # duże skrzydło
-                  [(1, 7), (3, 7), (3, 13), (1, 13)],
-                  [(11, 9), (12, 9), (12, 13), (11, 13)]],
-        "glass": [[(33, 14), (38, 10), (47, 10), (47, 14)],
-                  [(49, 10), (54, 10), (64, 14), (49, 14)]],
+    "falke_r9rs": {
+        # Niskie coupé z silnikiem z tyłu: łuk dachu opadający aż do tyłu (fastback), błotniki
+        # wyższe od maski z lampami na wierzchu, wielkie skrzydło na łabędzich szyjach.
+        "wheel": "wheel_r9rs", "wheel_size": 14,
+        "wheels": [(25, 25), (73, 25)],
+        "body": [(5, 27), (4, 25), (4, 20), (5, 17), (10, 15), (20, 12), (30, 9), (38, 7), (46, 6),
+                 (50, 7), (52, 8), (61, 13), (66, 13), (74, 12), (80, 11), (84, 12), (88, 15),
+                 (92, 19), (93, 22), (93, 26), (92, 27)],
+        "extra": [[(5, 3), (22, 2), (22, 4), (6, 5)],                             # skrzydło
+                  [(4, 1), (6, 1), (6, 7), (4, 7)],                               # płyta boczna
+                  [(17, 13), (18, 13), (16, 1), (14, 1), (14, 2), (15, 2)],       # łabędzia szyja
+                  [(84, 26), (95, 26), (95, 27), (84, 27)]],                      # splitter
+        "glass": [[(29, 13), (33, 11), (38, 9), (46, 8), (50, 9), (57, 13)]],
         "crease": 22, "sill": 26,
-        "shoulder": (16, 5, 90),
+        "shoulder": (16, 6, 90),
         "details": [
-            ("poly", [(29, 17), (38, 16), (38, 21), (31, 21)], OUT),             # wlot boczny
-            ("hline", 32, 37, 17, TRIM2),
-            ("rect", 2, 18, 3, 21, TAIL), ("px", 3, 18, TAIL2),
-            ("rect", 88, 18, 92, 19, HEAD), ("px", 93, 21, INDIC),
-            ("vline", 48, 15, 24, "dark"), ("vline", 66, 15, 24, "dark"),
-            ("hline", 51, 53, 17, TRIM),
-            ("rect", 1, 8, 17, 8, "dark"),
-            ("rect", 84, 26, 93, 27, TRIM),
-        ],
-    },
-    "raiden_gts": {
-        "name": "Raiden GT-S",
-        "wheel": "wheel_star", "wheel_size": 14,
-        "wheels": [(21, 25), (76, 25)],
-        "body": [(2, 25), (2, 18), (4, 15), (14, 14), (34, 7), (50, 6), (56, 7), (67, 14),
-                 (82, 15), (91, 17), (94, 20), (94, 25), (92, 27), (3, 27)],
-        "extra": [[(1, 9), (14, 9), (14, 10), (1, 10)],                           # skrzydło
-                  [(6, 11), (7, 11), (7, 14), (6, 14)],                           # mocowanie
-                  [(1, 9), (2, 9), (2, 13), (1, 13)]],                            # płetwa
-        "glass": [[(22, 13), (34, 8), (44, 8), (44, 13)],
-                  [(46, 8), (54, 8), (62, 13), (46, 13)]],
-        "crease": 22, "sill": 26,
-        "shoulder": (16, 5, 90),
-        "details": [
-            ("rect", 2, 17, 3, 18, TAIL), ("rect", 2, 20, 3, 21, TAIL), ("px", 3, 17, TAIL2),
-            ("rect", 90, 17, 93, 18, HEAD), ("px", 94, 21, INDIC),
-            ("vline", 45, 14, 25, "dark"), ("vline", 65, 15, 25, "dark"),
-            ("hline", 48, 50, 17, TRIM),
-            ("rect", 63, 11, 65, 12, TRIM),
-            ("hline", 71, 73, 15, TRIM), ("hline", 75, 77, 15, TRIM),            # wloty na masce
-            ("hline", 1, 14, 10, "dark"),
-            ("rect", 30, 19, 35, 20, TRIM),                                     # wlot boczny
-            ("rect", 86, 26, 93, 27, TRIM),
+            ("vline", 40, 9, 13, TRIM),                                         # szyba drzwi / boczna
+            ("rect", 4, 18, 6, 19, TAIL), ("px", 6, 18, TAIL2),                 # listwa świateł
+            ("hline", 9, 12, 16, TRIM), ("hline", 14, 17, 15, TRIM),            # żaluzje pokrywy
+            ("poly", [(79, 12), (83, 12), (85, 14), (81, 14)], HEAD),           # lampa na błotniku
+            ("px", 92, 20, INDIC),
+            ("px", 67, 14, TRIM), ("px", 69, 14, TRIM), ("px", 71, 13, TRIM),     # żaluzje błotnika
+            ("rect", 86, 22, 93, 24, TRIM),                                     # wlot w zderzaku
+            ("vline", 40, 14, 25, "dark"), ("vline", 62, 14, 25, "dark"),        # drzwi
+            ("hline", 44, 46, 15, TRIM),                                        # klamka
+            ("rect", 57, 10, 59, 11, TRIM),                                     # lusterko
+            ("rect", 4, 25, 10, 27, TRIM),                                      # dyfuzor
+            ("hline", 6, 22, 3, "light"), ("hline", 6, 22, 4, "dark"),
+            ("rect", 4, 1, 5, 7, "dark"),
+            ("rect", 84, 26, 95, 27, TRIM),
         ],
     },
 }
@@ -1209,10 +1199,12 @@ def build_wheel(size, style):
     r = size / 2
     rim_r = r - 2.6 if size >= 14 else r - 2.4
     styles = {
-        "mesh":  dict(spokes=8, sw=0.20, rim=(196, 200, 214), gap=(70, 72, 86), lip=(236, 238, 248), hub=(120, 124, 140)),
-        "star":  dict(spokes=5, sw=0.34, rim=(210, 214, 226), gap=(46, 46, 58), lip=(246, 246, 252), hub=(150, 154, 170)),
-        "sport": dict(spokes=6, sw=0.30, rim=(226, 176, 60), gap=(56, 40, 16), lip=(255, 224, 120), hub=(150, 100, 30)),
-        "kei":   dict(spokes=4, sw=0.62, rim=(150, 154, 168), gap=(40, 40, 50), lip=(196, 198, 210), hub=(96, 98, 112)),
+        # pięć szerokich ramion, srebrne
+        "epr":   dict(spokes=5, sw=0.40, rim=(196, 200, 212), gap=(40, 40, 50), lip=(232, 234, 244), hub=(120, 124, 140)),
+        # podwójne ramiona, ciemnoszare
+        "k140":  dict(spokes=10, sw=0.42, rim=(118, 122, 136), gap=(30, 30, 38), lip=(176, 180, 194), hub=(80, 82, 96)),
+        # centralna nakrętka (czerwona), dziesięć cienkich ramion, czarne
+        "r9rs":  dict(spokes=10, sw=0.34, rim=(64, 66, 78), gap=(22, 22, 28), lip=(150, 154, 168), hub=(220, 44, 52)),
     }
     s = styles[style]
     for y in range(size):
@@ -1237,8 +1229,6 @@ def build_wheel(size, style):
                 seg = (2 * math.pi) / s["spokes"]
                 frac = (ang % seg) / seg
                 col = s["rim"] if frac < s["sw"] or frac > 1 - 0.05 else s["gap"]
-                if style == "kei" and d < 2.0:
-                    col = s["rim"]
             px[x, y] = rgba(col)
     return img
 
@@ -1247,15 +1237,13 @@ def gen_cars():
     meta = {"body_size": [CAR_W, CAR_H], "paints": {}, "models": {}}
     for pid, ramp in PAINTS.items():
         meta["paints"][pid] = {"name": PAINT_NAMES[pid], "color": "#%02x%02x%02x" % ramp[2]}
-    wheels = {"wheel_mesh": (14, "mesh"), "wheel_star": (14, "star"),
-              "wheel_sport": (14, "sport"), "wheel_kei": (12, "kei")}
+    wheels = {"wheel_epr": (12, "epr"), "wheel_k140": (14, "k140"), "wheel_r9rs": (14, "r9rs")}
     for wid, (size, style) in wheels.items():
         save(build_wheel(size, style), f"sprites/cars/{wid}.png")
     for mid, spec in CAR_MODELS.items():
         for pid, ramp in PAINTS.items():
             save(build_car(mid, ramp), f"sprites/cars/{mid}_{pid}.png")
         meta["models"][mid] = {
-            "name": spec["name"],
             "wheel": spec["wheel"],
             "wheel_size": spec["wheel_size"],
             # Środki kół w pikselach tekstury nadwozia (róg piksela = oś obrotu).
@@ -1268,6 +1256,14 @@ def gen_cars():
     d.ellipse([14, 1, CAR_W - 15, 4], fill=(0, 0, 0, 160))
     save(sh, "sprites/cars/car_shadow.png")
     save_json(meta, "sprites/cars/cars.json")
+    # Grafiki aut, których już nie ma w CAR_MODELS (np. po wymianie modeli), są usuwane.
+    made = {Path(rel).name for rel, _ in GENERATED if rel.startswith("sprites/cars/")}
+    for f in sorted((ASSETS / "sprites" / "cars").glob("*.png")):
+        if f.name not in made:
+            f.unlink()
+            imp = f.with_name(f.name + ".import")
+            if imp.exists():
+                imp.unlink()
 
 
 # ---------------------------------------------------------------------------
@@ -2023,7 +2019,7 @@ def gen_preview():
         if img.width > 200 and rel.startswith(("sprites/bg", "sprites/track", "hud/dash")):
             continue
         if rel.startswith("sprites/cars/") and not (rel.endswith("_czerwony.png") or "wheel" in rel
-                                                    or "shadow" in rel or rel.startswith("sprites/cars/hayate_r")):
+                                                    or "shadow" in rel or rel.startswith("sprites/cars/falke_r9rs")):
             continue
         w, h = img.width * scale, img.height * scale
         if x + w > sheet_w - 8:

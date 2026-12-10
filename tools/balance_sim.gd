@@ -22,30 +22,33 @@ const TABLE_PATH := "res://scripts/race/rival_table.gd"
 const SAMPLES := 32
 ## Docelowa mediana czasu rywala (od zielonego, z reakcją): punkty [poziom, czas],
 ## między nimi liniowo. Każde auto ma trzy odcinki:
-## - wejście: 2–3 poziomy, które nowe, seryjne auto wygrywa od razu;
+## - wejście: kilka poziomów, które nowe, seryjne auto wygrywa od razu (auto startowe:
+##   poziomy 1–7, z których gracz zbiera na pierwsze części);
 ## - tuning: 16 poziomów ułożonych według kosztu części — co 2 poziomy rywal odpowiada
 ##   graczowi, który wydał kolejną 1/8 kosztu pełnego tuningu (pierwsze części dają
 ##   najwięcej, więc rywale najpierw szybko mocnieją, potem wolniej); czas to średnia
 ##   median gracza przeciętnego (0,65) i dobrego (0,85) + 0,03 s;
 ## - plateau: 12–14 poziomów z łagodnym spadkiem do czasu dobrego gracza z pełnym tuningiem
 ##   (gracz wciąż wygrywa co któryś wyścig, zbierając na następne auto).
-## Mediany graczy (przeciętny / dobry) seryjnie → po pełnym tuningu:
-##   Kei 16,01 / 15,92 → 13,56 / 13,45 s; Hayate R 12,98 / 12,90 → 12,20 / 12,12 s;
-##   Kagero RS 11,98 / 11,89 → 11,34 / 11,24 s; Raiden GT-S 11,04 / 10,94 → 10,33 / 10,25 s.
-## Hayate Kei (poziomy 1–15) zostaje z etapu 5. Po zmianie fizyki, aut albo cen części
-## policz krzywe od nowa i uruchom --calibrate.
+## Mediany graczy (przeciętny / dobry) po wydaniu 0, 1/8, …, 8/8 kosztu pełnego tuningu:
+##   hayate_epr   15,15/15,05 14,45/14,34 14,16/14,06 13,86/13,76 13,56/13,47 13,37/13,26
+##                13,20/13,09 13,09/12,97 12,98/12,84
+##   kessler_k140 12,59/12,51 12,28/12,20 12,11/12,03 11,92/11,83 11,80/11,71 11,71/11,63
+##                11,63/11,55 11,57/11,49 11,53/11,45
+##   falke_r9rs   11,24/11,15 10,94/10,85 10,73/10,64 10,58/10,49 10,49/10,40 10,40/10,30
+##                10,31/10,23 10,24/10,16 10,17/10,09
+## Po zmianie fizyki, aut albo cen części policz mediany od nowa i uruchom --calibrate.
 const KNOTS: Array = [
-	[1, 17.80], [8, 15.35], [15, 13.60],                 # Hayate Kei: tuning
-	[27, 13.46],                                          # plateau: zbieranie na Hayate R
-	[30, 12.97], [32, 12.725], [34, 12.595], [36, 12.505], # Hayate R: wejście i tuning
-	[38, 12.42], [40, 12.34], [42, 12.30], [44, 12.25], [46, 12.19],
-	[60, 12.11],                                          # plateau: zbieranie na Kagero RS
-	[62, 11.965], [64, 11.865], [66, 11.76], [68, 11.66], # Kagero RS: wejście i tuning
-	[70, 11.59], [72, 11.52], [74, 11.46], [76, 11.39], [78, 11.32],
-	[92, 11.23],                                          # plateau: zbieranie na Raiden GT-S
-	[94, 11.02], [96, 10.895], [98, 10.765], [100, 10.685], # Raiden GT-S: wejście i tuning
-	[102, 10.625], [104, 10.545], [106, 10.445], [108, 10.38], [110, 10.32],
-	[124, 10.20],                                         # po pełnym tuningu: coraz trudniej
+	[1, 17.30], [7, 15.13],                                # auto startowe: wejście
+	[9, 14.425], [11, 14.14], [13, 13.84], [15, 13.545],    # auto startowe: tuning
+	[17, 13.345], [19, 13.175], [21, 13.06], [23, 12.94],
+	[35, 12.84],                                          # plateau: zbieranie na drugie auto
+	[38, 12.58], [40, 12.27], [42, 12.10], [44, 11.905],    # drugie auto: wejście i tuning
+	[46, 11.785], [48, 11.70], [50, 11.62], [52, 11.56], [54, 11.52],
+	[68, 11.45],                                          # plateau: zbieranie na trzecie auto
+	[71, 11.225], [73, 10.925], [75, 10.715], [77, 10.565], # trzecie auto: wejście i tuning
+	[79, 10.475], [81, 10.38], [83, 10.30], [85, 10.23], [87, 10.16],
+	[101, 10.04],                                         # po pełnym tuningu: coraz trudniej
 ]
 ## Umiejętności gracza w raporcie: dobry gracz i przeciętny.
 const PLAYER_SKILLS: Array[float] = [0.85, 0.65]
@@ -215,7 +218,7 @@ func _report(quick: bool) -> void:
 
 func _report_rivals() -> void:
 	print("\n== Rywale: cel / mediana, nagroda za wygraną ==")
-	for lvl in [1, 8, 15, 21, 27, 30, 34, 38, 46, 53, 60, 62, 66, 70, 78, 85, 92, 94, 98, 102, 110, 117, 124]:
+	for lvl in [1, 4, 7, 11, 15, 19, 23, 29, 35, 38, 42, 46, 50, 54, 61, 68, 71, 75, 79, 83, 87, 94, 101]:
 		if lvl > RivalTable.LEVELS.size():
 			continue
 		var spec := RivalDriver.spec_for(lvl)

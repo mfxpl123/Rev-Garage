@@ -25,6 +25,17 @@ func _ready() -> void:
 	$Buttons/Options.pressed.connect(_open.bind("options"))
 	$Version.text = "v%s" % ProjectSettings.get_setting("application/config/version", "0.1.0")
 	_toast.modulate.a = 0.0
+	if GameState.cars_replaced_refund >= 0:
+		_show_cars_replaced(GameState.cars_replaced_refund)
+		GameState.cars_replaced_refund = -1
+
+
+## Komunikat po wczytaniu zapisu sprzed wymiany aut.
+func _show_cars_replaced(refund: int) -> void:
+	var text := "Nowe auta w grze! Twoje auto to teraz %s." % CarDB.display_name(CarDB.STARTER)
+	if refund > 0:
+		text += "\nZa pozostałe auta dostajesz %s." % Economy.format_amount(refund)
+	show_toast(text, 4.0)
 
 
 func _open(screen: String) -> void:
@@ -42,11 +53,11 @@ func _open(screen: String) -> void:
 		show_toast("Ten ekran pojawi się w kolejnym etapie.")
 
 
-func show_toast(text: String) -> void:
+func show_toast(text: String, duration: float = 1.6) -> void:
 	_toast_label.text = text
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
 	_toast_tween.tween_property(_toast, "modulate:a", 1.0, 0.12)
-	_toast_tween.tween_interval(1.6)
+	_toast_tween.tween_interval(duration)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.3)

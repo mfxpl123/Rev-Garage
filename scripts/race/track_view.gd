@@ -85,13 +85,7 @@ func setup_cars(player_model: String, player_paint: String, rival_model: String,
 
 
 static func _driven_name(drive: String) -> String:
-	match drive:
-		"FF":
-			return "front"
-		"AWD":
-			return "all"
-		_:
-			return "rear"
+	return CarDB.driven_wheels({"drive": drive})
 
 
 func road_top() -> float:

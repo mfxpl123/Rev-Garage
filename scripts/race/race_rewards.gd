@@ -3,7 +3,7 @@ extends RefCounted
 ## Nagrody gotówkowe za wyścig drag. Sama logika, bez autoloadów (testy w tests/test_core.gd).
 ##
 ## Nagroda za wygraną rośnie z poziomem rywala (zaokrąglona do 10): do poziomu 15
-## o 15% na poziom (auto startowe: 1: 500, 5: 870, 10: 1 760, 15: 3 540), dalej o 1,45%
+## o 15% na poziom (auto startowe: 1: 500, 5: 870, 10: 1 760, 15: 3 540), dalej o 1,2%
 ## ([constant GROWTH_STEPS]), tak żeby nadążała za cenami części i aut droższych klas
 ## (balans: tools/balance_sim.gd). Ponad ostatnim poziomem tabeli rywali już nie rośnie.
 ## Przegrana daje 25% tej kwoty („za udział”), falstart nic.
@@ -13,7 +13,7 @@ extends RefCounted
 
 const WIN_BASE := 500.0
 ## [ostatni poziom odcinka, wzrost na poziom]; poziomy powyżej ostatniego odcinka: bez wzrostu.
-const GROWTH_STEPS: Array = [[15, 1.15], [9999, 1.0145]]
+const GROWTH_STEPS: Array = [[15, 1.15], [9999, 1.012]]
 const LOSS_SHARE := 0.25
 const PERFECT_START_SHARE := 0.10
 const PERFECT_SHIFT_SHARE := 0.04

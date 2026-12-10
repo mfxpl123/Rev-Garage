@@ -30,13 +30,12 @@
     }
   },
   "models": {
-    "hayate_kei": {
-      "name": "Hayate Kei",
-      "wheel": "wheel_kei",
+    "hayate_epr": {
+      "wheel": "wheel_epr",
       "wheel_size": 12,
       "wheels": [
         [
-          27,
+          22,
           26
         ],
         [
@@ -45,47 +44,30 @@
         ]
       ]
     },
-    "hayate_r": {
-      "name": "Hayate R",
-      "wheel": "wheel_mesh",
+    "kessler_k140": {
+      "wheel": "wheel_k140",
       "wheel_size": 14,
       "wheels": [
         [
-          20,
+          22,
           25
         ],
         [
-          76,
+          74,
           25
         ]
       ]
     },
-    "kagero_rs": {
-      "name": "Kagero RS",
-      "wheel": "wheel_sport",
+    "falke_r9rs": {
+      "wheel": "wheel_r9rs",
       "wheel_size": 14,
       "wheels": [
         [
-          21,
+          25,
           25
         ],
         [
-          77,
-          25
-        ]
-      ]
-    },
-    "raiden_gts": {
-      "name": "Raiden GT-S",
-      "wheel": "wheel_star",
-      "wheel_size": 14,
-      "wheels": [
-        [
-          21,
-          25
-        ],
-        [
-          76,
+          73,
           25
         ]
       ]

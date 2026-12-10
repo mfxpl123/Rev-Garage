@@ -22,7 +22,7 @@ script = ExtResource("1_script")
 [node name="CityBackground" parent="." instance=ExtResource("2_city")]
 layout_mode = 1
 drive_speed = 90.0
-car_model = "hayate_r"
+car_model = "falke_r9rs"
 car_x_ratio = 0.28
 moon_x_ratio = 0.565
 

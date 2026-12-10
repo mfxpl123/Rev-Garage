@@ -57,7 +57,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TitleLabel"
-text = "HAYATE KEI"
+text = "AUTO"
 
 [node name="Count" type="Label" parent="Card/VBox/Head"]
 layout_mode = 2

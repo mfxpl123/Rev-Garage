@@ -1,0 +1,17 @@
+{
+  "_opis": "Nazwy i opisy aut. Jedyne miejsce z nazwami aut w grze: zmiana tutaj zmienia je na wszystkich ekranach. Modele są fikcyjne (bez prawdziwych marek, modeli i logo). Id muszą być takie same jak w scripts/race/car_db.gd i tools/generate_sprites.py.",
+  "cars": {
+    "hayate_epr": {
+      "name": "Hayate EP-R",
+      "description": "Wysokie obroty i napęd na przód: łatwo o uślizg na starcie."
+    },
+    "kessler_k140": {
+      "name": "Kessler K140",
+      "description": "Turbo R6 z pełnym momentem już od 1500 obr./min."
+    },
+    "falke_r9rs": {
+      "name": "Falke R9 RS",
+      "description": "Bokser do 9000 obr./min, silnik z tyłu i wielkie skrzydło."
+    }
+  }
+}

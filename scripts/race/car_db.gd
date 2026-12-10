@@ -2,109 +2,132 @@ class_name CarDB
 extends RefCounted
 ## Dane techniczne aut (fikcyjne modele) używane przez fizykę wyścigu.
 ##
-## Grafika i nazwy aut są w assets/sprites/cars/cars.json (z generatora), a tutaj
-## tylko to, co potrzebne do jazdy. Krzywa momentu to punkty [obroty, Nm] mierzone
-## „na kołach” (straty napędu są już w nich uwzględnione).
-## Ulepszenia części (etap 5) nakłada [method build_spec] przez [method PartsDB.apply].
+## Nazwy i opisy aut są tylko w pliku konfiguracyjnym config/cars.json ([method display_name],
+## [method description]); grafika i pozycje kół w assets/sprites/cars/cars.json (z generatora).
+## Tutaj jest to, co potrzebne do jazdy. Krzywa momentu to punkty [obroty, Nm] na wale
+## (jak w danych fabrycznych); straty w napędzie liczy fizyka ([code]driveline_eff[/code]).
+## [code]drive_weight[/code] to udział masy na osi napędzanej, gdy auto stoi
+## (przy przyspieszaniu tył się dociąża, przód odciąża: patrz [CarPhysics]).
+## Ulepszenia części nakłada [method build_spec] przez [method PartsDB.apply].
+
+const CONFIG_PATH := "res://config/cars.json"
 
 const SPECS := {
-	"hayate_kei": {
+	"hayate_epr": {
+		# 2.0 R4 wolnossący, ok. 200 KM / 196 Nm, odcięcie 8000, napęd na przód, 6 biegów.
 		"drive": "FF",
-		"mass": 760.0,
-		"torque_curve": [[800, 52], [1500, 66], [2500, 84], [3500, 100], [4500, 104],
-			[5500, 100], [6500, 90], [7200, 78], [7800, 64]],
-		"idle_rpm": 900.0,
-		"redline_rpm": 7000.0,
-		"limiter_rpm": 7400.0,
-		"gears": [3.27, 1.89, 1.31, 1.00, 0.82],
-		"final_drive": 4.4,
-		"wheel_radius": 0.28,
-		"cd_a": 0.70,
-		"grip": 1.4,
-		"engine_inertia": 0.10,
-		"wheel_inertia": 1.2,
+		"drive_weight": 0.62,
+		"driveline_eff": 0.85,
+		"mass": 1200.0,
+		"torque_curve": [[1000, 135], [2000, 150], [3000, 163], [4000, 172], [5000, 176],
+			[5800, 196], [6500, 195], [7400, 190], [8000, 172], [8400, 150]],
+		"idle_rpm": 850.0,
+		"redline_rpm": 7600.0,
+		"limiter_rpm": 8000.0,
+		"gears": [3.27, 2.13, 1.52, 1.15, 0.92, 0.74],
+		"final_drive": 4.76,
+		"wheel_radius": 0.31,
+		"cd_a": 0.68,
+		"grip": 1.25,
+		"engine_inertia": 0.12,
+		"wheel_inertia": 1.6,
 		"shift_time": 0.24,
 	},
-	"hayate_r": {
+	"kessler_k140": {
+		# 3.0 R6 turbo, ok. 340 KM / 500 Nm od 1500 obr./min, napęd na tył, 8 biegów.
 		"drive": "FR",
-		"mass": 1240.0,
-		"torque_curve": [[800, 120], [1500, 150], [2500, 215], [3500, 275], [4500, 290],
-			[5500, 280], [6500, 255], [7200, 225], [7800, 190]],
-		"idle_rpm": 850.0,
-		"redline_rpm": 7000.0,
-		"limiter_rpm": 7500.0,
-		"gears": [3.32, 1.90, 1.31, 1.00, 0.80],
-		"final_drive": 4.1,
-		"wheel_radius": 0.31,
-		"cd_a": 0.62,
-		"grip": 1.8,
-		"engine_inertia": 0.18,
-		"wheel_inertia": 1.8,
-		"shift_time": 0.22,
-	},
-	"kagero_rs": {
-		"drive": "FR",
-		"mass": 1480.0,
-		"torque_curve": [[800, 187], [1500, 253], [2500, 363], [3500, 446], [4500, 462],
-			[5500, 446], [6500, 407], [7000, 374], [7600, 330]],
-		"idle_rpm": 800.0,
+		"drive_weight": 0.48,
+		"driveline_eff": 0.83,
+		"mass": 1475.0,
+		"torque_curve": [[800, 250], [1200, 380], [1500, 500], [4500, 500], [5000, 480],
+			[5500, 434], [6000, 390], [6500, 345], [7000, 300]],
+		"idle_rpm": 750.0,
 		"redline_rpm": 6800.0,
-		"limiter_rpm": 7200.0,
-		"gears": [3.13, 1.98, 1.42, 1.08, 0.86, 0.72],
-		"final_drive": 3.7,
+		"limiter_rpm": 7000.0,
+		"gears": [5.00, 3.20, 2.14, 1.72, 1.31, 1.00, 0.82, 0.64],
+		"final_drive": 3.08,
 		"wheel_radius": 0.32,
-		"cd_a": 0.66,
-		"grip": 1.8,
-		"engine_inertia": 0.22,
+		"cd_a": 0.70,
+		"grip": 1.85,
+		"engine_inertia": 0.20,
 		"wheel_inertia": 2.0,
-		"shift_time": 0.20,
+		"shift_time": 0.16,
 	},
-	"raiden_gts": {
-		"drive": "AWD",
-		"mass": 1460.0,
-		"torque_curve": [[800, 195], [1500, 268], [2500, 403], [3500, 525], [4500, 555],
-			[5500, 549], [6500, 518], [7300, 470], [8000, 403]],
-		"idle_rpm": 900.0,
-		"redline_rpm": 7500.0,
-		"limiter_rpm": 7900.0,
-		"gears": [3.25, 2.05, 1.48, 1.12, 0.90, 0.75],
-		"final_drive": 3.9,
-		"wheel_radius": 0.32,
-		"cd_a": 0.68,
-		"grip": 1.35,
-		"engine_inertia": 0.22,
-		"wheel_inertia": 2.6,
-		"shift_time": 0.18,
+	"falke_r9rs": {
+		# 4.0 bokser wolnossący, ok. 525 KM / 465 Nm, odcięcie 9000, silnik i napęd z tyłu, 7 biegów.
+		"drive": "RR",
+		"drive_weight": 0.61,
+		"driveline_eff": 0.86,
+		"mass": 1450.0,
+		"torque_curve": [[1000, 250], [2000, 320], [3000, 370], [4000, 410], [5000, 435],
+			[6300, 465], [7000, 460], [8000, 450], [8500, 433], [9000, 410], [9400, 370]],
+		"idle_rpm": 950.0,
+		"redline_rpm": 8800.0,
+		"limiter_rpm": 9000.0,
+		"gears": [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84],
+		"final_drive": 4.30,
+		"wheel_radius": 0.35,
+		"cd_a": 0.78,
+		"grip": 1.80,
+		"engine_inertia": 0.15,
+		"wheel_inertia": 2.4,
+		"shift_time": 0.12,
 	},
 }
 
 const DRIVE_NAMES := {
 	"FF": "przedni (FF)",
 	"FR": "tylny (FR)",
+	"RR": "tylny (RR)",
 	"AWD": "4x4 (AWD)",
 }
 
-## Kolejność aut w salonie, od najwolniejszego (etap 6). Każde auto seryjnie jest szybsze
-## od poprzedniego po pełnym tuningu (sprawdza to test).
-const ORDER: Array[String] = ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]
+## Kolejność aut w salonie, od najwolniejszego. Pierwsze to auto startowe (darmowe).
+## Każde auto seryjnie jest szybsze od poprzedniego po pełnym tuningu (sprawdza to test).
+const ORDER: Array[String] = ["hayate_epr", "kessler_k140", "falke_r9rs"]
+const STARTER := "hayate_epr"
 ## Ceny w salonie: mniej więcej tyle, co pełny tuning poprzedniego auta
-## (Kei 74 300, Hayate R 178 600, Kagero RS 297 700; patrz [method PartsDB.full_tune_price]).
+## (patrz [method PartsDB.full_tune_price]).
 const PRICES := {
-	"hayate_kei": 0,
-	"hayate_r": 65000,
-	"kagero_rs": 155000,
-	"raiden_gts": 260000,
+	"hayate_epr": 0,
+	"kessler_k140": 70000,
+	"falke_r9rs": 170000,
 }
 ## Sprzedaż: połowa ceny auta i połowa tego, co kosztowały zainstalowane części.
 const SELL_SHARE := 0.5
 
-## Krótkie opisy do salonu (najwyżej dwie linijki na karcie auta).
-const DESCRIPTIONS := {
-	"hayate_kei": "Lekkie auto miejskie. Tanie części, dobre na start.",
-	"hayate_r": "Zwinne auto z tylnym napędem i mocnym środkiem obrotów.",
-	"kagero_rs": "Ciężkie RS: dużo momentu i 6 biegów.",
-	"raiden_gts": "Napęd 4x4 i najwięcej mocy w salonie.",
-}
+static var _config: Dictionary = {}
+
+
+## Dane z pliku konfiguracyjnego config/cars.json ({"cars": {id: {name, description}}}).
+static func config() -> Dictionary:
+	if _config.is_empty():
+		var res: JSON = load(CONFIG_PATH)
+		_config = res.data if res != null and res.data is Dictionary else {"cars": {}}
+	return _config
+
+
+## Nazwa auta do wyświetlenia (z config/cars.json).
+static func display_name(model_id: String) -> String:
+	var cars: Dictionary = config().get("cars", {})
+	return str(cars.get(model_id, {}).get("name", model_id))
+
+
+## Krótki opis auta do salonu (z config/cars.json).
+static func description(model_id: String) -> String:
+	var cars: Dictionary = config().get("cars", {})
+	return str(cars.get(model_id, {}).get("description", ""))
+
+
+## Które koła napędza auto: "front", "rear" albo "all" (widok auta, dym, hamownia).
+static func driven_wheels(spec: Dictionary) -> String:
+	match str(spec.get("drive", "")):
+		"FF":
+			return "front"
+		"AWD":
+			return "all"
+		_:
+			return "rear"
 
 
 static func has_model(model_id: String) -> bool:
@@ -142,7 +165,7 @@ static func next_model(model_id: String) -> String:
 static func build_spec(model_id: String, upgrades: Dictionary = {}) -> Dictionary:
 	if not SPECS.has(model_id):
 		push_warning("Brak danych technicznych auta: %s" % model_id)
-		model_id = "hayate_kei"
+		model_id = STARTER
 	var spec: Dictionary = SPECS[model_id].duplicate(true)
 	spec["model_id"] = model_id
 	return PartsDB.apply(spec, upgrades)

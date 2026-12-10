@@ -169,7 +169,7 @@ func _refresh_card() -> void:
 	var upgrades := GameState.upgrades_of(car) if owned else {}
 	var spec := CarDB.build_spec(car, upgrades)
 	_name.text = CarView.model_name(car).to_upper()
-	_desc.text = str(CarDB.DESCRIPTIONS.get(car, ""))
+	_desc.text = CarDB.description(car)
 	for c in _stats.get_children():
 		c.queue_free()
 	_add_stat("Moc", "%d KM" % roundi(CarDB.peak_power_hp(spec)))

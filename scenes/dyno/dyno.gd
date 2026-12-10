@@ -54,7 +54,7 @@ func _ready() -> void:
 	$TopBar.title = "HAMOWNIA: %s" % CarView.model_name(_car).to_upper()
 	_car_view.model_id = _car
 	_car_view.paint_id = GameState.current_paint_id()
-	_car_view.driven = {"FF": "front", "FR": "rear"}.get(str(_spec["drive"]), "all")
+	_car_view.driven = CarDB.driven_wheels(_spec)
 	_build_rollers()
 	_chart.setup(_spec, _old_spec)
 	_legend.text = "ciągła: teraz   przerywana: poprzedni pomiar" if _changed \

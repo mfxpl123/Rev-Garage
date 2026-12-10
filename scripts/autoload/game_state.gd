@@ -16,18 +16,31 @@ signal setting_changed(key: String, value: Variant)
 ## Zmiana aut w garażu: zakup, sprzedaż, wybór aktywnego auta.
 signal garage_changed
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 ## Gotówka na start nowej gry (pierwsza część po 2–3 wygranych, patrz tools/balance_sim.gd).
 const START_CASH := 0
 
-## Zmiany identyfikatorów aut między wersjami zapisu (stary -> nowy).
-## Wersja 2: nowe fikcyjne nazwy (Hayate Kei, Hayate R, Kagero RS, Raiden GT-S).
+## Wersja 2: zmiana identyfikatorów aut (stary id -> nowy id).
 const RENAMED_CARS := {
 	"mirai_kei": "hayate_kei",
 	"kazu_s13r": "hayate_r",
 	"raijin_rz": "kagero_rs",
 	"torano_gt": "raiden_gts",
 }
+
+## Wersja 3: wszystkie auta wymienione na nowe (lista w CarDB.ORDER, nazwy w config/cars.json).
+## Stare auto startowe zamienia się na nowe auto startowe razem z częściami, a za pozostałe
+## stare auta gracz dostaje gotówkę: cenę auta i zainstalowanych części według cen z wersji 2
+## (zamrożone tutaj, żeby zmiany cen w grze nie zmieniały zwrotu).
+const V2_STARTER := "hayate_kei"
+const V2_CAR_PRICES := {"hayate_kei": 0, "hayate_r": 65000, "kagero_rs": 155000, "raiden_gts": 260000}
+const V2_PART_CLASS := {"hayate_kei": 1.0, "hayate_r": 2.4, "kagero_rs": 4.0, "raiden_gts": 6.0}
+const V2_PART_BASE := {"turbo": 1500, "wtrysk": 1200, "ecu": 1300, "wydech": 1200, "opony": 1100,
+	"skrzynia": 1100, "masa": 1200}
+const V2_LEVEL_MULT: Array[float] = [1.0, 1.35, 1.7, 2.1, 2.5]
+## O ile gracz jeździ wolniej od idealnego kierowcy (reakcja, start, zmiany biegów) — do
+## dobrania poziomu rywala po wymianie aut.
+const PLAYER_TIME_MARGIN := 0.4
 
 ## Ustawienia i ich dozwolone wartości (inne wartości z zapisu wracają do domyślnych).
 const UNITS: Array[String] = ["kmh", "mph"]
@@ -47,6 +60,9 @@ var dyno_back_scene := ""
 var dealer_back_scene := ""
 ## Część zaznaczona w sklepie (żeby po powrocie z hamowni była ta sama).
 var shop_selected_part := ""
+## Zwrot za stare auta przy wczytaniu zapisu sprzed wymiany aut (-1 = nie było wymiany);
+## menu główne pokazuje komunikat i zeruje tę wartość.
+var cars_replaced_refund := -1
 
 var _save_pending := false
 
@@ -60,9 +76,9 @@ func default_data() -> Dictionary:
 		"version": SAVE_VERSION,
 		"currencies": {"cash": START_CASH, "diamonds": 10, "crates": 1},
 		"garage": {
-			"owned": ["hayate_kei"],
-			"current": "hayate_kei",
-			"paint": {"hayate_kei": "czerwony"},
+			"owned": [CarDB.STARTER],
+			"current": CarDB.STARTER,
+			"paint": {CarDB.STARTER: DEFAULT_PAINT},
 			# upgrades: {id_auta: {id_części: poziom}} (patrz PartsDB).
 			"upgrades": {},
 			# dyno: ulepszenia auta przy ostatnim pomiarze na hamowni (porównanie krzywych).
@@ -88,7 +104,7 @@ func load_game() -> void:
 		var version := int(_num(loaded_data.get("version", 1), 1))
 		data = _merge(default_data(), loaded_data)
 		if version < SAVE_VERSION:
-			_migrate(data)
+			_migrate(data, version)
 			request_save()
 		# Zapis z nowszej wersji gry (np. po cofnięciu aktualizacji) zachowuje swój numer,
 		# żeby nowsza wersja nie przenosiła danych drugi raz.
@@ -178,8 +194,16 @@ func _notification(what: int) -> void:
 			save_game()
 
 
-## Przenosi starszy zapis na bieżące identyfikatory aut (garaż, lakiery, ulepszenia, rekordy).
-func _migrate(d: Dictionary) -> void:
+## Przenosi starszy zapis (wersja [param from_version]) na bieżące auta i identyfikatory.
+func _migrate(d: Dictionary, from_version: int) -> void:
+	if from_version < 2:
+		_rename_cars_v2(d)
+	if from_version < 3:
+		_replace_cars_v3(d)
+
+
+## Wersja 2: nowe identyfikatory aut (garaż, lakiery, ulepszenia, rekordy).
+func _rename_cars_v2(d: Dictionary) -> void:
 	var garage: Dictionary = d["garage"]
 	var owned: Array = []
 	for car in garage["owned"]:
@@ -193,6 +217,77 @@ func _migrate(d: Dictionary) -> void:
 			if branch.has(old_id):
 				branch[RENAMED_CARS[old_id]] = branch[old_id]
 				branch.erase(old_id)
+
+
+## Wersja 3: wymiana wszystkich aut. Auto startowe z wersji 2 zamienia się na nowe auto
+## startowe (części, lakier i pomiar zostają; rekord nie, bo to inne auto), za pozostałe
+## stare auta gracz dostaje ich cenę i cenę części. Poziom rywala dopasowuje się do
+## nowego auta (najwyżej taki, jaki był).
+func _replace_cars_v3(d: Dictionary) -> void:
+	# Typy gałęzi są już sprawdzone przez _merge (lista / słowniki).
+	var garage: Dictionary = d["garage"]
+	var upgrades: Dictionary = garage["upgrades"]
+	var dyno: Dictionary = garage["dyno"]
+	var paints: Dictionary = garage["paint"]
+	var refund := 0
+	var owned: Array = [CarDB.STARTER]
+	var starter_parts := {}
+	var starter_dyno := {}
+	var starter_paint: Variant = paints.get(V2_STARTER, DEFAULT_PAINT)
+	for car in garage["owned"]:
+		var id := str(car)
+		if id == V2_STARTER:
+			if upgrades.get(id) is Dictionary:
+				starter_parts = _clean_levels(upgrades[id])
+			if dyno.get(id) is Dictionary:
+				starter_dyno = _clean_levels(dyno[id])
+		elif V2_CAR_PRICES.has(id):
+			var parts: Dictionary = upgrades[id] if upgrades.get(id) is Dictionary else {}
+			refund += int(V2_CAR_PRICES[id]) + _v2_parts_value(id, _clean_levels(parts))
+		elif CarDB.has_model(id) and not id in owned:
+			owned.append(id)
+	for old_id in V2_CAR_PRICES:
+		for branch: Dictionary in [upgrades, dyno, paints, d["progress"]["best_times"]]:
+			branch.erase(old_id)
+	if not starter_parts.is_empty():
+		upgrades[CarDB.STARTER] = starter_parts
+	if not starter_dyno.is_empty():
+		dyno[CarDB.STARTER] = starter_dyno
+	paints[CarDB.STARTER] = starter_paint
+	garage["owned"] = owned
+	garage["upgrades"] = upgrades
+	garage["dyno"] = dyno
+	garage["paint"] = paints
+	if not str(garage["current"]) in owned:
+		garage["current"] = CarDB.STARTER
+	var cur: Dictionary = d["currencies"]
+	cur["cash"] = maxi(0, int(_num(cur.get("cash", 0)))) + refund
+	var prog: Dictionary = d["progress"]
+	var level := rival_level_for(CarDB.build_spec(CarDB.STARTER, starter_parts))
+	prog["rival_level"] = clampi(mini(int(_num(prog["rival_level"], 1)), level), 1, max_rival_level())
+	cars_replaced_refund = refund
+
+
+## Ile kosztowały części starego auta (ceny z wersji 2).
+static func _v2_parts_value(car_id: String, parts: Dictionary) -> int:
+	var total := 0
+	for part in parts:
+		for lvl in range(1, clampi(int(parts[part]), 0, V2_LEVEL_MULT.size()) + 1):
+			var p := float(V2_PART_BASE.get(part, 0)) * V2_LEVEL_MULT[lvl - 1] * float(V2_PART_CLASS[car_id])
+			total += int(roundf(p / 50.0)) * 50
+	return total
+
+
+## Pierwszy poziom rywala, którego gracz tym autem raczej nie pokona: rywale o docelowym
+## czasie ([RivalTable] TARGETS) wolniejszym od czasu gracza są do wygrania.
+static func rival_level_for(spec: Dictionary) -> int:
+	var t := CarPhysics.ideal_run(spec).x + PLAYER_TIME_MARGIN
+	var beatable := 0
+	for i in RivalTable.TARGETS.size():
+		if float(RivalTable.TARGETS[i]) < t:
+			break
+		beatable = i + 1
+	return clampi(beatable + 1, 1, max_rival_level())
 
 
 ## Rekurencyjnie uzupełnia brakujące klucze wartościami domyślnymi. Wartość innego rodzaju

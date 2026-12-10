@@ -88,7 +88,7 @@ const TABLE_STEP := 50.0
 
 func _init(car_spec: Dictionary = {}) -> void:
 	if car_spec.is_empty():
-		car_spec = CarDB.build_spec("hayate_kei")
+		car_spec = CarDB.build_spec(CarDB.STARTER)
 	spec = car_spec
 	model_id = str(spec.get("model_id", ""))
 	mass = float(spec["mass"])
@@ -107,20 +107,26 @@ func _init(car_spec: Dictionary = {}) -> void:
 	var peak := CarDB.peak_torque(spec)
 	peak_torque = peak.y
 	peak_torque_rpm = peak.x
-	clutch_capacity = peak_torque * 1.7
+	# Nacisk na oś napędzaną: przy przyspieszaniu masa przechodzi na tył, więc napęd
+	# na przód traci przyczepność na starcie (łatwo o uślizg), a napęd na tył zyskuje.
 	match str(spec["drive"]):
 		"FF":
 			drive_weight = 0.62
 			weight_transfer = -0.2
-		"FR":
-			drive_weight = 0.53
+		"FR", "RR":
+			drive_weight = 0.53 if str(spec["drive"]) == "FR" else 0.6
 			weight_transfer = 0.2
 		_:
 			drive_weight = 1.0
 			weight_transfer = 0.0
+	drive_weight = float(spec.get("drive_weight", drive_weight))
+	# Krzywa momentu jest „na wale”; na koła trafia część po stratach w napędzie.
+	var eff := float(spec.get("driveline_eff", 1.0))
 	_torque_table.resize(int(max_rpm / TABLE_STEP) + 2)
 	for i in _torque_table.size():
-		_torque_table[i] = CarDB.torque_at(spec, i * TABLE_STEP)
+		_torque_table[i] = CarDB.torque_at(spec, i * TABLE_STEP) * eff
+	peak_torque *= eff
+	clutch_capacity = peak_torque * 1.7
 	reset()
 
 

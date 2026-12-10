@@ -4,12 +4,13 @@ extends Node2D
 ## Auto z boku: nadwozie + osobne, obracające się koła + cień.
 ##
 ## Punkt (0, 0) węzła to ziemia pod środkiem auta (dół opon). Grafiki i pozycje kół
-## pochodzą z assets/sprites/cars/cars.json (tworzone przez tools/generate_sprites.py).
+## pochodzą z assets/sprites/cars/cars.json (tworzone przez tools/generate_sprites.py),
+## a nazwy aut z config/cars.json.
 
 const CARS_DIR := "res://assets/sprites/cars/"
 const META_PATH := CARS_DIR + "cars.json"
 
-@export var model_id: String = "hayate_kei":
+@export var model_id: String = "hayate_epr":
 	set(value):
 		model_id = value
 		_rebuild()
@@ -42,8 +43,9 @@ static func meta() -> Dictionary:
 	return _meta
 
 
+## Nazwa auta do wyświetlenia (z config/cars.json, patrz [method CarDB.display_name]).
 static func model_name(id: String) -> String:
-	return str(meta()["models"][id]["name"])
+	return CarDB.display_name(id)
 
 
 static func body_texture(model: String, paint: String) -> Texture2D:

@@ -57,7 +57,7 @@ func _run() -> void:
 	gs.load_game()
 	_check(int(gs.data["currencies"]["diamonds"]) == 77, "diamenty po odczycie")
 	_check(gs.get_setting("units") == "mph", "ustawienie po odczycie")
-	_check(gs.current_car_id() == "hayate_kei", "domyślne auto")
+	_check(gs.current_car_id() == CarDB.STARTER and CarDB.STARTER == CarDB.ORDER[0], "domyślne auto")
 
 	# Uzupełnianie brakujących kluczy (stary zapis).
 	var f := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
@@ -68,7 +68,8 @@ func _run() -> void:
 	_check(gs.data["currencies"].has("diamonds"), "stary zapis: uzupełnione diamenty")
 	_check(gs.data["settings"].has("vibration"), "stary zapis: uzupełnione ustawienia")
 
-	# Zapis w wersji 1 ze starymi identyfikatorami aut -> nowe nazwy.
+	# Zapis w wersji 1 (najstarsze identyfikatory aut) -> wersja 2 (zmiana id) -> wersja 3
+	# (wymiana aut): auto startowe zamienia się na nowe, za pozostałe auta jest gotówka.
 	f = FileAccess.open(TEST_SAVE, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"version": 1,
 		"garage": {"owned": ["mirai_kei", "kazu_s13r", "raijin_rz", "torano_gt"], "current": "kazu_s13r",
@@ -78,18 +79,27 @@ func _run() -> void:
 	f.close()
 	gs.load_game()
 	var g: Dictionary = gs.data["garage"]
-	_check(g["owned"] == ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"], "migracja: posiadane auta")
-	_check(gs.current_car_id() == "hayate_r", "migracja: bieżące auto")
-	_check(g["paint"] == {"hayate_kei": "niebieski", "hayate_r": "zolty", "kagero_rs": "czerwony",
-		"raiden_gts": "bialy"}, "migracja: lakiery (stary wybór zostaje, brakujący domyślny)")
-	_check(g["upgrades"].keys() == ["kagero_rs", "raiden_gts"] and int(g["upgrades"]["kagero_rs"]["turbo"]) == 2
-		and int(g["upgrades"]["raiden_gts"]["ecu"]) == 1, "migracja: ulepszenia")
-	_check(gs.best_time("hayate_kei") == 15.9 and int(gs.data["progress"]["races"]) == 4, "migracja: rekordy i postęp")
+	_check(g["owned"] == [CarDB.STARTER] and gs.current_car_id() == CarDB.STARTER,
+		"migracja: zostaje nowe auto startowe")
+	_check(g["paint"] == {CarDB.STARTER: "niebieski"}, "migracja: lakier starego auta startowego")
+	_check(g["upgrades"].is_empty() and g["dyno"].is_empty(), "migracja: bez części starych aut")
+	# Zwrot (ceny z wersji 2): 65 000 + 155 000 + 260 000 za auta, turbo 1–2 w klasie ×4
+	# (6 000 + 8 100) i ECU 1 w klasie ×6 (7 800).
+	var refund := 65000 + 155000 + 260000 + 6000 + 8100 + 7800
+	_check(eco.get_amount(&"cash") == refund and gs.cars_replaced_refund == refund,
+		"migracja: zwrot za stare auta %d" % eco.get_amount(&"cash"))
+	_check(gs.best_time(CarDB.STARTER) == INF and gs.data["progress"]["best_times"].is_empty()
+		and int(gs.data["progress"]["races"]) == 4 and gs.rival_level() == 1, "migracja: rekordy i postęp")
+	gs.cars_replaced_refund = -1
 	gs.save_game()
-	_check(int(JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE))["version"]) == 2,
+	_check(int(JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE))["version"]) == gs.SAVE_VERSION,
 		"migracja: zapis w nowej wersji")
-	for model_id in ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]:
+	gs.load_game()
+	_check(gs.cars_replaced_refund == -1 and eco.get_amount(&"cash") == refund, "migracja tylko raz")
+	for model_id in CarDB.ORDER:
 		_check(CarDB.has_model(model_id), "dane auta: %s" % model_id)
+		_check(CarDB.display_name(model_id) != model_id and CarDB.description(model_id) != "",
+			"nazwa i opis z pliku konfiguracyjnego: %s" % CarDB.display_name(model_id))
 
 	# Uszkodzony plik bez kopii zapasowej -> wartości domyślne.
 	_remove_test_files()
@@ -102,7 +112,7 @@ func _run() -> void:
 
 	# Metadane aut z generatora.
 	var meta: Dictionary = CarView.meta()
-	_check(meta["models"].size() == 4, "4 modele aut")
+	_check(meta["models"].keys() == Array(CarDB.ORDER), "grafiki wszystkich aut z salonu")
 	for model_id in meta["models"]:
 		for paint_id in meta["paints"]:
 			_check(ResourceLoader.exists("res://assets/sprites/cars/%s_%s.png" % [model_id, paint_id]),
@@ -167,15 +177,15 @@ func _test_save_game(gs: Node) -> void:
 	# Pełny stan gry: kilka aut, części, lakiery, waluty, rekordy, poziom rywali, ustawienia.
 	gs.data = gs.default_data()
 	eco.add(&"cash", 400000)
-	_check(gs.buy_car("hayate_r", "niebieski") and gs.buy_car("raiden_gts", "zolty"), "zapis: zakup aut")
-	gs.set_current_car("hayate_r")
-	gs.set_paint("hayate_kei", "zielony")
-	gs.set_part_level("hayate_kei", "turbo", 5)
-	gs.set_part_level("hayate_r", "opony", 3)
-	gs.set_part_level("raiden_gts", "ecu", 1)
-	gs.set_dyno_snapshot("hayate_r", {"opony": 2})
-	gs.submit_time("hayate_kei", 13.512)
-	gs.submit_time("hayate_r", 12.345)
+	_check(gs.buy_car("kessler_k140", "niebieski") and gs.buy_car("falke_r9rs", "zolty"), "zapis: zakup aut")
+	gs.set_current_car("kessler_k140")
+	gs.set_paint("hayate_epr", "zielony")
+	gs.set_part_level("hayate_epr", "turbo", 5)
+	gs.set_part_level("kessler_k140", "opony", 3)
+	gs.set_part_level("falke_r9rs", "ecu", 1)
+	gs.set_dyno_snapshot("kessler_k140", {"opony": 2})
+	gs.submit_time("hayate_epr", 13.512)
+	gs.submit_time("kessler_k140", 12.345)
 	gs.data["currencies"]["diamonds"] = 33
 	gs.data["currencies"]["crates"] = 4
 	gs.data["progress"]["races"] = 57
@@ -188,15 +198,15 @@ func _test_save_game(gs: Node) -> void:
 	gs.save_game()
 	gs.data = {}
 	gs.load_game()
-	_check(gs.owned_cars() == ["hayate_kei", "hayate_r", "raiden_gts"], "odczyt: auta (%s)" % [gs.owned_cars()])
-	_check(gs.current_car_id() == "hayate_r", "odczyt: aktywne auto")
-	_check(gs.paint_of("hayate_kei") == "zielony" and gs.paint_of("hayate_r") == "niebieski"
-		and gs.paint_of("raiden_gts") == "zolty", "odczyt: lakier każdego auta")
-	_check(gs.upgrades_of("hayate_kei") == {"turbo": 5} and gs.upgrades_of("hayate_r") == {"opony": 3}
-		and gs.upgrades_of("raiden_gts") == {"ecu": 1}, "odczyt: części każdego auta")
-	_check(gs.dyno_snapshot("hayate_r") == {"opony": 2}, "odczyt: pomiar hamowni")
-	_check(gs.best_time("hayate_kei") == 13.512 and gs.best_time("hayate_r") == 12.345
-		and gs.best_time("raiden_gts") == INF, "odczyt: rekordy każdego auta")
+	_check(gs.owned_cars() == ["hayate_epr", "kessler_k140", "falke_r9rs"], "odczyt: auta (%s)" % [gs.owned_cars()])
+	_check(gs.current_car_id() == "kessler_k140", "odczyt: aktywne auto")
+	_check(gs.paint_of("hayate_epr") == "zielony" and gs.paint_of("kessler_k140") == "niebieski"
+		and gs.paint_of("falke_r9rs") == "zolty", "odczyt: lakier każdego auta")
+	_check(gs.upgrades_of("hayate_epr") == {"turbo": 5} and gs.upgrades_of("kessler_k140") == {"opony": 3}
+		and gs.upgrades_of("falke_r9rs") == {"ecu": 1}, "odczyt: części każdego auta")
+	_check(gs.dyno_snapshot("kessler_k140") == {"opony": 2}, "odczyt: pomiar hamowni")
+	_check(gs.best_time("hayate_epr") == 13.512 and gs.best_time("kessler_k140") == 12.345
+		and gs.best_time("falke_r9rs") == INF, "odczyt: rekordy każdego auta")
 	_check(eco.get_amount(&"cash") == int(before["currencies"]["cash"]) and eco.get_amount(&"diamonds") == 33
 		and eco.get_amount(&"crates") == 4, "odczyt: waluty")
 	_check(gs.rival_level() == 28 and int(gs.data["progress"]["races"]) == 57
@@ -211,7 +221,7 @@ func _test_save_game(gs: Node) -> void:
 	_check(FileAccess.get_file_as_string(TEST_SAVE) == first, "zapis -> odczyt -> zapis: ten sam plik")
 	_check(FileAccess.file_exists(TEST_SAVE + ".bak"), "kopia zapasowa poprzedniego zapisu")
 
-	# Zapis z etapu 5 (wersja 2): tylko Kei, części, hamownia, rekord, poziom rywala.
+	# Zapis sprzed wymiany aut (wersja 2, etap 5): tylko stare auto startowe z częściami.
 	_write_test_save(JSON.stringify({"version": 2,
 		"currencies": {"cash": 12345, "diamonds": 10, "crates": 1},
 		"garage": {"owned": ["hayate_kei"], "current": "hayate_kei", "paint": {"hayate_kei": "czarny"},
@@ -219,24 +229,42 @@ func _test_save_game(gs: Node) -> void:
 		"progress": {"races": 30, "wins": 14, "rival_level": 15, "best_times": {"hayate_kei": 14.2}},
 		"settings": {"sound": true, "vibration": false, "units": "kmh"}}))
 	gs.load_game()
-	_check(gs.owned_cars() == ["hayate_kei"] and gs.paint_of("hayate_kei") == "czarny"
-		and gs.upgrades_of("hayate_kei") == {"turbo": 3, "opony": 1} and gs.dyno_snapshot("hayate_kei") == {"turbo": 2},
-		"zapis z etapu 5: garaż")
-	_check(eco.get_amount(&"cash") == 12345 and gs.rival_level() == 15 and gs.best_time("hayate_kei") == 14.2
-		and gs.get_setting("vibration") == false, "zapis z etapu 5: gotówka, postęp, ustawienia")
+	_check(gs.owned_cars() == [CarDB.STARTER] and gs.paint_of(CarDB.STARTER) == "czarny"
+		and gs.upgrades_of(CarDB.STARTER) == {"turbo": 3, "opony": 1} and gs.dyno_snapshot(CarDB.STARTER) == {"turbo": 2},
+		"zapis z etapu 5: nowe auto startowe z częściami, lakierem i pomiarem")
+	var expected_level := mini(15, gs.rival_level_for(CarDB.build_spec(CarDB.STARTER, {"turbo": 3, "opony": 1})))
+	_check(eco.get_amount(&"cash") == 12345 and gs.rival_level() == expected_level and gs.rival_level() > 1
+		and gs.best_time(CarDB.STARTER) == INF and gs.get_setting("vibration") == false and int(gs.data["progress"]["races"]) == 30,
+		"zapis z etapu 5: gotówka, poziom rywala %d, ustawienia" % gs.rival_level())
+	# Zapis z etapu 6 (wersja 2): kilka starych aut z częściami, aktywne nie startowe.
+	_write_test_save(JSON.stringify({"version": 2,
+		"currencies": {"cash": 1000, "diamonds": 3, "crates": 0},
+		"garage": {"owned": ["hayate_r", "hayate_kei"], "current": "hayate_r",
+			"paint": {"hayate_kei": "bialy", "hayate_r": "zolty"},
+			"upgrades": {"hayate_kei": {"turbo": 5, "wtrysk": 5}, "hayate_r": {"turbo": 1}}, "dyno": {}},
+		"progress": {"races": 120, "wins": 60, "rival_level": 50, "best_times": {"hayate_kei": 13.3, "hayate_r": 12.4}},
+		"settings": {"sound": false, "vibration": true, "units": "mph"}}))
+	gs.load_game()
+	_check(gs.owned_cars() == [CarDB.STARTER] and gs.current_car_id() == CarDB.STARTER
+		and gs.upgrades_of(CarDB.STARTER) == {"turbo": 5, "wtrysk": 5} and gs.paint_of(CarDB.STARTER) == "bialy",
+		"zapis z etapu 6: auto startowe z częściami")
+	_check(eco.get_amount(&"cash") == 1000 + 65000 + 3600, "zapis z etapu 6: zwrot za auto i części (%d)"
+		% eco.get_amount(&"cash"))
+	_check(gs.rival_level() < 50 and gs.data["progress"]["best_times"].is_empty()
+		and gs.get_setting("units") == "mph", "zapis z etapu 6: poziom rywala dopasowany, ustawienia zostają")
 
 	# Zapis z błędnymi wartościami (ręczna edycja, inna wersja gry): poprawiany, bez awarii.
-	_write_test_save(JSON.stringify({"version": 2,
+	_write_test_save(JSON.stringify({"version": 3,
 		"currencies": {"cash": -500, "diamonds": "dużo", "crates": 2.7},
-		"garage": {"owned": ["nieznane_auto", "hayate_r", "hayate_r", 7], "current": "nieznane_auto",
-			"paint": {"hayate_r": "różowy"}, "upgrades": {"hayate_r": {"turbo": 9, "nitro": 2, "ecu": -1},
-			"kagero_rs": {"turbo": 1}}, "dyno": []},
-		"progress": {"races": "x", "wins": 5, "rival_level": 99999, "best_times": {"hayate_r": -3, "x": 12}},
+		"garage": {"owned": ["nieznane_auto", "kessler_k140", "kessler_k140", 7], "current": "nieznane_auto",
+			"paint": {"kessler_k140": "różowy"}, "upgrades": {"kessler_k140": {"turbo": 9, "nitro": 2, "ecu": -1},
+			"falke_r9rs": {"turbo": 1}}, "dyno": []},
+		"progress": {"races": "x", "wins": 5, "rival_level": 99999, "best_times": {"kessler_k140": -3, "x": 12}},
 		"settings": {"sound": "tak", "units": "węzły"}, "z_nowszej_wersji": {"a": 1}}))
 	gs.load_game()
-	_check(gs.owned_cars() == ["hayate_r"] and gs.current_car_id() == "hayate_r", "błędny zapis: znane auta")
-	_check(gs.paint_of("hayate_r") == "czerwony", "błędny zapis: nieznany lakier -> domyślny")
-	_check(gs.upgrades_of("hayate_r") == {"turbo": 5} and not gs.data["garage"]["upgrades"].has("kagero_rs"),
+	_check(gs.owned_cars() == ["kessler_k140"] and gs.current_car_id() == "kessler_k140", "błędny zapis: znane auta")
+	_check(gs.paint_of("kessler_k140") == "czerwony", "błędny zapis: nieznany lakier -> domyślny")
+	_check(gs.upgrades_of("kessler_k140") == {"turbo": 5} and not gs.data["garage"]["upgrades"].has("falke_r9rs"),
 		"błędny zapis: poziomy części 1–5, części tylko posiadanych aut")
 	_check(gs.data["garage"]["dyno"] is Dictionary, "błędny zapis: hamownia")
 	_check(eco.get_amount(&"cash") == 0 and eco.get_amount(&"diamonds") == 10 and eco.get_amount(&"crates") == 2,
@@ -260,9 +288,9 @@ func _test_save_game(gs: Node) -> void:
 	# Reset postępu: wszystko od nowa, ustawienia zostają, kopia zapasowa usunięta.
 	gs.data = gs.default_data()
 	eco.add(&"cash", 100000)
-	gs.buy_car("hayate_r")
-	gs.set_part_level("hayate_r", "turbo", 2)
-	gs.submit_time("hayate_r", 12.5)
+	gs.buy_car("kessler_k140")
+	gs.set_part_level("kessler_k140", "turbo", 2)
+	gs.submit_time("kessler_k140", 12.5)
 	gs.advance_rival_level(30)
 	gs.set_setting("units", "mph")
 	gs.save_game()
@@ -273,13 +301,13 @@ func _test_save_game(gs: Node) -> void:
 	gs.reset_progress()
 	gs.progress_reset.disconnect(on_reset)
 	_check(resets[0] == 1, "reset: sygnał")
-	_check(gs.owned_cars() == ["hayate_kei"] and gs.upgrades_of("hayate_r").is_empty()
+	_check(gs.owned_cars() == [CarDB.STARTER] and gs.upgrades_of("kessler_k140").is_empty()
 		and eco.get_amount(&"cash") == int(gs.START_CASH) and gs.rival_level() == 1
-		and gs.best_time("hayate_r") == INF, "reset: auta, części, gotówka, rywal, rekordy")
+		and gs.best_time("kessler_k140") == INF, "reset: auta, części, gotówka, rywal, rekordy")
 	_check(gs.get_setting("units") == "mph", "reset: ustawienia zostają")
 	_check(not FileAccess.file_exists(TEST_SAVE + ".bak"), "reset: bez kopii zapasowej")
 	gs.load_game()
-	_check(gs.owned_cars() == ["hayate_kei"] and gs.get_setting("units") == "mph", "reset: zapisany na dysku")
+	_check(gs.owned_cars() == [CarDB.STARTER] and gs.get_setting("units") == "mph", "reset: zapisany na dysku")
 
 	# Opcje: przełączniki zapisują ustawienia, reset wymaga potwierdzenia.
 	gs.data = gs.default_data()
@@ -313,22 +341,22 @@ func _test_save_game(gs: Node) -> void:
 func _test_dealer(gs: Node) -> void:
 	var eco: Node = root.get_node("Economy")
 	# Kolejność, ceny i sprzedaż.
-	_check(CarDB.ORDER == RivalDriver.MODELS and CarDB.price("hayate_kei") == 0, "salon: kolejność aut, Kei za darmo")
+	_check(CarDB.ORDER == RivalDriver.MODELS and CarDB.ORDER == ["hayate_epr", "kessler_k140", "falke_r9rs"]
+		and CarDB.price(CarDB.STARTER) == 0, "salon: kolejność aut, auto startowe za darmo")
 	for i in range(1, CarDB.ORDER.size()):
 		var prev: String = CarDB.ORDER[i - 1]
 		var car: String = CarDB.ORDER[i]
 		var ratio := float(CarDB.price(car)) / PartsDB.full_tune_price(prev)
 		_check(ratio > 0.8 and ratio <= 1.0, "cena %s = %.2f pełnego tuningu %s" % [car, ratio, prev])
 		_check(CarDB.next_model(prev) == car, "następne auto po %s" % prev)
-	_check(CarDB.price("hayate_r") >= 60000 and CarDB.price("hayate_r") <= 75000, "Hayate R: 60–75 tys.")
-	_check(CarDB.next_model("raiden_gts") == "", "Raiden GT-S: ostatnie auto")
+	_check(CarDB.next_model("falke_r9rs") == "", "ostatnie auto w salonie")
 	var upg := {"turbo": 2, "opony": 1}
-	var parts: int = PartsDB.price("hayate_r", "turbo", 1) + PartsDB.price("hayate_r", "turbo", 2) \
-		+ PartsDB.price("hayate_r", "opony", 1)
-	_check(CarDB.parts_value("hayate_r", upg) == parts, "wartość części auta")
-	_check(CarDB.sell_value("hayate_r", upg) == roundi((CarDB.price("hayate_r") + parts) * 0.05) * 10,
+	var parts: int = PartsDB.price("kessler_k140", "turbo", 1) + PartsDB.price("kessler_k140", "turbo", 2) \
+		+ PartsDB.price("kessler_k140", "opony", 1)
+	_check(CarDB.parts_value("kessler_k140", upg) == parts, "wartość części auta")
+	_check(CarDB.sell_value("kessler_k140", upg) == roundi((CarDB.price("kessler_k140") + parts) * 0.05) * 10,
 		"sprzedaż: 50% ceny auta + 50% części")
-	_check(CarDB.sell_value("hayate_kei", {}) == 0, "seryjne Kei nic nie jest warte")
+	_check(CarDB.sell_value(CarDB.STARTER, {}) == 0, "seryjne auto startowe nic nie jest warte")
 	# Kolejne auto seryjnie szybsze od poprzedniego po pełnym tuningu.
 	var full := {}
 	for part in PartsDB.PARTS:
@@ -341,28 +369,31 @@ func _test_dealer(gs: Node) -> void:
 
 	# Zakup i sprzedaż w GameState.
 	gs.data = gs.default_data()
-	_check(not gs.buy_car("hayate_r"), "zakup: brak gotówki")
-	_check(gs.owned_cars() == ["hayate_kei"], "zakup: bez gotówki nic się nie zmienia")
-	_check(not gs.can_sell("hayate_kei") and gs.sell_car("hayate_kei") == -1, "nie da się sprzedać ostatniego auta")
-	eco.add(&"cash", CarDB.price("hayate_r") + 1000)
+	_check(not gs.buy_car("kessler_k140"), "zakup: brak gotówki")
+	_check(gs.owned_cars() == ["hayate_epr"], "zakup: bez gotówki nic się nie zmienia")
+	_check(not gs.can_sell("hayate_epr") and gs.sell_car("hayate_epr") == -1, "nie da się sprzedać ostatniego auta")
+	eco.add(&"cash", CarDB.price("kessler_k140") + 1000)
 	var changes := [0]
 	var on_change := func() -> void: changes[0] += 1
 	gs.garage_changed.connect(on_change)
-	_check(gs.buy_car("hayate_r", "zolty"), "zakup Hayate R")
-	_check(eco.get_amount(&"cash") == 1000 and gs.current_car_id() == "hayate_r" and gs.paint_of("hayate_r") == "zolty"
-		and gs.upgrades_of("hayate_r").is_empty(), "zakup: gotówka, aktywne auto, lakier, bez części")
-	_check(not gs.buy_car("hayate_r"), "zakup: drugi raz to samo auto")
+	_check(gs.buy_car("kessler_k140", "zolty"), "zakup drugiego auta")
+	_check(eco.get_amount(&"cash") == 1000 and gs.current_car_id() == "kessler_k140"
+		and gs.paint_of("kessler_k140") == "zolty" and gs.upgrades_of("kessler_k140").is_empty(),
+		"zakup: gotówka, aktywne auto, lakier, bez części")
+	_check(not gs.buy_car("kessler_k140"), "zakup: drugi raz to samo auto")
 	_check(changes[0] == 1, "zakup: sygnał zmiany garażu")
 	gs.garage_changed.disconnect(on_change)
-	gs.set_part_level("hayate_kei", "turbo", 3)
-	gs.submit_time("hayate_kei", 14.0)
-	gs.set_current_car("hayate_kei")
-	var value := CarDB.sell_value("hayate_kei", {"turbo": 3})
-	_check(gs.sell_car("hayate_kei") == value and eco.get_amount(&"cash") == 1000 + value, "sprzedaż Kei z częściami")
-	_check(gs.owned_cars() == ["hayate_r"] and gs.current_car_id() == "hayate_r", "po sprzedaży: aktywne pozostałe auto")
-	_check(not gs.data["garage"]["upgrades"].has("hayate_kei") and gs.best_time("hayate_kei") == 14.0,
+	gs.set_part_level("hayate_epr", "turbo", 3)
+	gs.submit_time("hayate_epr", 14.0)
+	gs.set_current_car("hayate_epr")
+	var value := CarDB.sell_value("hayate_epr", {"turbo": 3})
+	_check(gs.sell_car("hayate_epr") == value and eco.get_amount(&"cash") == 1000 + value,
+		"sprzedaż auta startowego z częściami")
+	_check(gs.owned_cars() == ["kessler_k140"] and gs.current_car_id() == "kessler_k140",
+		"po sprzedaży: aktywne pozostałe auto")
+	_check(not gs.data["garage"]["upgrades"].has("hayate_epr") and gs.best_time("hayate_epr") == 14.0,
 		"po sprzedaży: części przepadają, rekord zostaje")
-	_check(not gs.can_sell("hayate_r"), "ostatnie auto nie na sprzedaż")
+	_check(not gs.can_sell("kessler_k140"), "ostatnie auto nie na sprzedaż")
 	gs.advance_rival_level(gs.max_rival_level())
 	_check(gs.rival_level() == gs.max_rival_level(), "poziom rywala najwyżej ostatni z tabeli")
 
@@ -371,50 +402,53 @@ func _test_dealer(gs: Node) -> void:
 	var dealer: Node = load("res://scenes/dealer/dealer.tscn").instantiate()
 	root.add_child(dealer)
 	await process_frame
-	_check(dealer._selected == "hayate_r", "salon: na start pierwsze auto do kupienia")
+	_check(dealer._selected == "kessler_k140", "salon: na start pierwsze auto do kupienia")
+	_check(dealer._desc.text == CarDB.description("kessler_k140")
+		and dealer._name.text == CarDB.display_name("kessler_k140").to_upper(), "salon: nazwa i opis z konfiguracji")
 	_check(dealer._action.disabled and dealer._action.text.begins_with("BRAKUJE"), "salon: brak gotówki")
-	eco.add(&"cash", CarDB.price("hayate_r"))
+	eco.add(&"cash", CarDB.price("kessler_k140"))
 	_check(not dealer._action.disabled and dealer._action.text == "KUP", "salon: przycisk KUP")
 	dealer._set_paint("bialy")
-	_check(dealer._city.car.model_id == "hayate_r" and dealer._city.car.paint_id == "bialy", "salon: podgląd auta i lakieru")
+	_check(dealer._city.car.model_id == "kessler_k140" and dealer._city.car.paint_id == "bialy",
+		"salon: podgląd auta i lakieru")
 	dealer._on_action()
 	await process_frame
 	var dialog: Node = _open_dialog(dealer)
-	_check(dialog != null and not gs.owns("hayate_r"), "salon: zakup czeka na potwierdzenie")
+	_check(dialog != null and not gs.owns("kessler_k140"), "salon: zakup czeka na potwierdzenie")
 	dialog._confirm()
-	_check(gs.owns("hayate_r") and gs.current_car_id() == "hayate_r" and gs.paint_of("hayate_r") == "bialy",
+	_check(gs.owns("kessler_k140") and gs.current_car_id() == "kessler_k140" and gs.paint_of("kessler_k140") == "bialy",
 		"salon: kupione auto aktywne, w wybranym lakierze")
 	_check(dealer._action.disabled and dealer._action.text == "AKTYWNE", "salon: przycisk AKTYWNE")
-	dealer._select("hayate_kei")
+	dealer._select("hayate_epr")
 	_check(dealer._action.text == "WYBIERZ" and dealer._sell.visible, "salon: posiadane auto do wyboru i sprzedaży")
 	dealer._on_sell()
 	await process_frame
 	dialog = _open_dialog(dealer)
 	dialog._confirm()
-	_check(not gs.owns("hayate_kei") and gs.owned_cars() == ["hayate_r"], "salon: sprzedaż po potwierdzeniu")
-	dealer._select("hayate_r")
+	_check(not gs.owns("hayate_epr") and gs.owned_cars() == ["kessler_k140"], "salon: sprzedaż po potwierdzeniu")
+	dealer._select("kessler_k140")
 	dealer._on_sell()
 	await process_frame
-	_check(_open_dialog(dealer) == null and gs.owns("hayate_r"), "salon: ostatniego auta nie sprzedaje")
+	_check(_open_dialog(dealer) == null and gs.owns("kessler_k140"), "salon: ostatniego auta nie sprzedaje")
 	dealer.queue_free()
 	await process_frame
 
 	# Garaż: strzałki zmieniają aktywne auto, każde ma swój lakier.
 	gs.data = gs.default_data()
-	eco.add(&"cash", CarDB.price("hayate_r") + CarDB.price("kagero_rs"))
-	gs.buy_car("hayate_r", "niebieski")
-	gs.buy_car("kagero_rs", "zielony")
-	gs.set_current_car("hayate_kei")
+	eco.add(&"cash", CarDB.price("kessler_k140") + CarDB.price("falke_r9rs"))
+	gs.buy_car("kessler_k140", "niebieski")
+	gs.buy_car("falke_r9rs", "zielony")
+	gs.set_current_car("hayate_epr")
 	var garage: Node = load("res://scenes/garage/garage.tscn").instantiate()
 	root.add_child(garage)
 	await process_frame
 	_check(garage._prev.visible and garage._count.text == "1/3", "garaż: strzałki i licznik aut")
 	garage.switch_car(1)
-	_check(gs.current_car_id() == "hayate_r" and garage._name.text == "HAYATE R"
+	_check(gs.current_car_id() == "kessler_k140" and garage._name.text == CarDB.display_name("kessler_k140").to_upper()
 		and garage._city.car.paint_id == "niebieski", "garaż: następne auto z własnym lakierem")
 	garage.switch_car(-1)
 	garage.switch_car(-1)
-	_check(gs.current_car_id() == "kagero_rs" and garage._count.text == "3/3", "garaż: strzałka w lewo zawija")
+	_check(gs.current_car_id() == "falke_r9rs" and garage._count.text == "3/3", "garaż: strzałka w lewo zawija")
 	garage.queue_free()
 	await process_frame
 	gs.data = gs.default_data()
@@ -438,7 +472,8 @@ func _quarter_mile(spec: Dictionary, launch_rpm: float, temp: float) -> Dictiona
 	var t := 0.0
 	var sixty := 0.0
 	while car.distance < 402.0 and t < 40.0:
-		if car.gear < car.gear_count() and car.rpm >= car.optimal_shift_rpm(car.gear):
+		# Jak boty: według obrotów z prędkości kół (obroty silnika zaraz po zmianie są jeszcze wysokie).
+		if car.gear < car.gear_count() and car.drive_rpm() >= car.optimal_shift_rpm(car.gear):
 			car.shift_up()
 		car.step(1.0 / 60.0)
 		t += 1.0 / 60.0
@@ -449,7 +484,7 @@ func _quarter_mile(spec: Dictionary, launch_rpm: float, temp: float) -> Dictiona
 
 func _test_physics() -> void:
 	var ets := {}
-	for model in ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]:
+	for model in CarDB.ORDER:
 		_check(CarDB.has_model(model), "dane techniczne: %s" % model)
 		var spec := CarDB.build_spec(model)
 		var car := CarPhysics.new(spec)
@@ -467,12 +502,35 @@ func _test_physics() -> void:
 		_check(bog["sixty"] > best["sixty"], "%s: za niskie obroty startu wolniej" % model)
 		var spin: Dictionary = _quarter_mile(spec, car.limiter_rpm - 100.0, 0.6)
 		_check(spin["sixty"] > best["sixty"], "%s: start z odcięcia wolniej (uślizg)" % model)
-	_check(ets["hayate_kei"] > 14.5 and ets["hayate_kei"] < 17.5, "Hayate Kei: czas 1/4 mili %.2f" % ets["hayate_kei"])
-	_check(ets["raiden_gts"] > 10.5 and ets["raiden_gts"] < 12.8, "Raiden GT-S: czas 1/4 mili %.2f" % ets["raiden_gts"])
-	_check(ets["hayate_kei"] > ets["hayate_r"] and ets["hayate_r"] > ets["kagero_rs"]
-		and ets["kagero_rs"] > ets["raiden_gts"], "kolejność aut od najwolniejszego")
+	_check(ets["hayate_epr"] > 14.0 and ets["hayate_epr"] < 16.5, "auto startowe: czas 1/4 mili %.2f" % ets["hayate_epr"])
+	_check(ets["falke_r9rs"] > 10.0 and ets["falke_r9rs"] < 12.0, "najszybsze auto: czas 1/4 mili %.2f" % ets["falke_r9rs"])
+	_check(ets["hayate_epr"] > ets["kessler_k140"] and ets["kessler_k140"] > ets["falke_r9rs"],
+		"kolejność aut od najwolniejszego")
+	# Dane zbliżone do wzorów: moc i moment z krzywej, odcięcie, liczba biegów.
+	for row in [["hayate_epr", 200, 196, 8000, 6], ["kessler_k140", 340, 500, 7000, 8],
+			["falke_r9rs", 525, 465, 9000, 7]]:
+		var sm := CarDB.summary(CarDB.build_spec(row[0]))
+		_check(absf(sm["hp"] - row[1]) < row[1] * 0.03 and absf(sm["torque"] - row[2]) < 3.0
+			and sm["limiter"] == row[3] and CarDB.build_spec(row[0])["gears"].size() == row[4],
+			"%s: %d KM, %d Nm, odcięcie %d, %d biegów" % [row[0], sm["hp"], sm["torque"], sm["limiter"], row[4]])
+	# Napęd a przyczepność na starcie: przy przyspieszaniu masa przechodzi na tył, więc to samo
+	# auto z napędem na tył startuje lepiej niż z napędem na przód.
+	var ff := CarDB.build_spec("hayate_epr")
+	ff["drive_weight"] = 0.55
+	var rwd := ff.duplicate(true)
+	rwd["drive"] = "FR"
+	var t_ff := CarPhysics.simulate_launch(ff, 5000.0, 0.6)
+	var t_rwd := CarPhysics.simulate_launch(rwd, 5000.0, 0.6)
+	_check(t_rwd < t_ff - 0.05, "napęd na tył startuje lepiej niż na przód (%.3f < %.3f s)" % [t_rwd, t_ff])
+	# Auto z napędem na przód łatwo traci przyczepność przy wysokich obrotach startu.
+	var epr := CarPhysics.new(CarDB.build_spec("hayate_epr"))
+	epr.tire_temp = 0.6
+	epr.rpm = 6000.0
+	epr.throttle = 1.0
+	epr.step(0.4)
+	_check(epr.is_wheelspin(), "auto startowe: uślizg kół przy starcie z 6000 obr./min")
 
-	var car := CarPhysics.new(CarDB.build_spec("hayate_kei"))
+	var car := CarPhysics.new(CarDB.build_spec(CarDB.STARTER))
 	# Wolne obroty na postoju.
 	car.hold = true
 	car.step(2.0)
@@ -521,7 +579,7 @@ func _test_physics() -> void:
 func _test_rivals() -> void:
 	var p1 := RivalDriver.profile(1)
 	var p4 := RivalDriver.profile(4)
-	_check(p1["model"] == "hayate_kei" and p1["points"] == 0, "rywal poz. 1: seryjne Hayate Kei")
+	_check(p1["model"] == CarDB.STARTER and p1["points"] == 0, "rywal poz. 1: seryjne auto startowe")
 	_check(p4["torque_mult"] > p1["torque_mult"], "rywale: moc rośnie z poziomem")
 	_check(RivalDriver.profile(10)["skill"] > p1["skill"], "rywale: umiejętności rosną")
 	# Tabela rywali (tools/balance_sim.gd): gładka krzywa czasów, auta tylko coraz lepsze.
@@ -687,10 +745,10 @@ func _test_race_flow(gs: Node) -> void:
 	screen.set_upgrade_hint({"part": "opony", "level": 1, "price": 1100, "gain": 0.04}, 5000)
 	_check(screen._hint_detail.text.contains("cena 1 100"), "podpowiedź: cena, gdy stać gracza")
 	screen.set_upgrade_hint({}, 0)
-	_check(screen._hint_title.text.contains("Hayate R") and screen._hint_detail.text.contains("brakuje")
+	_check(screen._hint_title.text.contains(CarDB.display_name("kessler_k140")) and screen._hint_detail.text.contains("brakuje")
 		and screen._hint_button.text == "SALON", "podpowiedź po pełnym tuningu: następne auto z salonu")
-	gs.data["garage"]["current"] = "raiden_gts"
-	gs.data["garage"]["owned"].append("raiden_gts")
+	gs.data["garage"]["current"] = "falke_r9rs"
+	gs.data["garage"]["owned"].append("falke_r9rs")
 	screen.set_upgrade_hint({}, 0)
 	_check(screen._hint_title.text.contains("Najszybsze") and not screen._hint_button.visible,
 		"podpowiedź: najszybsze auto ma pełny tuning")
@@ -705,63 +763,63 @@ func _test_parts(gs: Node) -> void:
 	var prices_ok := true
 	for part in PartsDB.PARTS:
 		for lvl in range(2, PartsDB.MAX_LEVEL + 1):
-			prices_ok = prices_ok and PartsDB.price("hayate_kei", part, lvl) > PartsDB.price("hayate_kei", part, lvl - 1)
-		prices_ok = prices_ok and PartsDB.price("raiden_gts", part, 1) > PartsDB.price("hayate_kei", part, 1)
+			prices_ok = prices_ok and PartsDB.price("hayate_epr", part, lvl) > PartsDB.price("hayate_epr", part, lvl - 1)
+		prices_ok = prices_ok and PartsDB.price("falke_r9rs", part, 1) > PartsDB.price("hayate_epr", part, 1)
 	_check(prices_ok, "ceny rosną z poziomem i klasą auta")
-	_check(PartsDB.price("hayate_kei", "turbo", 6) == 0 and PartsDB.price("hayate_kei", "turbo", 0) == 0,
+	_check(PartsDB.price("hayate_epr", "turbo", 6) == 0 and PartsDB.price("hayate_epr", "turbo", 0) == 0,
 		"brak ceny poza poziomami 1–5")
 
 	# Efekty części.
-	var base := CarDB.build_spec("hayate_kei")
-	_check(CarDB.build_spec("hayate_kei", {}) == base and PartsDB.apply(base, {}) == base, "bez części: dane seryjne")
-	var turbo := CarDB.build_spec("hayate_kei", {"turbo": 5})
+	var base := CarDB.build_spec("hayate_epr")
+	_check(CarDB.build_spec("hayate_epr", {}) == base and PartsDB.apply(base, {}) == base, "bez części: dane seryjne")
+	var turbo := CarDB.build_spec("hayate_epr", {"turbo": 5})
 	_check(CarDB.torque_at(turbo, 5000.0) > CarDB.torque_at(base, 5000.0) * 1.2
 		and CarDB.torque_at(turbo, 1200.0) < CarDB.torque_at(base, 1200.0) * 1.05, "turbo: moment od średnich obrotów")
-	var ecu := CarDB.build_spec("hayate_kei", {"ecu": 3})
+	var ecu := CarDB.build_spec("hayate_epr", {"ecu": 3})
 	_check(float(ecu["limiter_rpm"]) > float(base["limiter_rpm"]), "ECU: wyższe odcięcie")
-	_check(float(CarDB.build_spec("hayate_kei", {"opony": 2})["grip"]) > float(base["grip"]), "opony: przyczepność")
-	_check(float(CarDB.build_spec("hayate_kei", {"masa": 2})["mass"]) < float(base["mass"]), "redukcja masy")
-	var box := CarDB.build_spec("hayate_kei", {"skrzynia": 2})
+	_check(float(CarDB.build_spec("hayate_epr", {"opony": 2})["grip"]) > float(base["grip"]), "opony: przyczepność")
+	_check(float(CarDB.build_spec("hayate_epr", {"masa": 2})["mass"]) < float(base["mass"]), "redukcja masy")
+	var box := CarDB.build_spec("hayate_epr", {"skrzynia": 2})
 	_check(float(box["shift_time"]) < float(base["shift_time"]), "skrzynia: krótsza zmiana biegu")
-	_check(str(PartsDB.effect_text("hayate_kei", "turbo")).contains("%"), "opis efektu części")
+	_check(str(PartsDB.effect_text("hayate_epr", "turbo")).contains("%"), "opis efektu części")
 
 	# Każda część przyspiesza auto, a pełny tuning zostaje wolniejszy od seryjnego auta wyższej klasy.
 	var t0 := CarPhysics.ideal_run(base).x
 	for part in PartsDB.PARTS:
-		var t := CarPhysics.ideal_run(CarDB.build_spec("hayate_kei", {part: 3})).x
+		var t := CarPhysics.ideal_run(CarDB.build_spec("hayate_epr", {part: 3})).x
 		_check(t < t0 - 0.02, "%s 3: szybciej (%.2f -> %.2f s)" % [part, t0, t])
 	var full := {}
 	for part in PartsDB.PARTS:
 		full[part] = PartsDB.MAX_LEVEL
-	var t_full := CarPhysics.ideal_run(CarDB.build_spec("hayate_kei", full)).x
-	var t_next := CarPhysics.ideal_run(CarDB.build_spec("hayate_r")).x
-	_check(t_full < t0 - 1.5 and t_full > t_next, "pełny tuning Kei %.2f s: szybciej, ale wolniej od Hayate R (%.2f s)"
+	var t_full := CarPhysics.ideal_run(CarDB.build_spec("hayate_epr", full)).x
+	var t_next := CarPhysics.ideal_run(CarDB.build_spec("kessler_k140")).x
+	_check(t_full < t0 - 1.5 and t_full > t_next, "pełny tuning auta startowego %.2f s: szybciej, ale wolniej od drugiego auta (%.2f s)"
 		% [t_full, t_next])
 
 	# Podpowiedź na start i założenia balansu (szczegóły: tools/balance_sim.gd).
-	var rec := PartsDB.recommend("hayate_kei", {})
+	var rec := PartsDB.recommend("hayate_epr", {})
 	_check(rec.get("part", "") == "turbo" and float(rec["gain"]) > 0.1, "podpowiedź na start: turbo (%s)" % rec)
 	var cheapest := 1000000
 	for part in PartsDB.PARTS:
-		cheapest = mini(cheapest, PartsDB.price("hayate_kei", part, 1))
+		cheapest = mini(cheapest, PartsDB.price("hayate_epr", part, 1))
 	var one_win := RaceRewards.win_reward(1) * 1.5   # z premiami za start, zmiany i rekord
 	var three_wins := RaceRewards.win_reward(1) + RaceRewards.win_reward(2) + RaceRewards.win_reward(3)
 	_check(cheapest > one_win and int(rec["price"]) <= three_wins * 1.3,
 		"pierwsza część po 2–3 wygranych (najtańsza %d, polecana %d)" % [cheapest, rec["price"]])
-	_check(PartsDB.full_tune_price("hayate_kei") > 50000 and PartsDB.full_tune_price("hayate_kei") < 100000,
-		"pełny tuning Kei: %d" % PartsDB.full_tune_price("hayate_kei"))
+	_check(PartsDB.full_tune_price("hayate_epr") > 50000 and PartsDB.full_tune_price("hayate_epr") < 100000,
+		"pełny tuning auta startowego: %d" % PartsDB.full_tune_price("hayate_epr"))
 	_check(PartsDB.spread(9) == {"turbo": 2, "wtrysk": 2, "ecu": 1, "wydech": 1, "opony": 1, "skrzynia": 1, "masa": 1},
 		"punkty ulepszeń rywala rozdane po kolei")
 
 	# Zapis ulepszeń i pomiaru hamowni.
 	gs.data = gs.default_data()
-	_check(gs.upgrades_of("hayate_kei").is_empty() and gs.dyno_snapshot("hayate_kei").is_empty(), "nowa gra: bez części")
-	gs.set_part_level("hayate_kei", "turbo", 2)
-	gs.set_dyno_snapshot("hayate_kei", {"turbo": 1})
+	_check(gs.upgrades_of("hayate_epr").is_empty() and gs.dyno_snapshot("hayate_epr").is_empty(), "nowa gra: bez części")
+	gs.set_part_level("hayate_epr", "turbo", 2)
+	gs.set_dyno_snapshot("hayate_epr", {"turbo": 1})
 	gs.save_game()
 	gs.load_game()
-	_check(gs.upgrades_of("hayate_kei") == {"turbo": 2}, "ulepszenia po odczycie")
-	_check(gs.dyno_snapshot("hayate_kei") == {"turbo": 1}, "pomiar hamowni po odczycie")
+	_check(gs.upgrades_of("hayate_epr") == {"turbo": 2}, "ulepszenia po odczycie")
+	_check(gs.dyno_snapshot("hayate_epr") == {"turbo": 1}, "pomiar hamowni po odczycie")
 
 	# Hamownia: pomiar porównuje z poprzednim i zapisuje nowy punkt odniesienia.
 	var dyno: Node = load("res://scenes/dyno/dyno.tscn").instantiate()
@@ -771,7 +829,7 @@ func _test_parts(gs: Node) -> void:
 	dyno._finish_run()
 	_check(dyno._power_delta.text.begins_with("+") and dyno._power_delta.text.ends_with("KM"),
 		"hamownia: przyrost mocy (%s)" % dyno._power_delta.text)
-	_check(gs.dyno_snapshot("hayate_kei") == {"turbo": 2}, "hamownia: nowy pomiar zapisany")
+	_check(gs.dyno_snapshot("hayate_epr") == {"turbo": 2}, "hamownia: nowy pomiar zapisany")
 	dyno.queue_free()
 
 	# Sklep: zakup części za gotówkę (bez przejścia na hamownię).
@@ -824,11 +882,11 @@ func _test_rewards() -> void:
 func _test_records(gs: Node) -> void:
 	gs.data = gs.default_data()
 	_check(gs.data["progress"]["best_times"].is_empty(), "nowy zapis bez rekordów")
-	_check(gs.best_time("hayate_kei") == INF, "brak rekordu = INF")
-	_check(gs.submit_time("hayate_kei", 15.8123), "pierwszy czas zostaje rekordem")
-	_check(not gs.submit_time("hayate_kei", 16.0), "wolniejszy czas nie jest rekordem")
-	_check(gs.submit_time("hayate_kei", 15.5) and gs.best_time("hayate_kei") == 15.5, "szybszy czas: nowy rekord")
-	_check(not gs.submit_time("hayate_kei", INF), "brak czasu (INF) nie jest rekordem")
+	_check(gs.best_time("hayate_epr") == INF, "brak rekordu = INF")
+	_check(gs.submit_time("hayate_epr", 15.8123), "pierwszy czas zostaje rekordem")
+	_check(not gs.submit_time("hayate_epr", 16.0), "wolniejszy czas nie jest rekordem")
+	_check(gs.submit_time("hayate_epr", 15.5) and gs.best_time("hayate_epr") == 15.5, "szybszy czas: nowy rekord")
+	_check(not gs.submit_time("hayate_epr", INF), "brak czasu (INF) nie jest rekordem")
 	var old_save: Dictionary = gs._merge(gs.default_data(), {"progress": {"races": 3, "wins": 1, "rival_level": 2}})
 	_check(old_save["progress"].has("best_times") and old_save["progress"]["races"] == 3,
 		"stary zapis dostaje pole rekordów")

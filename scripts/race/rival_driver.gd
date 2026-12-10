@@ -9,7 +9,7 @@ extends RefCounted
 ## gładkiej krzywej), a z każdym poziomem rośnie umiejętność: krótszy czas reakcji,
 ## celniejsze obroty startu i zmiany biegów.
 
-const MODELS: Array[String] = ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]
+const MODELS: Array[String] = CarDB.ORDER
 const NICKS: Array[String] = [
 	"Nocny Marek", "Turbo Zenek", "Kocur GT", "Szybka Ola", "Kaczor Drift", "Sakura R",
 	"Zygmunt V8", "Lis z Osiedla", "Pani Gaz", "Wiesiek W8", "Kapitan Nitro",

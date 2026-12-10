@@ -58,17 +58,15 @@ const LEVEL_MULT: Array[float] = [1.0, 1.35, 1.7, 2.1, 2.5]
 ## Skala efektów dla klasy auta: auto startowe zyskuje najwięcej (względnie), żeby po pełnym
 ## tuningu było blisko, ale nie szybciej niż seryjne auto z wyższej klasy.
 const CLASS_GAIN := {
-	"hayate_kei": 0.7,
-	"hayate_r": 0.2,
-	"kagero_rs": 0.2,
-	"raiden_gts": 0.25,
+	"hayate_epr": 0.7,
+	"kessler_k140": 0.3,
+	"falke_r9rs": 0.35,
 }
 ## Mnożnik cen dla klasy auta (droższe auta = droższe części).
 const CLASS_MULT := {
-	"hayate_kei": 1.0,
-	"hayate_r": 2.4,
-	"kagero_rs": 4.0,
-	"raiden_gts": 6.0,
+	"hayate_epr": 1.0,
+	"kessler_k140": 2.4,
+	"falke_r9rs": 4.0,
 }
 
 
