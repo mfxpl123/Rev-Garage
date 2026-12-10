@@ -1,0 +1,17 @@
+# Godot 4
+.godot/
+/android/
+*.tmp
+export/
+*.apk
+*.aab
+*.keystore
+export_credentials.cfg
+
+# Python
+__pycache__/
+*.pyc
+
+# System
+.DS_Store
+Thumbs.db

@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/city_background.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/ui/scroll_layer.gd" id="2_layer"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/sky.png" id="3_sky"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/moon.png" id="4_moon"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/city_far.png" id="5_far"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/city_mid.png" id="6_mid"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/city_near.png" id="7_near"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bg/street.png" id="8_street"]
+[ext_resource type="Script" path="res://scripts/car/car_view.gd" id="9_car"]
+
+[node name="CityBackground" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="Sky" type="Node2D" parent="."]
+script = ExtResource("2_layer")
+texture = ExtResource("3_sky")
+factor = 0.0
+
+[node name="Moon" type="Sprite2D" parent="."]
+position = Vector2(370, 26)
+texture = ExtResource("4_moon")
+centered = false
+
+[node name="Far" type="Node2D" parent="."]
+script = ExtResource("2_layer")
+texture = ExtResource("5_far")
+bottom_margin = 74
+factor = 0.08
+
+[node name="Mid" type="Node2D" parent="."]
+script = ExtResource("2_layer")
+texture = ExtResource("6_mid")
+bottom_margin = 64
+factor = 0.2
+
+[node name="Near" type="Node2D" parent="."]
+script = ExtResource("2_layer")
+texture = ExtResource("7_near")
+bottom_margin = 55
+factor = 0.5
+
+[node name="Street" type="Node2D" parent="."]
+script = ExtResource("2_layer")
+texture = ExtResource("8_street")
+
+[node name="Car" type="Node2D" parent="."]
+position = Vector2(144, 248)
+script = ExtResource("9_car")

@@ -1,0 +1,136 @@
+extends Node
+## Stan gry i zapis do pliku JSON w user://.
+##
+## Wszystkie dane trwałe trzymamy w jednym słowniku [member data]. Inne skrypty
+## czytają/zmieniają go przez metody pomocnicze i wołają [method request_save].
+## Zapis jest atomowy (najpierw plik tymczasowy, potem zamiana), a przy wczytaniu
+## brakujące klucze uzupełniamy wartościami domyślnymi — dzięki temu starsze zapisy
+## działają po aktualizacji gry.
+
+signal loaded
+signal progress_reset
+signal setting_changed(key: String, value: Variant)
+
+const SAVE_VERSION := 1
+
+## Ścieżka pliku zapisu (zmienna, żeby testy mogły używać osobnego pliku).
+var save_path := "user://save.json"
+
+var data: Dictionary = {}
+
+var _save_pending := false
+
+
+func _ready() -> void:
+	load_game()
+
+
+func default_data() -> Dictionary:
+	return {
+		"version": SAVE_VERSION,
+		"currencies": {"cash": 5000, "diamonds": 10, "crates": 1},
+		"garage": {
+			"owned": ["mirai_kei"],
+			"current": "mirai_kei",
+			"paint": {"mirai_kei": "czerwony"},
+			"upgrades": {},
+		},
+		"progress": {"races": 0, "wins": 0, "rival_level": 1},
+		"settings": {"sound": true, "vibration": true, "units": "kmh"},
+	}
+
+
+# --- Zapis / odczyt ---------------------------------------------------------
+
+func load_game() -> void:
+	data = default_data()
+	if FileAccess.file_exists(save_path):
+		var f := FileAccess.open(save_path, FileAccess.READ)
+		if f == null:
+			push_warning("Nie można otworzyć zapisu: %s" % error_string(FileAccess.get_open_error()))
+		else:
+			var json := JSON.new()
+			if json.parse(f.get_as_text()) == OK and json.data is Dictionary:
+				data = _merge(default_data(), json.data)
+			else:
+				push_warning("Plik zapisu jest uszkodzony (linia %d: %s) — start od nowa."
+					% [json.get_error_line(), json.get_error_message()])
+	loaded.emit()
+
+
+func save_game() -> void:
+	_save_pending = false
+	data["version"] = SAVE_VERSION
+	var tmp_path := save_path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if f == null:
+		push_error("Nie można zapisać gry: %s" % error_string(FileAccess.get_open_error()))
+		return
+	f.store_string(JSON.stringify(data, "\t"))
+	f.close()
+	var err := DirAccess.rename_absolute(
+		ProjectSettings.globalize_path(tmp_path), ProjectSettings.globalize_path(save_path))
+	if err != OK:
+		# Awaryjnie zapis bezpośredni (np. system plików bez atomowej zamiany).
+		var f2 := FileAccess.open(save_path, FileAccess.WRITE)
+		if f2:
+			f2.store_string(JSON.stringify(data, "\t"))
+
+
+## Zbiera wiele zmian z jednej klatki w jeden zapis.
+func request_save() -> void:
+	if not _save_pending:
+		_save_pending = true
+		_flush_save.call_deferred()
+
+
+func _flush_save() -> void:
+	# Jeśli w międzyczasie ktoś zapisał grę ręcznie, nie zapisujemy drugi raz.
+	if _save_pending:
+		save_game()
+
+
+func reset_progress() -> void:
+	data = default_data()
+	save_game()
+	progress_reset.emit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if _save_pending:
+			save_game()
+
+
+## Rekurencyjnie uzupełnia brakujące klucze wartościami domyślnymi.
+func _merge(defaults: Dictionary, loaded_data: Dictionary) -> Dictionary:
+	var out := defaults.duplicate(true)
+	for key in loaded_data:
+		if out.has(key) and out[key] is Dictionary and loaded_data[key] is Dictionary:
+			out[key] = _merge(out[key], loaded_data[key])
+		else:
+			out[key] = loaded_data[key]
+	return out
+
+
+# --- Ustawienia -------------------------------------------------------------
+
+func get_setting(key: String, default_value: Variant = null) -> Variant:
+	return data["settings"].get(key, default_value)
+
+
+func set_setting(key: String, value: Variant) -> void:
+	data["settings"][key] = value
+	setting_changed.emit(key, value)
+	request_save()
+
+
+# --- Garaż (skrót do najczęściej używanych pól) -----------------------------
+
+func current_car_id() -> String:
+	return str(data["garage"]["current"])
+
+
+func current_paint_id() -> String:
+	var car := current_car_id()
+	return str(data["garage"]["paint"].get(car, "czerwony"))

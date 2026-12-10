@@ -1,0 +1,23 @@
+{
+  "columns_x": [
+    5,
+    19
+  ],
+  "prestage_y": 4,
+  "stage_y": 10,
+  "amber_y": [
+    17,
+    28,
+    39
+  ],
+  "green_y": 50,
+  "red_y": 61,
+  "small_size": [
+    8,
+    4
+  ],
+  "big_size": [
+    8,
+    8
+  ]
+}

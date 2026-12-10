@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/currency_chip.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_cash.png" id="2_icon"]
+
+[node name="CurrencyChip" type="PanelContainer"]
+offset_right = 48.0
+offset_bottom = 14.0
+mouse_filter = 1
+theme_type_variation = &"ChipPanel"
+script = ExtResource("1_script")
+
+[node name="HBox" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="HBox"]
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("2_icon")
+stretch_mode = 3
+
+[node name="Value" type="Label" parent="HBox"]
+layout_mode = 2
+text = "0"
+vertical_alignment = 1

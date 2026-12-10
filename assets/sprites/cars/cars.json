@@ -1,0 +1,94 @@
+{
+  "body_size": [
+    96,
+    32
+  ],
+  "paints": {
+    "czerwony": {
+      "name": "Czerwony",
+      "color": "#d6262e"
+    },
+    "niebieski": {
+      "name": "Niebieski",
+      "color": "#2c64e0"
+    },
+    "bialy": {
+      "name": "Biały",
+      "color": "#d0d4e0"
+    },
+    "czarny": {
+      "name": "Czarny",
+      "color": "#2e2e3c"
+    },
+    "zolty": {
+      "name": "Żółty",
+      "color": "#fccc1e"
+    },
+    "zielony": {
+      "name": "Zielony",
+      "color": "#2ab84a"
+    }
+  },
+  "models": {
+    "mirai_kei": {
+      "name": "Mirai Kei",
+      "wheel": "wheel_kei",
+      "wheel_size": 12,
+      "wheels": [
+        [
+          27,
+          26
+        ],
+        [
+          70,
+          26
+        ]
+      ]
+    },
+    "kazu_s13r": {
+      "name": "Kazu S13R",
+      "wheel": "wheel_mesh",
+      "wheel_size": 14,
+      "wheels": [
+        [
+          20,
+          25
+        ],
+        [
+          75,
+          25
+        ]
+      ]
+    },
+    "torano_gt": {
+      "name": "Torano GT",
+      "wheel": "wheel_star",
+      "wheel_size": 14,
+      "wheels": [
+        [
+          21,
+          25
+        ],
+        [
+          76,
+          25
+        ]
+      ]
+    },
+    "raijin_rz": {
+      "name": "Raijin RZ",
+      "wheel": "wheel_sport",
+      "wheel_size": 14,
+      "wheels": [
+        [
+          21,
+          25
+        ],
+        [
+          77,
+          25
+        ]
+      ]
+    }
+  }
+}
