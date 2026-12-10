@@ -18,6 +18,7 @@ var _toast_tween: Tween
 
 
 func _ready() -> void:
+	PixelScaler.fit_screen(self, [$CityBackground])
 	$Buttons/Race.pressed.connect(_open.bind("race"))
 	$Buttons/Garage.pressed.connect(_open.bind("garage"))
 	$Buttons/Dealer.pressed.connect(_open.bind("dealer"))

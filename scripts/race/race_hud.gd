@@ -123,6 +123,7 @@ func _ready() -> void:
 	_build_pause()
 
 	resized.connect(_layout)
+	PixelScaler.layout_changed.connect(_layout)
 	_layout()
 
 
@@ -152,8 +153,8 @@ func _build_temp_box() -> void:
 	add_child(_temp_box)
 	var back := ColorRect.new()
 	back.color = Color(0.03, 0.02, 0.07, 0.75)
-	back.position = Vector2(-4, -5)
-	back.size = Vector2(212, 17)
+	back.position = Vector2(-4, -3)
+	back.size = Vector2(212, 14)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_temp_box.add_child(back)
 	var l := Label.new()
@@ -191,19 +192,27 @@ func _build_hint() -> void:
 	_hint.add_child(_hint_label)
 
 
+## Pauza: przyciemnienie na cały ekran (także pod wcięciami) i panel zawsze na środku ekranu.
+## Warstwa jest top_level (kotwice względem widoku), a środek trzyma CenterContainer, więc
+## panel nadąża za każdą zmianą rozmiaru okna.
 func _build_pause() -> void:
 	_pause_layer = Control.new()
 	_pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	_pause_layer.visible = false
 	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_pause_layer.top_level = true
 	add_child(_pause_layer)
+	_pause_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.02, 0.06, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.add_child(center)
 	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	_pause_layer.add_child(panel)
+	center.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	panel.add_child(v)
@@ -219,7 +228,6 @@ func _build_pause() -> void:
 	var garage := _make_button(v, "GARAŻ", false)
 	garage.icon = preload("res://assets/ui/icon_garage.png")
 	garage.pressed.connect(func() -> void: garage_pressed.emit())
-	panel.resized.connect(func() -> void: _center(panel))
 
 
 func _make_button(parent: Control, text: String, primary: bool) -> Button:
@@ -232,17 +240,14 @@ func _make_button(parent: Control, text: String, primary: bool) -> Button:
 	return b
 
 
-func _center(c: Control) -> void:
-	var s := c.get_combined_minimum_size()
-	c.size = s
-	c.position = ((size - s) / 2.0).floor()
-
-
+## Nakładka leży w bezpiecznym obszarze ekranu (scena wyścigu woła PixelScaler.fit_screen);
+## tło górnego paska sięga krawędzi ekranu.
 func _layout() -> void:
 	var w := size.x
 	var h := size.y
-	_top_bg.position = Vector2.ZERO
-	_top_bg.size = Vector2(w, TOP_H)
+	var e := PixelScaler.insets
+	_top_bg.position = Vector2(-e.x, -e.y)
+	_top_bg.size = Vector2(w + e.x + e.z, TOP_H + e.y)
 	_bar_player.position = Vector2(4, 3)
 	_bar_rival.position = Vector2(4, 15)
 	_name_player.position = Vector2(112, 1)
@@ -256,11 +261,13 @@ func _layout() -> void:
 	_pause_btn.size = Vector2.ZERO
 	var pb := _pause_btn.get_combined_minimum_size()
 	_pause_btn.position = Vector2(w - pb.x - 3, 3)
-	tree.position = Vector2(floorf(w * 0.3 + 72.0), TOP_H + 4)
+	# Choinka nad linią startu: tor sięga krawędzi ekranu, a kamera trzyma auto w 0,3 jego szerokości.
+	tree.position = Vector2(floorf((w + e.x + e.z) * 0.3 + 72.0 - e.x), TOP_H + 4)
 	_layout_texts()
 	var dash_top := h - Dashboard.HEIGHT
-	_temp_box.position = Vector2(8, dash_top - 14)
-	_gas_label.position = Vector2(w - 38, dash_top - 14)
+	# Pasek opon na krawężniku pod pasem gracza, tuż pod kołami auta (nie zasłania ich).
+	_temp_box.position = Vector2(8, dash_top - 11)
+	_gas_label.position = Vector2(w - 38, dash_top - 12)
 	_layout_hint()
 
 
@@ -384,8 +391,6 @@ func set_sub(text: String, color: Color = Color.WHITE, blink: bool = false,
 
 func set_pause_visible(on: bool) -> void:
 	_pause_layer.visible = on
-	_pause_layer.position = Vector2.ZERO
-	_pause_layer.size = size
 
 
 func is_paused_visible() -> bool:

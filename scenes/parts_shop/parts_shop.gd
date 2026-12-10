@@ -44,6 +44,7 @@ static func part_icon(part: String) -> Texture2D:
 
 
 func _ready() -> void:
+	PixelScaler.fit_screen(self, [$Wall, $Floor])
 	_car = GameState.current_car_id()
 	_upgrades = GameState.upgrades_of(_car)
 	_car_label.text = CarView.model_name(_car).to_upper()

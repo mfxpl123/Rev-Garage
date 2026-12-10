@@ -42,6 +42,7 @@ var _tween: Tween
 
 
 func _ready() -> void:
+	PixelScaler.fit_screen(self, [$Wall, $Floor])
 	_car = GameState.current_car_id()
 	_upgrades = GameState.upgrades_of(_car)
 	_spec = CarDB.build_spec(_car, _upgrades)
@@ -61,7 +62,7 @@ func _ready() -> void:
 		else "krzywe mocy (KM) i momentu (Nm)"
 	_again.pressed.connect(_on_again)
 	$Bottom/Back.pressed.connect(_back)
-	get_viewport().size_changed.connect(_layout_stage)
+	resized.connect(_layout_stage)
 	_layout_stage()
 	_fill_stats(false)
 	_start_run()
@@ -94,8 +95,7 @@ func _build_rollers() -> void:
 
 ## Auto stoi na rolkach przy lewej krawędzi, nad podłogą; wentylator przed maską.
 func _layout_stage() -> void:
-	var vp := get_viewport_rect().size
-	var ground := vp.y - 24.0 + 3.0
+	var ground := size.y - 24.0 + 3.0
 	var half := float(CarView.meta()["body_size"][0]) * 0.5 * CAR_SCALE
 	_stage.position = Vector2(roundf(8.0 + half), roundf(ground))
 	_car_view.position = Vector2(0, -1)

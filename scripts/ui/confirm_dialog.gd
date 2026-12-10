@@ -36,6 +36,8 @@ static func open(parent: Node, p_title: String, p_message: String, p_confirm: St
 
 
 func _ready() -> void:
+	# Na cały ekran (także pod wcięciami), okno zawsze na środku ekranu.
+	top_level = true
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()

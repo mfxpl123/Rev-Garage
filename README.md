@@ -258,9 +258,35 @@ export_presets.cfg       preset eksportu Web
 
 Rozdzielczość bazowa to **480×270** (poziomo). Obraz skalowany jest tylko o całkowitą
 wielokrotność, więc piksele zostają ostre. Autoload `PixelScaler` wybiera największą skalę,
-przy której widok ma co najmniej 480×270, i poszerza widok do rozmiaru ekranu — np. telefon
-2400×1080 → skala 4, widok 600×270; iPhone 13 w Safari (2250×1026) → skala 3, widok 750×342.
-Czarne pasy mają najwyżej kilka pikseli urządzenia, a interfejs jest zakotwiczony do krawędzi.
+przy której bezpieczny obszar ekranu mieści co najmniej 480×270 pikseli widoku, i poszerza
+widok do rozmiaru ekranu — np. telefon 2400×1080 → skala 4, widok 600×270; tablet 4:3
+(1440×1080) → skala 3, widok 480×360; iPhone 13 w Safari (2250×1026) → skala 3, widok 750×342.
+Czarne pasy mają najwyżej kilka pikseli urządzenia, a cała gra jest zawsze widoczna
+(okno mniejsze niż 480×270 dostaje skalę ułamkową; okno większe niż monitor zmniejsza się
+przy starcie).
+
+Interfejs jest zakotwiczony do krawędzi i środka ekranu:
+
+- **bezpieczne strefy telefonu** — wcięcie na kamerę, pasek gestów i zaokrąglone rogi: pedały,
+  łopatki, przyciski i napisy zostają w bezpiecznym obszarze (z systemu na Androidzie,
+  z CSS `env(safe-area-inset-*)` w przeglądarce, plus margines 12 px na rogi szerokich ekranów),
+  a tła (tor, miasto, deska rozdzielcza) sięgają krawędzi ekranu;
+- **pauza i okna dialogowe** (potwierdzenia, ekran wyniku) są zawsze na środku ekranu,
+  także po obrocie telefonu albo zmianie rozmiaru okna.
+
+| 4:3 (480×360) | 20:9 z wcięciem na kamerę z lewej (600×270) |
+|---|---|
+| ![Wyścig przy 4:3](docs/zrzut_wyscig_4x3.png) | ![Wyścig przy 20:9](docs/zrzut_wyscig_20x9.png) |
+| ![Pauza przy 4:3](docs/zrzut_pauza_4x3.png) | ![Pauza przy 20:9](docs/zrzut_pauza_20x9.png) |
+
+Układ sprawdza `tools/screenshots.gd`: robi zrzuty wszystkich ekranów i wypisuje elementy poza
+ekranem albo poza bezpieczną strefą oraz nachodzące na siebie przyciski. Wcięcia telefonu można
+udać parametrem `--safe-area=lewo,góra,prawo,dół` (piksele okna):
+
+```bash
+xvfb-run -a -s "-screen 0 3000x2000x24" godot --path . --rendering-driver opengl3 \
+    --resolution 2400x1080 -s tools/screenshots.gd -- /tmp/zrzuty all _20x9 --safe-area=90,0,0,0
+```
 
 ## Czcionki i licencje
 
@@ -289,7 +315,8 @@ Preset eksportu **Web** (`export_presets.cfg`):
 - sterowanie **dotykiem** z obsługą wielu palców (pedały i łopatki),
 - dodatki dla iPhone'a w `html/head_include`: blokada zoomu i przewijania strony, tryb
   pełnoekranowy po *Udostępnij → Do ekranu początkowego*, plansza „Obróć telefon poziomo”
-  w pionie (przeglądarka nie pozwala zablokować orientacji).
+  w pionie (przeglądarka nie pozwala zablokować orientacji), `viewport-fit=cover` (gra rysuje
+  się na cały ekran, a przyciski omijają wcięcie na kamerę i pasek gestów).
 
 Budowanie lokalne (potrzebne szablony eksportu Godota 4.7.2, w edytorze:
 *Editor → Manage Export Templates*):

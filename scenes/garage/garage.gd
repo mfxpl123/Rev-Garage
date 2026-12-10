@@ -32,6 +32,7 @@ var _swatches := {}
 
 
 func _ready() -> void:
+	PixelScaler.fit_screen(self, [_city])
 	_drag.pressed.connect(_start_drag)
 	$Modes/Story.pressed.connect(_show_toast.bind("FABUŁA jest jeszcze zablokowana."))
 	$Back.pressed.connect(_back)
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_prev.pressed.connect(switch_car.bind(-1))
 	_next.pressed.connect(switch_car.bind(1))
 	_city.resized.connect(_place_arrows)
+	PixelScaler.layout_changed.connect(_place_arrows)
 	_toast.modulate.a = 0.0
 	_build_swatches()
 	_refresh()
@@ -79,8 +81,8 @@ func switch_car(dir: int) -> void:
 
 ## Strzałki po obu stronach auta (auto w skali 2 ma 192 px szerokości).
 func _place_arrows() -> void:
-	var cx := floorf(_city.size.x * _city.car_x_ratio)
-	var y := _city.size.y - _city.car_ground_from_bottom - 46.0
+	var cx := _city.position.x + floorf(_city.size.x * _city.car_x_ratio)
+	var y := _city.position.y + _city.size.y - _city.car_ground_from_bottom - 46.0
 	_prev.position = Vector2(maxf(2.0, cx - 96.0 - 30.0), y)
 	_next.position = Vector2(cx + 96.0 + 4.0, y)
 

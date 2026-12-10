@@ -19,6 +19,7 @@ var _units_group := ButtonGroup.new()
 
 
 func _ready() -> void:
+	PixelScaler.fit_screen(self, [$CityBackground])
 	_toast.modulate.a = 0.0
 	$Version.text = "v%s" % ProjectSettings.get_setting("application/config/version", "0.1.0")
 	_kmh.button_group = _units_group

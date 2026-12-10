@@ -40,6 +40,7 @@ var _toast_tween: Tween
 
 
 func _ready() -> void:
+	PixelScaler.fit_screen(self, [_city])
 	_toast.modulate.a = 0.0
 	_action.pressed.connect(_on_action)
 	_sell.pressed.connect(_on_sell)

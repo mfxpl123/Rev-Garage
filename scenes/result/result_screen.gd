@@ -53,6 +53,10 @@ var _toast_tween: Tween
 
 
 func _ready() -> void:
+	# Ekran wyniku leży na scenie wyścigu, ale układa się względem całego ekranu: przyciemnienie
+	# do krawędzi, panel i przyciski w bezpiecznym obszarze.
+	top_level = true
+	PixelScaler.fit_screen(self, [$Dim])
 	_double.pressed.connect(_on_double_pressed)
 	_retry.pressed.connect(func() -> void: retry_pressed.emit())
 	_garage.pressed.connect(func() -> void: garage_pressed.emit())

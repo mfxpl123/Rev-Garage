@@ -484,6 +484,38 @@ na prawdziwych autach, ale nazwy są fikcyjne; prawdziwych marek i modeli nie pi
 - **Układ:** szersza kolumna przycisków (mieści „SKLEP CZĘŚCI” w 2×); księżyc i komunikat
   nie nachodzą na przyciski.
 
+### Poprawka układu przy innych proporcjach ekranu i bezpieczne strefy telefonu
+
+Zgłoszenie: po pauzie panel PAUZA / WZNÓW był częściowo poza prawą krawędzią, pedał GAZ ucięty.
+Zrzuty: `docs/zrzut_wyscig_4x3.png`, `docs/zrzut_pauza_4x3.png`, `docs/zrzut_wyscig_20x9.png`,
+`docs/zrzut_pauza_20x9.png` (20:9 z wcięciem na kamerę z lewej).
+
+- **Przyczyny:**
+  - panel pauzy był ustawiany na środek tylko przy zmianie jego własnego rozmiaru, więc po zmianie
+    okna (obrót, inne proporcje) zostawał w starym miejscu i wychodził poza ekran;
+  - okno 1440x810 na mniejszym monitorze (np. 1366x768) wystawało poza ekran razem z gazem i pauzą.
+- **Skalowanie** (`PixelScaler`): `stretch viewport`, `aspect expand`, skala całkowita jak dotąd;
+  skala liczona z bezpiecznego obszaru, widok pokrywa cały ekran. Okno mniejsze niż 480x270
+  dostaje skalę ułamkową (cała gra widoczna). Na komputerze okno większe niż monitor zmniejsza się
+  przy starcie do największej wielokrotności 480x270 i staje na środku.
+- **Bezpieczne strefy:** wcięcia z systemu (`DisplayServer.get_display_safe_area()` na telefonie),
+  w przeglądarce z CSS `env(safe-area-inset-*)` (wersja Web ma teraz `viewport-fit=cover`),
+  plus 12 px widoku z lewej i prawej na zaokrąglone rogi (tylko z nadmiaru szerokości ponad 480 px,
+  więc 16:9 i 4:3 bez zmian). Pedały, łopatki, pasek górny, choinka i przyciski są w bezpiecznym
+  obszarze; tła (tor, miasto, deska, przyciemnienia) sięgają krawędzi ekranu.
+- **Okna na środku:** pauza, okno potwierdzenia (`ConfirmDialog`) i ekran wyniku są `top_level`
+  (na cały ekran, także pod wcięciami), a panele trzyma `CenterContainer` albo `_layout` względem
+  własnego rozmiaru, więc są na środku przy każdym rozmiarze okna.
+- **Pasek OPONY** przesunięty o 3 px w dół i niższy: nie zasłania już kół auta gracza
+  (we wszystkich proporcjach); napis GAZ wyrównany do niego.
+- **Sprawdzone zrzutami** wszystkich ekranów (menu, komunikat po wymianie aut, salon z oknem
+  potwierdzenia, garaż, sklep, hamownia, start i środek wyścigu, pauza, wynik, wynik z podpowiedzią,
+  opcje z oknem resetu) przy 16:9 (1920x1080), 4:3 (1440x1080), 16:10 (1680x1050),
+  19,5:9 (2532x1170, wcięcia 141/0/141/63 px) i 20:9 (2400x1080, wcięcie 90 px z lewej).
+  Audyt w `tools/screenshots.gd`: 0 elementów poza ekranem lub bezpieczną strefą, 0 nachodzących
+  na siebie przycisków. Także: zmiana okna z 20:9 na 4:3 w trakcie wyścigu i pauza po niej,
+  monitor 1366x768 (okno 960x540).
+
 ---
 
 ## Ustalenia techniczne
@@ -525,8 +557,19 @@ godot --headless --path . --export-release "Web" build/web/index.html
 ### Ekran
 
 - Widok ma co najmniej 480x270: `stretch viewport`, `aspect expand`, skala całkowita, Nearest.
-- `PixelScaler` dobiera skalę i poszerza widok, np. iPhone 13 daje widok 750x342.
-- Interfejs zawsze kotwicz do krawędzi; nie zakładaj stałych 480x270.
+- `PixelScaler` dobiera skalę i poszerza widok, np. iPhone 13 daje widok 750x342, 4:3 daje 480x360,
+  20:9 (2400x1080) daje 600x270.
+- Interfejs zawsze kotwicz do krawędzi albo środka; nie zakładaj stałych 480x270.
+- **Bezpieczny obszar:** `PixelScaler.insets` (px widoku: x lewo, y góra, z prawo, w dół),
+  `ui_rect()`, sygnał `layout_changed` (np. po obrocie telefonu).
+  - Każdy ekran woła na początku `_ready` `PixelScaler.fit_screen(self, [tła])`: korzeń sceny
+    trafia w bezpieczny obszar, a podane tła rozciągają się z powrotem do krawędzi ekranu
+    (`bleed`; metadana `bleed_bottom = false` zostawia dół w bezpiecznym obszarze, np. tor nad deską).
+  - Pasek górny (`TopBar`), górny pas HUD i deska same rozciągają tło pod wcięcia; ich przyciski
+    i pedały zostają w bezpiecznym obszarze. Obszary dotyku pedałów przy krawędzi sięgają krawędzi ekranu.
+  - Nakładki na cały ekran (pauza, `ConfirmDialog`, `ResultScreen`) są `top_level` i mają panel
+    na środku (`CenterContainer`); nowe okna dialogowe rób tak samo.
+  - Na komputerze `--safe-area=lewo,góra,prawo,dół` (px okna) udaje wcięcia telefonu.
 
 ### Auta
 
@@ -644,14 +687,19 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
 
 ### Zrzuty ekranu i testy sterowania
 
-- Zrzuty: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1440x810 -s <skrypt>`,
+- Zrzuty: `xvfb-run -a -s "-screen 0 3000x2000x24" godot --path . --rendering-driver opengl3 --resolution 1440x810 -s <skrypt>`,
   w skrypcie `root.get_texture().get_image().save_png(...)` po `RenderingServer.frame_post_draw`.
-  Proporcje iPhone'a: `--resolution 2250x1026` (widok 750x342).
+  Ekran xvfb musi być większy niż okno (domyślny jest mały, a okno większe od ekranu
+  `PixelScaler` zmniejsza). Proporcje iPhone'a: `--resolution 2250x1026` (widok 750x342).
   Obraz z `root.get_texture()` ma rozmiar widoku (480x270); zrzuty w `docs/` są powiększone 2×
   filtrem Nearest (960x540).
 - Wszystkie zrzuty z `docs/` robi `tools/screenshots.gd` (osobny plik zapisu, prawdziwy postęp
-  nietknięty), jeden tryb na uruchomienie: `... -s tools/screenshots.gd -- docs <tryb>`, tryby:
-  `menu migration dealer garage shop dyno race loss options`. Wyścig prowadzi skrypt:
+  nietknięty): `... -s tools/screenshots.gd -- docs <tryby> [sufiks]`, tryby po przecinku albo `all`:
+  `menu migration dealer garage shop dyno race pause loss options`. Sufiks (np. `_4x3`) trafia
+  do nazw plików. Przy każdym zrzucie skrypt sprawdza układ i wypisuje `UKŁAD:` dla elementów
+  poza ekranem, przycisków i pedałów poza bezpieczną strefą i nachodzących na siebie przycisków.
+  Proporcje do sprawdzania: 1920x1080, 1440x1080, 1680x1050,
+  2532x1170 z `--safe-area=141,0,141,63`, 2400x1080 z `--safe-area=90,0,0,0`. Wyścig prowadzi skrypt:
   `Input.action_press("race_gas")` / `"race_clutch"`, gaz trzyma obroty w zielonej strefie,
   biegi zmienia `race._on_shift_up()` według `drive_rpm()`.
 - Symulowane wejście: `Input.parse_input_event`. Dotyk podaje się w pikselach okna:

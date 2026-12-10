@@ -3,15 +3,16 @@ class_name ScrollLayer
 extends Node2D
 ## Pozioma warstwa tła kafelkowana bez końca (paralaksa).
 ##
-## Rysuje teksturę tyle razy, ile trzeba do pokrycia szerokości ekranu, dlatego
-## działa przy dowolnych proporcjach ekranu telefonu. Pozycja pionowa liczona jest
-## od dołu ekranu ([member bottom_margin]). Przesunięcie zaokrąglamy do pełnych pikseli.
+## Rysuje teksturę tyle razy, ile trzeba do pokrycia szerokości kontrolki-rodzica (tła
+## sięgają krawędzi ekranu), dlatego działa przy dowolnych proporcjach ekranu telefonu.
+## Pozycja pionowa liczona jest od dołu rodzica ([member bottom_margin]). Bez rodzica-kontrolki
+## liczy się widok. Przesunięcie zaokrąglamy do pełnych pikseli.
 
 @export var texture: Texture2D:
 	set(value):
 		texture = value
 		queue_redraw()
-## Odległość dolnej krawędzi warstwy od dołu ekranu (px).
+## Odległość dolnej krawędzi warstwy od dołu rodzica (px).
 @export var bottom_margin: int = 0:
 	set(value):
 		bottom_margin = value
@@ -27,13 +28,18 @@ var scroll: float = 0.0:
 
 
 func _ready() -> void:
-	get_viewport().size_changed.connect(queue_redraw)
+	var parent := get_parent() as Control
+	if parent:
+		parent.resized.connect(queue_redraw)
+	else:
+		get_viewport().size_changed.connect(queue_redraw)
 
 
 func _draw() -> void:
 	if texture == null:
 		return
-	var view := get_viewport_rect().size
+	var parent := get_parent() as Control
+	var view := parent.size if parent else get_viewport_rect().size
 	var w := texture.get_width()
 	var y := view.y - bottom_margin - texture.get_height()
 	var x := -fposmod(floorf(scroll), float(w))

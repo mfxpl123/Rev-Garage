@@ -87,6 +87,9 @@ func _ready() -> void:
 		_indicators[ind] = r
 
 	resized.connect(_layout)
+	var ps := get_node_or_null(^"/root/PixelScaler")
+	if ps:
+		ps.layout_changed.connect(_layout)
 	_layout()
 
 
@@ -143,13 +146,16 @@ func speed_in_units(mps: float) -> float:
 	return mps * (2.23694 if _units == "mph" else 3.6)
 
 
+## Deska leży w bezpiecznym obszarze ekranu (pedały i łopatki z dala od wcięcia na kamerę
+## i zaokrąglonych rogów); tło i obszary dotyku skrajnych pedałów sięgają krawędzi ekranu.
 func _layout() -> void:
 	var w := floorf(size.x)
-	_bg.position = Vector2.ZERO
-	_bg.size = Vector2(w, HEIGHT)
+	var e := _safe_insets()
+	_bg.position = Vector2(-e.x, 0)
+	_bg.size = Vector2(w + e.x + e.z, HEIGHT + e.w)
 
 	# Lewa grupa (lewy kciuk).
-	_place_pad("clutch", Vector2(6, 28), Rect2(0, -40, 50, 112))
+	_place_pad("clutch", Vector2(6, 28), Rect2(-e.x, -40, 50 + e.x, 112 + e.w))
 	_place_pad("brake", Vector2(52, 28), Rect2(50, -40, 52, 112))
 	_place_pad("down", Vector2(104, 22), Rect2(102, -40, 44, 112))
 	_place_pad("up", Vector2(148, 22), Rect2(146, -64, 52, 136))
@@ -158,7 +164,7 @@ func _layout() -> void:
 
 	# Prawa grupa (prawy kciuk): gaz przy krawędzi, kontrolki obok.
 	var gas_x := w - 40.0
-	_place_pad("gas", Vector2(gas_x, 5), Rect2(w - 68, -84, 68, 156))
+	_place_pad("gas", Vector2(gas_x, 5), Rect2(w - 68, -84, 68 + e.z, 156 + e.w))
 	var ind_x := gas_x - 18.0
 	var iy := 7.0
 	for ind in ["ind_engine", "ind_tire", "ind_shift", "ind_warning"]:
@@ -181,6 +187,12 @@ func _layout() -> void:
 	_speed_label.position = Vector2(4, 4)
 	_speed_label.size = Vector2(50, 16)
 	speedo.position = Vector2(cx + 64, 4)
+
+
+## Wcięcia ekranu z PixelScaler (bez nazwy autoloadu: testy kompilują tę klasę przed autoloadami).
+func _safe_insets() -> Vector4:
+	var ps := get_node_or_null(^"/root/PixelScaler")
+	return ps.insets if ps else Vector4.ZERO
 
 
 func _place_pad(pad_name: String, pos: Vector2, hit: Rect2) -> void:

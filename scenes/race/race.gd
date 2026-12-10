@@ -69,6 +69,9 @@ var result_screen: ResultScreen
 
 
 func _ready() -> void:
+	# Tor do krawędzi ekranu z boków i z góry; z dołu kończy się nad deską (ta sięga krawędzi).
+	$TrackView.set_meta(&"bleed_bottom", false)
+	PixelScaler.fit_screen(self, [$TrackView])
 	_rng.randomize()
 	controls.dashboard = dash
 	controls.shift_up.connect(_on_shift_up)

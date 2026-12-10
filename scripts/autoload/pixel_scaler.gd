@@ -1,18 +1,92 @@
 extends Node
-## Skalowanie "pixel perfect" bez szerokich czarnych pasów.
+## Skalowanie "pixel perfect" bez szerokich czarnych pasów i bezpieczny obszar ekranu.
 ##
-## Godot w trybie skalowania całkowitego poszerza widok tylko w jednej osi, a resztę
-## ekranu zostawia czarną (np. iPhone w Safari: ok. 20% ekranu). Tutaj dobieramy
-## rozmiar widoku tak, by pokrył cały ekran: skala = największa całkowita, przy której
-## widok ma co najmniej 480x270, a widok = ekran / skala. Pasy mają wtedy najwyżej
-## (skala - 1) pikseli urządzenia.
+## Skala: Godot w trybie skalowania całkowitego poszerza widok tylko w jednej osi, a resztę
+## ekranu zostawia czarną (np. iPhone w Safari: ok. 20% ekranu). Tutaj dobieramy rozmiar
+## widoku tak, by pokrył cały ekran: skala = największa całkowita, przy której bezpieczny
+## obszar ekranu (bez wcięć) ma co najmniej 480x270 px widoku, a widok = ekran / skala.
+## Pasy mają wtedy najwyżej (skala - 1) pikseli urządzenia. Gdy okno jest mniejsze niż
+## 480x270, skala jest ułamkowa: obraz traci ostrość pikseli, ale cała gra jest widoczna.
+##
+## Bezpieczny obszar: wcięcie na kamerę, pasek gestów (z systemu albo z CSS env() w przeglądarce)
+## i zaokrąglone rogi szerokich telefonów (stały margines [constant CORNER_MARGIN], tylko gdy
+## ekran ma zapas szerokości). Ekrany wołają [method fit_screen]: interfejs zostaje w bezpiecznym
+## obszarze, a tła sięgają krawędzi ekranu.
+##
+## Na komputerze okno większe niż monitor jest przy starcie zmniejszane (do 960x540 itd.).
+
+signal layout_changed
 
 const BASE_SIZE := Vector2i(480, 270)
+## Margines od lewej i prawej krawędzi na zaokrąglone rogi telefonu (px widoku). Używany tylko
+## z nadmiaru szerokości ponad 480 px, więc układ 16:9 i 4:3 się nie zmienia.
+const CORNER_MARGIN := 12
+## Zapas na pasek tytułu i ramkę okna przy dopasowaniu okna do monitora (px urządzenia).
+const WINDOW_DECOR := Vector2i(16, 64)
+
+## Wcięcia interfejsu w pikselach widoku: x = lewo, y = góra, z = prawo, w = dół.
+var insets := Vector4.ZERO
+## Bieżąca skala (piksele urządzenia na piksel widoku; ułamkowa tylko w bardzo małym oknie).
+var scale := 1.0
+
+## Wcięcia ekranu w pikselach urządzenia (lewo, góra, prawo, dół) wymuszone parametrem
+## --safe-area=l,t,r,b (zrzuty, testy) albo [method set_debug_insets]; null = z systemu.
+var _forced_insets: Variant = null
+var _screens: Array = []
 
 
 func _ready() -> void:
+	for arg in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if arg.begins_with("--safe-area="):
+			var p := arg.trim_prefix("--safe-area=").split(",")
+			if p.size() == 4:
+				_forced_insets = Vector4i(p[0].to_int(), p[1].to_int(), p[2].to_int(), p[3].to_int())
 	get_tree().root.size_changed.connect(_update)
+	_fit_window_to_screen()
 	_update()
+
+
+## Wymusza wcięcia ekranu w pikselach urządzenia (null = z systemu). Do zrzutów i testów.
+func set_debug_insets(px: Variant) -> void:
+	_forced_insets = px
+	_update()
+
+
+## Prostokąt interfejsu w pikselach widoku (cały widok bez wcięć).
+func ui_rect() -> Rect2:
+	var view := get_tree().root.get_visible_rect().size
+	return Rect2(insets.x, insets.y, view.x - insets.x - insets.z, view.y - insets.y - insets.w)
+
+
+## Ustawia ekran (kontrolka na cały widok, korzeń sceny albo top_level) na bezpieczny obszar,
+## a podane dzieci (tła) rozciąga z powrotem do krawędzi ekranu. Działa też po zmianie okna.
+func fit_screen(root: Control, bleed: Array = []) -> void:
+	_screens.append([weakref(root), bleed])
+	_apply_fit(root, bleed)
+
+
+## Rozciąga kontrolkę leżącą w bezpiecznym obszarze do krawędzi ekranu: każdy bok przyczepiony
+## do krawędzi rodzica (kotwica 0 albo 1) przesuwa się o wcięcie. Można wołać wielokrotnie.
+## Metadana "bleed_bottom" = false zostawia dolny bok w bezpiecznym obszarze (tor nad deską).
+func bleed(c: Control) -> void:
+	if not c.has_meta(&"_safe_offsets"):
+		c.set_meta(&"_safe_offsets", Vector4(c.offset_left, c.offset_top, c.offset_right, c.offset_bottom))
+	var o: Vector4 = c.get_meta(&"_safe_offsets")
+	c.offset_left = o.x - (insets.x if is_zero_approx(c.anchor_left) else 0.0)
+	c.offset_top = o.y - (insets.y if is_zero_approx(c.anchor_top) else 0.0)
+	c.offset_right = o.z + (insets.z if is_equal_approx(c.anchor_right, 1.0) else 0.0)
+	var bottom := is_equal_approx(c.anchor_bottom, 1.0) and bool(c.get_meta(&"bleed_bottom", true))
+	c.offset_bottom = o.w + (insets.w if bottom else 0.0)
+
+
+func _apply_fit(root: Control, bleed_nodes: Array) -> void:
+	root.offset_left = insets.x
+	root.offset_top = insets.y
+	root.offset_right = -insets.z
+	root.offset_bottom = -insets.w
+	for c in bleed_nodes:
+		if is_instance_valid(c):
+			bleed(c)
 
 
 func _update() -> void:
@@ -20,8 +94,100 @@ func _update() -> void:
 	var screen := window.size
 	if screen.x <= 0 or screen.y <= 0:
 		return
-	var scale := maxi(1, mini(floori(float(screen.x) / BASE_SIZE.x), floori(float(screen.y) / BASE_SIZE.y)))
-	var content := Vector2i(floori(float(screen.x) / scale), floori(float(screen.y) / scale))
-	content = content.max(BASE_SIZE)
+	var px := _screen_insets(screen)
+	var safe := Vector2i(maxi(1, screen.x - px.x - px.z), maxi(1, screen.y - px.y - px.w))
+	var s := mini(floori(float(safe.x) / BASE_SIZE.x), floori(float(safe.y) / BASE_SIZE.y))
+	var content: Vector2i
+	var stretch := Window.CONTENT_SCALE_STRETCH_INTEGER
+	if s >= 1:
+		scale = float(s)
+		content = Vector2i(floori(float(screen.x) / s), floori(float(screen.y) / s))
+	else:
+		# Okno mniejsze niż 480x270: skala ułamkowa, żeby nic nie wyszło poza ekran.
+		scale = minf(float(safe.x) / BASE_SIZE.x, float(safe.y) / BASE_SIZE.y)
+		content = Vector2i(ceili(screen.x / scale), ceili(screen.y / scale))
+		stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	if window.content_scale_stretch != stretch:
+		window.content_scale_stretch = stretch
 	if window.content_scale_size != content:
 		window.content_scale_size = content
+
+	var e := Vector4(ceilf(px.x / scale), ceilf(px.y / scale), ceilf(px.z / scale), ceilf(px.w / scale))
+	# Zaokrąglone rogi: margines z lewej i prawej tylko z nadmiaru szerokości.
+	var room := float(content.x) - e.x - e.z - BASE_SIZE.x
+	var corner := clampf(floorf(room / 2.0), 0.0, CORNER_MARGIN)
+	e.x = maxf(e.x, corner)
+	e.z = maxf(e.z, corner)
+	if e != insets:
+		insets = e
+		for entry in _screens.duplicate():
+			var root: Control = entry[0].get_ref()
+			if root == null:
+				_screens.erase(entry)
+			else:
+				_apply_fit(root, entry[1])
+		layout_changed.emit()
+
+
+## Wcięcia ekranu w pikselach urządzenia: x = lewo, y = góra, z = prawo, w = dół.
+func _screen_insets(screen: Vector2i) -> Vector4i:
+	if _forced_insets != null:
+		return _forced_insets
+	if OS.has_feature("web"):
+		return _web_insets()
+	if OS.has_feature("mobile"):
+		# Bezpieczny obszar podaje system (we współrzędnych ekranu); okno zwykle zajmuje cały ekran.
+		var safe := DisplayServer.get_display_safe_area()
+		if safe.size.x > 0 and safe.size.y > 0:
+			var win := Rect2i(get_window().position, screen)
+			return Vector4i(maxi(0, safe.position.x - win.position.x), maxi(0, safe.position.y - win.position.y),
+				maxi(0, win.end.x - safe.end.x), maxi(0, win.end.y - safe.end.y))
+	return Vector4i.ZERO
+
+
+## W przeglądarce: CSS env(safe-area-inset-*) w pikselach urządzenia (Safari na iPhonie,
+## Chrome na Androidzie w trybie pełnoekranowym). Bez obsługi env() wychodzi 0.
+func _web_insets() -> Vector4i:
+	var js := """(function () {
+		var d = document.getElementById('rg-safe');
+		if (!d) {
+			d = document.createElement('div');
+			d.id = 'rg-safe';
+			d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+				'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);';
+			document.body.appendChild(d);
+		}
+		var s = getComputedStyle(d), r = window.devicePixelRatio || 1;
+		return [s.paddingLeft, s.paddingTop, s.paddingRight, s.paddingBottom]
+			.map(function (v) { return Math.ceil((parseFloat(v) || 0) * r); }).join(',');
+	})()"""
+	var res: Variant = JavaScriptBridge.eval(js, true)
+	if typeof(res) != TYPE_STRING:
+		return Vector4i.ZERO
+	var p := str(res).split(",")
+	if p.size() != 4:
+		return Vector4i.ZERO
+	return Vector4i(p[0].to_int(), p[1].to_int(), p[2].to_int(), p[3].to_int())
+
+
+## Okno większe niż monitor (np. 1440x810 na laptopie 1366x768) wychodzi poza ekran razem
+## z pedałem gazu i pauzą. Na komputerze zmniejszamy je do największej wielokrotności
+## 480x270, która mieści się na monitorze, i ustawiamy na środku.
+func _fit_window_to_screen() -> void:
+	if not OS.has_feature("pc") or OS.has_feature("web") or DisplayServer.get_name() == "headless":
+		return
+	if Engine.has_method("is_embedded_in_editor") and Engine.call("is_embedded_in_editor"):
+		return
+	var window := get_window()
+	if window.mode != Window.MODE_WINDOWED:
+		return
+	var usable := DisplayServer.screen_get_usable_rect(window.current_screen)
+	if usable.size.x <= 0 or usable.size.y <= 0:
+		return
+	var room := usable.size - WINDOW_DECOR
+	if window.size.x <= room.x and window.size.y <= room.y:
+		return
+	var s := mini(floori(float(room.x) / BASE_SIZE.x), floori(float(room.y) / BASE_SIZE.y))
+	var target := BASE_SIZE * s if s >= 1 else room
+	window.size = target
+	window.position = usable.position + (usable.size - target) / 2
