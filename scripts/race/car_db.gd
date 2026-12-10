@@ -45,8 +45,8 @@ const SPECS := {
 	"kagero_rs": {
 		"drive": "FR",
 		"mass": 1480.0,
-		"torque_curve": [[800, 170], [1500, 230], [2500, 330], [3500, 405], [4500, 420],
-			[5500, 405], [6500, 370], [7000, 340], [7600, 300]],
+		"torque_curve": [[800, 187], [1500, 253], [2500, 363], [3500, 446], [4500, 462],
+			[5500, 446], [6500, 407], [7000, 374], [7600, 330]],
 		"idle_rpm": 800.0,
 		"redline_rpm": 6800.0,
 		"limiter_rpm": 7200.0,
@@ -62,8 +62,8 @@ const SPECS := {
 	"raiden_gts": {
 		"drive": "AWD",
 		"mass": 1460.0,
-		"torque_curve": [[800, 160], [1500, 220], [2500, 330], [3500, 430], [4500, 455],
-			[5500, 450], [6500, 425], [7300, 385], [8000, 330]],
+		"torque_curve": [[800, 195], [1500, 268], [2500, 403], [3500, 525], [4500, 555],
+			[5500, 549], [6500, 518], [7300, 470], [8000, 403]],
 		"idle_rpm": 900.0,
 		"redline_rpm": 7500.0,
 		"limiter_rpm": 7900.0,
@@ -84,9 +84,57 @@ const DRIVE_NAMES := {
 	"AWD": "4x4 (AWD)",
 }
 
+## Kolejność aut w salonie, od najwolniejszego (etap 6). Każde auto seryjnie jest szybsze
+## od poprzedniego po pełnym tuningu (sprawdza to test).
+const ORDER: Array[String] = ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]
+## Ceny w salonie: mniej więcej tyle, co pełny tuning poprzedniego auta
+## (Kei 74 300, Hayate R 178 600, Kagero RS 297 700; patrz [method PartsDB.full_tune_price]).
+const PRICES := {
+	"hayate_kei": 0,
+	"hayate_r": 65000,
+	"kagero_rs": 155000,
+	"raiden_gts": 260000,
+}
+## Sprzedaż: połowa ceny auta i połowa tego, co kosztowały zainstalowane części.
+const SELL_SHARE := 0.5
+
+## Krótkie opisy do salonu (najwyżej dwie linijki na karcie auta).
+const DESCRIPTIONS := {
+	"hayate_kei": "Lekkie auto miejskie. Tanie części, dobre na start.",
+	"hayate_r": "Zwinne auto z tylnym napędem i mocnym środkiem obrotów.",
+	"kagero_rs": "Ciężkie RS: dużo momentu i 6 biegów.",
+	"raiden_gts": "Napęd 4x4 i najwięcej mocy w salonie.",
+}
+
 
 static func has_model(model_id: String) -> bool:
 	return SPECS.has(model_id)
+
+
+## Cena auta w salonie (0 dla auta startowego).
+static func price(model_id: String) -> int:
+	return int(PRICES.get(model_id, 0))
+
+
+## Ile kosztowały zainstalowane części auta (ceny z [PartsDB] dla tej klasy auta).
+static func parts_value(model_id: String, upgrades: Dictionary) -> int:
+	var total := 0
+	for part in PartsDB.PARTS:
+		for lvl in range(1, PartsDB.level_of(upgrades, part) + 1):
+			total += PartsDB.price(model_id, part, lvl)
+	return total
+
+
+## Ile gracz dostanie za auto: połowa ceny plus połowa wartości części (zaokrąglone do 10).
+static func sell_value(model_id: String, upgrades: Dictionary) -> int:
+	var v := (price(model_id) + parts_value(model_id, upgrades)) * SELL_SHARE
+	return roundi(v / 10.0) * 10
+
+
+## Następne auto w kolejności salonu albo "" dla ostatniego.
+static func next_model(model_id: String) -> String:
+	var i := ORDER.find(model_id)
+	return ORDER[i + 1] if i >= 0 and i + 1 < ORDER.size() else ""
 
 
 ## Kopia danych auta gotowa do użycia w [CarPhysics], z ulepszeniami części

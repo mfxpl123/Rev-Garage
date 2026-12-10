@@ -10,13 +10,17 @@ Auta i marki są fikcyjne (Hayate Kei, Hayate R, Kagero RS, Raiden GT-S).
 
 ![Menu główne](docs/zrzut_menu.png)
 
-| Garaż | Start |
+| Garaż z wyborem auta | Start |
 |-------|-------|
-| ![Garaż](docs/zrzut_garaz.png) | ![Choinka startowa](docs/zrzut_wyscig_start.png) |
+| ![Garaż z wyborem auta](docs/zrzut_garaz_wybor.png) | ![Choinka startowa](docs/zrzut_wyscig_start.png) |
 | **Wyścig** | **Wynik** |
 | ![Wyścig drag](docs/zrzut_wyscig.png) | ![Wynik wyścigu](docs/zrzut_wynik.png) |
 | **Sklep części** | **Hamownia** |
 | ![Sklep części](docs/zrzut_sklep.png) | ![Hamownia](docs/zrzut_hamownia.png) |
+| **Salon** | **Sprzedaż auta** |
+| ![Salon](docs/zrzut_salon.png) | ![Sprzedaż auta w salonie](docs/zrzut_salon_potwierdzenie.png) |
+| **Opcje** | **Reset postępu** |
+| ![Opcje](docs/zrzut_opcje.png) | ![Potwierdzenie resetu postępu](docs/zrzut_opcje_reset.png) |
 
 Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
 
@@ -29,7 +33,7 @@ Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
 | 3 | Wyścig z fizyką i deską rozdzielczą | ✅ gotowe |
 | 4 | Ekran wyniku i ekonomia | ✅ gotowe |
 | 5 | Hamownia i sklep części | ✅ gotowe |
-| 6 | Salon i zapis gry | ⏳ |
+| 6 | Salon i zapis gry | ✅ gotowe |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ |
 
 ## Jak grać
@@ -60,7 +64,37 @@ wykres mocy i momentu, stara krzywa przerywana, nowa ciągła, przyrost np. „+
 Hamownię otworzysz też z garażu.
 
 Nowa gra zaczyna bez gotówki. Pierwszą część kupisz po 2–3 wygranych, a pełny tuning
-Hayate Kei to ok. 45–56 wyścigów. Po przegranej ekran wyniku podpowiada, co warto ulepszyć.
+każdego auta to ok. 35–55 wyścigów bez reklam. Po przegranej ekran wyniku podpowiada, co warto ulepszyć,
+a po pełnym tuningu: ile brakuje do następnego auta w salonie.
+
+### Salon i garaż
+
+**Salon** (z menu, z garażu albo z podpowiedzi po pełnym tuningu) ma cztery fikcyjne auta
+w kolejności osiągów:
+
+| Auto | Cena | Napęd | 1/4 mili seryjnie → po pełnym tuningu* | Pełny tuning |
+|------|------|-------|-----------------------------------------|--------------|
+| Hayate Kei | auto startowe | FF | 15,6 → 13,1 s | 74 300 |
+| Hayate R | 65 000 | FR | 12,6 → 11,8 s | 178 600 |
+| Kagero RS | 155 000 | FR | 11,5 → 10,8 s | 297 700 |
+| Raiden GT-S | 260 000 | 4x4 | 10,6 → 9,9 s | 446 200 |
+
+\* czas idealnego kierowcy. Każde auto kosztuje mniej więcej tyle, co pełny tuning poprzedniego,
+i seryjnie jest szybsze od poprzedniego po pełnym tuningu. Lakier wybierasz przed zakupem;
+kupione auto od razu jest aktywne. **Sprzedaż** daje połowę ceny auta i połowę wartości
+zainstalowanych części; ostatniego auta nie da się sprzedać. Zakup i sprzedaż trzeba potwierdzić.
+
+W **garażu** strzałki po bokach auta (albo klawisze ← →) zmieniają aktywne auto. Każde auto
+ma własne części, lakier, pomiar na hamowni i rekord.
+
+### Opcje i zapis
+
+**Opcje:** dźwięk, wibracje, jednostki prędkości (km/h albo mph) i **Reset postępu**
+(z potwierdzeniem; zeruje auta, części, waluty, rekordy i poziom rywali, ustawienia zostają).
+
+Gra zapisuje się sama po każdej zmianie (`user://save.json`). Poprzedni zapis zostaje jako
+kopia (`save.json.bak`), z której gra wczyta stan, gdy główny plik się uszkodzi. Zapisy
+ze starszych wersji gry są uzupełniane i poprawiane przy wczytaniu.
 
 ### Sterowanie
 
@@ -130,7 +164,10 @@ do mety), nagrody (wzrost z poziomem, przegrana, falstart, premie), rekordy aut 
 trafianie dotykiem w pedały oraz pełny wyścig sterowany jak przez gracza (falstart, burnout,
 start, zmiany biegów, meta, wypłata nagrody, podwojenie przez atrapę reklamy). Od etapu 5 także
 części (ceny, efekt każdej części, zysk czasu, polecana część), zapis ulepszeń i pomiaru,
-hamownię, przycisk zakupu w sklepie i podpowiedź po przegranej.
+hamownię, przycisk zakupu w sklepie i podpowiedź po przegranej. Od etapu 6: zapis i odczyt
+całego stanu gry (auta, części, lakiery, waluty, rekordy, poziom rywala, ustawienia), zapis
+z etapu 5, zapis z błędnymi wartościami, kopię zapasową, reset postępu, ceny i kolejność aut,
+zakup i sprzedaż, ekran salonu, wybór auta w garażu i ekran opcji.
 Testy używają osobnego pliku zapisu.
 
 ### Balans
@@ -141,15 +178,29 @@ godot --headless --path . -s tools/balance_sim.gd                 # + rywale i s
 godot --headless --path . -s tools/balance_sim.gd -- --calibrate  # nowa tabela rywali
 ```
 
-Symulacja rozgrywa karierę (gracz kupuje polecaną część, gdy go stać) i pokazuje, po ilu
-wyścigach przychodzi pierwszy zakup, wygrana z rywalem poziomu 8 i pełny tuning.
+Symulacja rozgrywa kariery przez wszystkie auta salonu (gracz kupuje polecaną część, gdy go
+stać, a po pełnym tuningu zbiera na następne auto), bez reklam i z podwajaniem nagrody,
+dla dobrego i przeciętnego gracza. Pokazuje, ile wyścigów zajmuje pełny tuning każdego auta
+i zbieranie na następne. Opcja `--sell` dodaje sprzedaż starego auta po kupnie nowego.
+
+Wynik (pełny tuning jednego auta, liczba wyścigów):
+
+| | Dobry gracz | Przeciętny gracz |
+|---|---|---|
+| Bez reklam | 33–43 | 46–56 |
+| Nagroda zawsze podwajana reklamą | 15–18 | 17–22 |
+
+Bez reklam przeciętny gracz kupuje Raiden GT-S ok. 280. wyścigu, z reklamą ok. 100.
+Sprzedaż starego auta skraca tuning następnego (pieniądze ze sprzedaży idą na części).
 
 ## Struktura projektu
 
 ```
 project.godot            ustawienia (480x270, skalowanie całkowite, filtr Nearest, autoloady)
 scenes/main_menu/        menu główne
-scenes/garage/           garaż: karta auta, lakier, wybór trybu
+scenes/garage/           garaż: karta auta, wybór aktywnego auta, lakier, wybór trybu
+scenes/dealer/           salon: cztery auta, zakup i sprzedaż
+scenes/options/          opcje: dźwięk, wibracje, jednostki, reset postępu
 scenes/race/             wyścig drag (fazy, start, meta, pauza, rozliczenie nagrody)
 scenes/result/           ekran wyniku: czasy, nagroda, podwojenie przez reklamę, podpowiedź ulepszenia
 scenes/parts_shop/       sklep części
@@ -159,7 +210,7 @@ scenes/common/           tło nocnego miasta (wielokrotnego użytku)
 scenes/ui/               pasek górny, żeton waluty
 scripts/autoload/        GameState, Economy, AdManager, AudioManager
 scripts/car/car_view.gd  auto z obracającymi się kołami
-scripts/ui/              warstwa paralaksy, wykres hamowni, logika elementów UI
+scripts/ui/              warstwa paralaksy, wykres hamowni, okno potwierdzenia, logika elementów UI
 ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
 tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu
 tests/                   testy logiki
@@ -170,7 +221,8 @@ export_presets.cfg       preset eksportu Web
 ### Autoloady
 
 - **GameState** — wszystkie dane gracza w jednym słowniku, zapis JSON w `user://save.json`
-  (atomowo, z uzupełnianiem brakujących pól przy wczytywaniu starszych zapisów).
+  (atomowo, z kopią zapasową; przy wczytywaniu uzupełnia brakujące pola, przenosi stare
+  identyfikatory i poprawia błędne wartości). Zakup, sprzedaż i wybór aut, reset postępu.
 - **Economy** — gotówka, diamenty, skrzynki; sygnał `currency_changed`.
 - **AdManager** — atrapa reklam nagradzanych (`show_rewarded()` → sygnał `reward_earned`),
   przygotowana pod podpięcie pluginu AdMob.

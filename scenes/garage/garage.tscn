@@ -9,6 +9,9 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icon_back.png" id="7_back"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_parts.png" id="8_parts"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_dyno.png" id="9_dyno"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_dealer.png" id="10_dealer"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_prev.png" id="11_prev"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_next.png" id="12_next"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_soon"]
 content_margin_left = 3.0
@@ -47,10 +50,21 @@ offset_bottom = 124.0
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="Name" type="Label" parent="Card/VBox"]
+[node name="Head" type="HBoxContainer" parent="Card/VBox"]
 layout_mode = 2
+
+[node name="Name" type="Label" parent="Card/VBox/Head"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"TitleLabel"
 text = "HAYATE KEI"
+
+[node name="Count" type="Label" parent="Card/VBox/Head"]
+layout_mode = 2
+size_flags_vertical = 1
+modulate = Color(0.7, 0.7, 0.8, 1)
+text = "1/1"
+vertical_alignment = 1
 
 [node name="Stats" type="GridContainer" parent="Card/VBox"]
 layout_mode = 2
@@ -163,6 +177,41 @@ layout_mode = 2
 layout_mode = 2
 text = "1/4 mili (402 m) na torze."
 autowrap_mode = 3
+
+[node name="Prev" type="Button" parent="."]
+layout_mode = 0
+offset_right = 26.0
+offset_bottom = 30.0
+tooltip_text = "Poprzednie auto"
+focus_mode = 0
+icon = ExtResource("11_prev")
+icon_alignment = 1
+
+[node name="Next" type="Button" parent="."]
+layout_mode = 0
+offset_right = 26.0
+offset_bottom = 30.0
+tooltip_text = "Następne auto"
+focus_mode = 0
+icon = ExtResource("12_next")
+icon_alignment = 1
+
+[node name="Dealer" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -204.0
+offset_top = -34.0
+offset_right = -102.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "SALON"
+icon = ExtResource("10_dealer")
 
 [node name="Back" type="Button" parent="."]
 layout_mode = 1

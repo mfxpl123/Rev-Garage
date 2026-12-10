@@ -1,6 +1,8 @@
 extends Control
 ## Garaż: auto gracza na tle nocnego miasta, dane techniczne, lakier i wybór trybu.
 ##
+## Strzałki przy aucie (i klawisze ← →) przełączają aktywne auto spośród posiadanych;
+## każde auto ma własne części, lakier i rekord. SALON otwiera salon i wraca tutaj.
 ## Tryby: DRAG (wyścig 1/4 mili), ULICA (nieaktywna, „WKRÓTCE”), FABUŁA (zablokowana, z kłódką).
 ## Z menu otwiera go zarówno GARAŻ, jak i WYŚCIG (wtedy podświetla wybór trybu).
 
@@ -9,6 +11,7 @@ const RACE_SCENE := "res://scenes/race/race.tscn"
 const GARAGE_SCENE := "res://scenes/garage/garage.tscn"
 const SHOP_SCENE := "res://scenes/parts_shop/parts_shop.tscn"
 const DYNO_SCENE := "res://scenes/dyno/dyno.tscn"
+const DEALER_SCENE := "res://scenes/dealer/dealer.tscn"
 const SWATCH := preload("res://assets/ui/swatch.png")
 const SWATCH_SELECTED := preload("res://assets/ui/swatch_selected.png")
 
@@ -16,7 +19,10 @@ var _toast_tween: Tween
 var _swatches := {}
 
 @onready var _city: CityBackground = $CityBackground
-@onready var _name: Label = $Card/VBox/Name
+@onready var _name: Label = $Card/VBox/Head/Name
+@onready var _count: Label = $Card/VBox/Head/Count
+@onready var _prev: Button = $Prev
+@onready var _next: Button = $Next
 @onready var _stats: GridContainer = $Card/VBox/Stats
 @onready var _swatch_row: HBoxContainer = $Card/VBox/Paint/Swatches
 @onready var _info: Label = $Modes/Info/Label
@@ -31,6 +37,10 @@ func _ready() -> void:
 	$Back.pressed.connect(_back)
 	$Card/VBox/Tune/Parts.pressed.connect(_open_tuning.bind(SHOP_SCENE))
 	$Card/VBox/Tune/Dyno.pressed.connect(_open_tuning.bind(DYNO_SCENE))
+	$Dealer.pressed.connect(_open_dealer)
+	_prev.pressed.connect(switch_car.bind(-1))
+	_next.pressed.connect(switch_car.bind(1))
+	_city.resized.connect(_place_arrows)
 	_toast.modulate.a = 0.0
 	_build_swatches()
 	_refresh()
@@ -43,6 +53,36 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		_back()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		switch_car(-1 if event.is_action_pressed("ui_left") else 1)
+		get_viewport().set_input_as_handled()
+
+
+## Przełącza aktywne auto na poprzednie/następne posiadane (w kolejności salonu).
+func switch_car(dir: int) -> void:
+	var cars := GameState.owned_cars()
+	if cars.size() < 2:
+		return
+	AudioManager.play_ui(&"click")
+	var i := cars.find(GameState.current_car_id())
+	GameState.set_current_car(cars[wrapi(i + dir, 0, cars.size())])
+	_refresh()
+	# Nowe auto wjeżdża z boku.
+	var car := _city.car
+	var base_x := car.position.x
+	car.position.x = base_x + 48.0 * dir
+	car.modulate.a = 0.0
+	var t := create_tween().set_parallel()
+	t.tween_property(car, "position:x", base_x, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_property(car, "modulate:a", 1.0, 0.12)
+
+
+## Strzałki po obu stronach auta (auto w skali 2 ma 192 px szerokości).
+func _place_arrows() -> void:
+	var cx := floorf(_city.size.x * _city.car_x_ratio)
+	var y := _city.size.y - _city.car_ground_from_bottom - 46.0
+	_prev.position = Vector2(maxf(2.0, cx - 96.0 - 30.0), y)
+	_next.position = Vector2(cx + 96.0 + 4.0, y)
 
 
 func _refresh() -> void:
@@ -50,6 +90,12 @@ func _refresh() -> void:
 	var upgrades := GameState.upgrades_of(car_id)
 	var spec := CarDB.build_spec(car_id, upgrades)
 	_name.text = CarView.model_name(car_id).to_upper()
+	var cars := GameState.owned_cars()
+	_count.text = "%d/%d" % [cars.find(car_id) + 1, cars.size()]
+	_count.visible = cars.size() > 1
+	_prev.visible = cars.size() > 1
+	_next.visible = cars.size() > 1
+	_place_arrows()
 	for c in _stats.get_children():
 		c.queue_free()
 	var peak := CarDB.peak_torque(spec)
@@ -121,6 +167,12 @@ func _open_tuning(scene: String) -> void:
 	GameState.shop_back_scene = GARAGE_SCENE
 	GameState.dyno_back_scene = GARAGE_SCENE
 	get_tree().change_scene_to_file(scene)
+
+
+func _open_dealer() -> void:
+	AudioManager.play_ui(&"click")
+	GameState.dealer_back_scene = GARAGE_SCENE
+	get_tree().change_scene_to_file(DEALER_SCENE)
 
 
 func _back() -> void:

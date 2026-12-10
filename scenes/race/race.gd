@@ -17,6 +17,7 @@ enum Phase { PREP, STAGING, STAGED, COUNTDOWN, RACING, FINISHED }
 
 const GARAGE_SCENE := "res://scenes/garage/garage.tscn"
 const SHOP_SCENE := "res://scenes/parts_shop/parts_shop.tscn"
+const DEALER_SCENE := "res://scenes/dealer/dealer.tscn"
 const RESULT_SCENE := preload("res://scenes/result/result_screen.tscn")
 const RACE_DISTANCE := 402.0
 const SIXTY_FEET := 18.288
@@ -85,7 +86,7 @@ func _ready() -> void:
 func _setup_race() -> void:
 	var car_id := GameState.current_car_id()
 	var paint := GameState.current_paint_id()
-	var upgrades: Dictionary = GameState.data["garage"]["upgrades"].get(car_id, {})
+	var upgrades := GameState.upgrades_of(car_id)
 	var spec := CarDB.build_spec(car_id, upgrades)
 	player = CarPhysics.new(spec)
 	player.distance = PREP_DISTANCE
@@ -370,7 +371,7 @@ func _settle_race(won: bool) -> void:
 	prog["races"] = int(prog.get("races", 0)) + 1
 	if won:
 		prog["wins"] = int(prog.get("wins", 0)) + 1
-		prog["rival_level"] = _race_level + 1
+		GameState.advance_rival_level(_race_level)
 	GameState.request_save()
 	_result = {
 		"won": won,
@@ -405,6 +406,7 @@ func _show_result() -> void:
 	result_screen.retry_pressed.connect(_retry)
 	result_screen.garage_pressed.connect(_to_garage)
 	result_screen.shop_pressed.connect(_to_shop)
+	result_screen.dealer_pressed.connect(_to_dealer)
 	result_screen.show_result(_result, _reward)
 
 
@@ -484,6 +486,14 @@ func _to_shop() -> void:
 	GameState.shop_back_scene = GARAGE_SCENE
 	GameState.dyno_back_scene = GARAGE_SCENE
 	get_tree().change_scene_to_file(SHOP_SCENE)
+
+
+## Z podpowiedzi po pełnym tuningu: salon, z którego wraca się do garażu.
+func _to_dealer() -> void:
+	get_tree().paused = false
+	AudioManager.engine_stop()
+	GameState.dealer_back_scene = GARAGE_SCENE
+	get_tree().change_scene_to_file(DEALER_SCENE)
 
 
 func _notification(what: int) -> void:

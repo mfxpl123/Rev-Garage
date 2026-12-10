@@ -11,6 +11,8 @@ extends Control
 signal retry_pressed
 signal garage_pressed
 signal shop_pressed
+## Podpowiedź po pełnym tuningu prowadzi do salonu (następne auto).
+signal dealer_pressed
 
 const AD_PLACEMENT := "double_reward"
 const WIN_COLOR := Color(1.0, 0.84, 0.25)
@@ -25,6 +27,7 @@ var doubled := false
 
 var _ad_pending := false
 var _hint_rec := {}
+var _hint_to_dealer := false
 var _shown_total := 0.0
 var _total_tween: Tween
 var _toast_tween: Tween
@@ -44,6 +47,7 @@ var _toast_tween: Tween
 @onready var _hint_icon: TextureRect = $Panel/VBox/Hint/HBox/Icon
 @onready var _hint_title: Label = $Panel/VBox/Hint/HBox/Text/Title
 @onready var _hint_detail: Label = $Panel/VBox/Hint/HBox/Text/Detail
+@onready var _hint_button: Button = $Panel/VBox/Hint/HBox/Shop
 @onready var _toast: PanelContainer = $Toast
 @onready var _toast_label: Label = $Toast/Label
 
@@ -52,7 +56,7 @@ func _ready() -> void:
 	_double.pressed.connect(_on_double_pressed)
 	_retry.pressed.connect(func() -> void: retry_pressed.emit())
 	_garage.pressed.connect(func() -> void: garage_pressed.emit())
-	$Panel/VBox/Hint/HBox/Shop.pressed.connect(func() -> void: shop_pressed.emit())
+	_hint_button.pressed.connect(_on_hint_button)
 	AdManager.reward_earned.connect(_on_reward_earned)
 	AdManager.rewarded_ad_closed.connect(_on_ad_closed)
 	AdManager.rewarded_ad_failed.connect(_on_ad_failed)
@@ -189,10 +193,12 @@ func _find_upgrade_hint() -> void:
 ## Wypełnia podpowiedź (osobno, żeby dało się ją sprawdzić w testach).
 func set_upgrade_hint(rec: Dictionary, cash: int) -> void:
 	_hint_rec = rec
+	_hint_to_dealer = false
+	_hint_button.visible = true
+	_hint_button.text = "SKLEP"
+	_hint_button.icon = preload("res://assets/ui/icon_parts.png")
 	if rec.is_empty():
-		_hint_icon.texture = null
-		_hint_title.text = "To auto ma już pełny tuning."
-		_hint_detail.text = "Szybsze auto kupisz w salonie."
+		_set_next_car_hint(cash)
 		return
 	var part := str(rec["part"])
 	_hint_icon.texture = load("res://assets/ui/parts/part_%s.png" % part)
@@ -204,6 +210,40 @@ func set_upgrade_hint(rec: Dictionary, cash: int) -> void:
 		_hint_detail.text = "%scena %s" % [gain_text, Economy.format_amount(price)]
 	else:
 		_hint_detail.text = "%sbrakuje %s" % [gain_text, Economy.format_amount(price - cash)]
+
+
+## Pełny tuning: następne auto z salonu (cena albo brakująca kwota) i przycisk SALON.
+func _set_next_car_hint(cash: int) -> void:
+	var car := GameState.current_car_id()
+	var next := CarDB.next_model(car)
+	_hint_icon.texture = null
+	_hint_button.visible = false
+	if next == "":
+		_hint_title.text = "Najszybsze auto ma już pełny tuning."
+		_hint_detail.text = "Teraz liczy się start i zmiany biegów."
+	elif GameState.owns(next):
+		_hint_title.text = "To auto ma już pełny tuning."
+		_hint_detail.text = "W garażu czeka szybsze: %s." % CarView.model_name(next)
+	else:
+		var price := CarDB.price(next)
+		_hint_title.text = "Pełny tuning! Czas na %s." % CarView.model_name(next)
+		if price <= cash:
+			_hint_detail.text = "Cena w salonie: %s" % Economy.format_amount(price)
+		else:
+			_hint_detail.text = "Cena %s, brakuje %s" % [Economy.format_amount(price),
+				Economy.format_amount(price - cash)]
+		_hint_icon.texture = preload("res://assets/ui/icon_dealer.png")
+		_hint_to_dealer = true
+		_hint_button.visible = true
+		_hint_button.text = "SALON"
+		_hint_button.icon = preload("res://assets/ui/icon_dealer.png")
+
+
+func _on_hint_button() -> void:
+	if _hint_to_dealer:
+		dealer_pressed.emit()
+	else:
+		shop_pressed.emit()
 
 
 # --- Podwojenie nagrody (reklama) -------------------------------------------
@@ -226,7 +266,7 @@ func _on_reward_earned(placement: String) -> void:
 	_double.disabled = true
 	_mult.modulate.a = 1.0
 	_count_total(float(reward_total * 2))
-	if _hint.visible and not _hint_rec.is_empty():
+	if _hint.visible and (not _hint_rec.is_empty() or _hint_to_dealer):
 		set_upgrade_hint(_hint_rec, Economy.get_amount(Economy.CASH))
 
 

@@ -59,9 +59,9 @@ const LEVEL_MULT: Array[float] = [1.0, 1.35, 1.7, 2.1, 2.5]
 ## tuningu było blisko, ale nie szybciej niż seryjne auto z wyższej klasy.
 const CLASS_GAIN := {
 	"hayate_kei": 0.7,
-	"hayate_r": 0.35,
-	"kagero_rs": 0.35,
-	"raiden_gts": 0.5,
+	"hayate_r": 0.2,
+	"kagero_rs": 0.2,
+	"raiden_gts": 0.25,
 }
 ## Mnożnik cen dla klasy auta (droższe auta = droższe części).
 const CLASS_MULT := {

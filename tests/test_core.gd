@@ -27,6 +27,7 @@ func _run() -> void:
 	var real_path: String = gs.save_path
 	var real_data: Dictionary = gs.data.duplicate(true)
 	gs.save_path = TEST_SAVE
+	_remove_test_files()
 
 	# Formatowanie kwot.
 	var fmt: Callable = eco.format_amount
@@ -79,8 +80,8 @@ func _run() -> void:
 	var g: Dictionary = gs.data["garage"]
 	_check(g["owned"] == ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"], "migracja: posiadane auta")
 	_check(gs.current_car_id() == "hayate_r", "migracja: bieżące auto")
-	_check(g["paint"] == {"hayate_kei": "niebieski", "hayate_r": "zolty", "raiden_gts": "bialy"},
-		"migracja: lakiery (stary wybór zostaje)")
+	_check(g["paint"] == {"hayate_kei": "niebieski", "hayate_r": "zolty", "kagero_rs": "czerwony",
+		"raiden_gts": "bialy"}, "migracja: lakiery (stary wybór zostaje, brakujący domyślny)")
 	_check(g["upgrades"].keys() == ["kagero_rs", "raiden_gts"] and int(g["upgrades"]["kagero_rs"]["turbo"]) == 2
 		and int(g["upgrades"]["raiden_gts"]["ecu"]) == 1, "migracja: ulepszenia")
 	_check(gs.best_time("hayate_kei") == 15.9 and int(gs.data["progress"]["races"]) == 4, "migracja: rekordy i postęp")
@@ -90,12 +91,14 @@ func _run() -> void:
 	for model_id in ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]:
 		_check(CarDB.has_model(model_id), "dane auta: %s" % model_id)
 
-	# Uszkodzony plik -> wartości domyślne.
+	# Uszkodzony plik bez kopii zapasowej -> wartości domyślne.
+	_remove_test_files()
 	f = FileAccess.open(TEST_SAVE, FileAccess.WRITE)
 	f.store_string("{to nie jest json")
 	f.close()
 	gs.load_game()
 	_check(int(gs.data["currencies"]["cash"]) == int(gs.START_CASH), "uszkodzony zapis -> domyślne")
+	_check(FileAccess.file_exists(TEST_SAVE + ".bad"), "uszkodzony zapis zachowany obok (.bad)")
 
 	# Metadane aut z generatora.
 	var meta: Dictionary = CarView.meta()
@@ -116,8 +119,10 @@ func _run() -> void:
 	_check(rewards == ["test"], "sygnał nagrody po reklamie")
 	_check(ads.is_rewarded_ready(), "reklama gotowa ponownie")
 
+	await _test_save_game(gs)
 	_test_physics()
 	await _test_parts(gs)
+	await _test_dealer(gs)
 	_test_rivals()
 	_test_rewards()
 	_test_records(gs)
@@ -125,12 +130,301 @@ func _run() -> void:
 	await _test_race_flow(gs)
 
 	# Sprzątanie.
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+	_remove_test_files()
 	gs.save_path = real_path
 	gs.data = real_data
 
 	print("Testy: %d OK, %d błędów" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
+
+
+func _remove_test_files() -> void:
+	for suffix in ["", ".bak", ".bad", ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE + suffix))
+
+
+## Otwarte (niezamykane) okno potwierdzenia na ekranie albo null. Bez typu ConfirmDialog:
+## ta klasa używa autoloadów, a skrypt testów kompiluje się przed nimi.
+func _open_dialog(screen: Node) -> Node:
+	for c in screen.get_children():
+		var script: Script = c.get_script()
+		if script and script.resource_path == "res://scripts/ui/confirm_dialog.gd" and not c._closing:
+			return c
+	return null
+
+
+func _write_test_save(text: String) -> void:
+	var f := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+# --- Zapis gry (etap 6) -------------------------------------------------------
+
+func _test_save_game(gs: Node) -> void:
+	var eco: Node = root.get_node("Economy")
+	_remove_test_files()
+	# Pełny stan gry: kilka aut, części, lakiery, waluty, rekordy, poziom rywali, ustawienia.
+	gs.data = gs.default_data()
+	eco.add(&"cash", 400000)
+	_check(gs.buy_car("hayate_r", "niebieski") and gs.buy_car("raiden_gts", "zolty"), "zapis: zakup aut")
+	gs.set_current_car("hayate_r")
+	gs.set_paint("hayate_kei", "zielony")
+	gs.set_part_level("hayate_kei", "turbo", 5)
+	gs.set_part_level("hayate_r", "opony", 3)
+	gs.set_part_level("raiden_gts", "ecu", 1)
+	gs.set_dyno_snapshot("hayate_r", {"opony": 2})
+	gs.submit_time("hayate_kei", 13.512)
+	gs.submit_time("hayate_r", 12.345)
+	gs.data["currencies"]["diamonds"] = 33
+	gs.data["currencies"]["crates"] = 4
+	gs.data["progress"]["races"] = 57
+	gs.data["progress"]["wins"] = 21
+	gs.advance_rival_level(27)
+	gs.set_setting("sound", false)
+	gs.set_setting("vibration", false)
+	gs.set_setting("units", "mph")
+	var before: Dictionary = gs.data.duplicate(true)
+	gs.save_game()
+	gs.data = {}
+	gs.load_game()
+	_check(gs.owned_cars() == ["hayate_kei", "hayate_r", "raiden_gts"], "odczyt: auta (%s)" % [gs.owned_cars()])
+	_check(gs.current_car_id() == "hayate_r", "odczyt: aktywne auto")
+	_check(gs.paint_of("hayate_kei") == "zielony" and gs.paint_of("hayate_r") == "niebieski"
+		and gs.paint_of("raiden_gts") == "zolty", "odczyt: lakier każdego auta")
+	_check(gs.upgrades_of("hayate_kei") == {"turbo": 5} and gs.upgrades_of("hayate_r") == {"opony": 3}
+		and gs.upgrades_of("raiden_gts") == {"ecu": 1}, "odczyt: części każdego auta")
+	_check(gs.dyno_snapshot("hayate_r") == {"opony": 2}, "odczyt: pomiar hamowni")
+	_check(gs.best_time("hayate_kei") == 13.512 and gs.best_time("hayate_r") == 12.345
+		and gs.best_time("raiden_gts") == INF, "odczyt: rekordy każdego auta")
+	_check(eco.get_amount(&"cash") == int(before["currencies"]["cash"]) and eco.get_amount(&"diamonds") == 33
+		and eco.get_amount(&"crates") == 4, "odczyt: waluty")
+	_check(gs.rival_level() == 28 and int(gs.data["progress"]["races"]) == 57
+		and int(gs.data["progress"]["wins"]) == 21, "odczyt: poziom rywala i liczniki")
+	_check(gs.get_setting("sound") == false and gs.get_setting("vibration") == false
+		and gs.get_setting("units") == "mph", "odczyt: ustawienia")
+	# Drugi zapis i odczyt nic nie zmienia (liczby z JSON wracają jako float, porównujemy wartości).
+	gs.save_game()
+	var first := FileAccess.get_file_as_string(TEST_SAVE)
+	gs.load_game()
+	gs.save_game()
+	_check(FileAccess.get_file_as_string(TEST_SAVE) == first, "zapis -> odczyt -> zapis: ten sam plik")
+	_check(FileAccess.file_exists(TEST_SAVE + ".bak"), "kopia zapasowa poprzedniego zapisu")
+
+	# Zapis z etapu 5 (wersja 2): tylko Kei, części, hamownia, rekord, poziom rywala.
+	_write_test_save(JSON.stringify({"version": 2,
+		"currencies": {"cash": 12345, "diamonds": 10, "crates": 1},
+		"garage": {"owned": ["hayate_kei"], "current": "hayate_kei", "paint": {"hayate_kei": "czarny"},
+			"upgrades": {"hayate_kei": {"turbo": 3, "opony": 1}}, "dyno": {"hayate_kei": {"turbo": 2}}},
+		"progress": {"races": 30, "wins": 14, "rival_level": 15, "best_times": {"hayate_kei": 14.2}},
+		"settings": {"sound": true, "vibration": false, "units": "kmh"}}))
+	gs.load_game()
+	_check(gs.owned_cars() == ["hayate_kei"] and gs.paint_of("hayate_kei") == "czarny"
+		and gs.upgrades_of("hayate_kei") == {"turbo": 3, "opony": 1} and gs.dyno_snapshot("hayate_kei") == {"turbo": 2},
+		"zapis z etapu 5: garaż")
+	_check(eco.get_amount(&"cash") == 12345 and gs.rival_level() == 15 and gs.best_time("hayate_kei") == 14.2
+		and gs.get_setting("vibration") == false, "zapis z etapu 5: gotówka, postęp, ustawienia")
+
+	# Zapis z błędnymi wartościami (ręczna edycja, inna wersja gry): poprawiany, bez awarii.
+	_write_test_save(JSON.stringify({"version": 2,
+		"currencies": {"cash": -500, "diamonds": "dużo", "crates": 2.7},
+		"garage": {"owned": ["nieznane_auto", "hayate_r", "hayate_r", 7], "current": "nieznane_auto",
+			"paint": {"hayate_r": "różowy"}, "upgrades": {"hayate_r": {"turbo": 9, "nitro": 2, "ecu": -1},
+			"kagero_rs": {"turbo": 1}}, "dyno": []},
+		"progress": {"races": "x", "wins": 5, "rival_level": 99999, "best_times": {"hayate_r": -3, "x": 12}},
+		"settings": {"sound": "tak", "units": "węzły"}, "z_nowszej_wersji": {"a": 1}}))
+	gs.load_game()
+	_check(gs.owned_cars() == ["hayate_r"] and gs.current_car_id() == "hayate_r", "błędny zapis: znane auta")
+	_check(gs.paint_of("hayate_r") == "czerwony", "błędny zapis: nieznany lakier -> domyślny")
+	_check(gs.upgrades_of("hayate_r") == {"turbo": 5} and not gs.data["garage"]["upgrades"].has("kagero_rs"),
+		"błędny zapis: poziomy części 1–5, części tylko posiadanych aut")
+	_check(gs.data["garage"]["dyno"] is Dictionary, "błędny zapis: hamownia")
+	_check(eco.get_amount(&"cash") == 0 and eco.get_amount(&"diamonds") == 10 and eco.get_amount(&"crates") == 2,
+		"błędny zapis: waluty")
+	_check(gs.rival_level() == gs.max_rival_level() and int(gs.data["progress"]["races"]) == 0
+		and int(gs.data["progress"]["wins"]) == 0, "błędny zapis: postęp w zakresie")
+	_check(gs.data["progress"]["best_times"].is_empty(), "błędny zapis: rekordy")
+	_check(gs.get_setting("sound") == true and gs.get_setting("units") == "kmh", "błędny zapis: ustawienia")
+	_check(gs.data.has("z_nowszej_wersji"), "nieznane pola z nowszej wersji zostają")
+
+	# Uszkodzony główny plik: gra wczytuje kopię zapasową.
+	gs.data = gs.default_data()
+	gs.data["currencies"]["cash"] = 777
+	gs.save_game()
+	gs.data["currencies"]["cash"] = 888
+	gs.save_game()
+	_write_test_save("{\"currencies\": {\"cash\": 1")
+	gs.load_game()
+	_check(eco.get_amount(&"cash") == 777, "uszkodzony zapis: wczytana kopia zapasowa")
+
+	# Reset postępu: wszystko od nowa, ustawienia zostają, kopia zapasowa usunięta.
+	gs.data = gs.default_data()
+	eco.add(&"cash", 100000)
+	gs.buy_car("hayate_r")
+	gs.set_part_level("hayate_r", "turbo", 2)
+	gs.submit_time("hayate_r", 12.5)
+	gs.advance_rival_level(30)
+	gs.set_setting("units", "mph")
+	gs.save_game()
+	gs.save_game()
+	var resets := [0]
+	var on_reset := func() -> void: resets[0] += 1
+	gs.progress_reset.connect(on_reset)
+	gs.reset_progress()
+	gs.progress_reset.disconnect(on_reset)
+	_check(resets[0] == 1, "reset: sygnał")
+	_check(gs.owned_cars() == ["hayate_kei"] and gs.upgrades_of("hayate_r").is_empty()
+		and eco.get_amount(&"cash") == int(gs.START_CASH) and gs.rival_level() == 1
+		and gs.best_time("hayate_r") == INF, "reset: auta, części, gotówka, rywal, rekordy")
+	_check(gs.get_setting("units") == "mph", "reset: ustawienia zostają")
+	_check(not FileAccess.file_exists(TEST_SAVE + ".bak"), "reset: bez kopii zapasowej")
+	gs.load_game()
+	_check(gs.owned_cars() == ["hayate_kei"] and gs.get_setting("units") == "mph", "reset: zapisany na dysku")
+
+	# Opcje: przełączniki zapisują ustawienia, reset wymaga potwierdzenia.
+	gs.data = gs.default_data()
+	var opts: Node = load("res://scenes/options/options.tscn").instantiate()
+	root.add_child(opts)
+	await process_frame
+	opts._sound.button_pressed = false
+	_check(gs.get_setting("sound") == false and opts._sound.text == "WYŁĄCZONY", "opcje: dźwięk")
+	opts._mph.emit_signal("pressed")
+	_check(gs.get_setting("units") == "mph", "opcje: jednostki")
+	eco.add(&"cash", 5000)
+	opts._on_reset()
+	await process_frame
+	var dialog: Node = _open_dialog(opts)
+	_check(dialog != null and eco.get_amount(&"cash") == 5000, "opcje: reset czeka na potwierdzenie")
+	dialog._cancel()
+	_check(eco.get_amount(&"cash") == 5000, "opcje: anulowany reset nic nie zmienia")
+	opts._on_reset()
+	await process_frame
+	dialog = _open_dialog(opts)
+	dialog._confirm()
+	_check(eco.get_amount(&"cash") == int(gs.START_CASH) and gs.get_setting("units") == "mph"
+		and gs.get_setting("sound") == false, "opcje: reset po potwierdzeniu, ustawienia zostają")
+	opts.queue_free()
+	await process_frame
+	gs.data = gs.default_data()
+
+
+# --- Salon i auta (etap 6) ------------------------------------------------------
+
+func _test_dealer(gs: Node) -> void:
+	var eco: Node = root.get_node("Economy")
+	# Kolejność, ceny i sprzedaż.
+	_check(CarDB.ORDER == RivalDriver.MODELS and CarDB.price("hayate_kei") == 0, "salon: kolejność aut, Kei za darmo")
+	for i in range(1, CarDB.ORDER.size()):
+		var prev: String = CarDB.ORDER[i - 1]
+		var car: String = CarDB.ORDER[i]
+		var ratio := float(CarDB.price(car)) / PartsDB.full_tune_price(prev)
+		_check(ratio > 0.8 and ratio <= 1.0, "cena %s = %.2f pełnego tuningu %s" % [car, ratio, prev])
+		_check(CarDB.next_model(prev) == car, "następne auto po %s" % prev)
+	_check(CarDB.price("hayate_r") >= 60000 and CarDB.price("hayate_r") <= 75000, "Hayate R: 60–75 tys.")
+	_check(CarDB.next_model("raiden_gts") == "", "Raiden GT-S: ostatnie auto")
+	var upg := {"turbo": 2, "opony": 1}
+	var parts: int = PartsDB.price("hayate_r", "turbo", 1) + PartsDB.price("hayate_r", "turbo", 2) \
+		+ PartsDB.price("hayate_r", "opony", 1)
+	_check(CarDB.parts_value("hayate_r", upg) == parts, "wartość części auta")
+	_check(CarDB.sell_value("hayate_r", upg) == roundi((CarDB.price("hayate_r") + parts) * 0.05) * 10,
+		"sprzedaż: 50% ceny auta + 50% części")
+	_check(CarDB.sell_value("hayate_kei", {}) == 0, "seryjne Kei nic nie jest warte")
+	# Kolejne auto seryjnie szybsze od poprzedniego po pełnym tuningu.
+	var full := {}
+	for part in PartsDB.PARTS:
+		full[part] = PartsDB.MAX_LEVEL
+	for i in range(1, CarDB.ORDER.size()):
+		var t_full := CarPhysics.ideal_run(CarDB.build_spec(CarDB.ORDER[i - 1], full)).x
+		var t_next := CarPhysics.ideal_run(CarDB.build_spec(CarDB.ORDER[i])).x
+		_check(t_next < t_full - 0.15, "%s seryjnie (%.2f s) szybszy od %s po tuningu (%.2f s)"
+			% [CarDB.ORDER[i], t_next, CarDB.ORDER[i - 1], t_full])
+
+	# Zakup i sprzedaż w GameState.
+	gs.data = gs.default_data()
+	_check(not gs.buy_car("hayate_r"), "zakup: brak gotówki")
+	_check(gs.owned_cars() == ["hayate_kei"], "zakup: bez gotówki nic się nie zmienia")
+	_check(not gs.can_sell("hayate_kei") and gs.sell_car("hayate_kei") == -1, "nie da się sprzedać ostatniego auta")
+	eco.add(&"cash", CarDB.price("hayate_r") + 1000)
+	var changes := [0]
+	var on_change := func() -> void: changes[0] += 1
+	gs.garage_changed.connect(on_change)
+	_check(gs.buy_car("hayate_r", "zolty"), "zakup Hayate R")
+	_check(eco.get_amount(&"cash") == 1000 and gs.current_car_id() == "hayate_r" and gs.paint_of("hayate_r") == "zolty"
+		and gs.upgrades_of("hayate_r").is_empty(), "zakup: gotówka, aktywne auto, lakier, bez części")
+	_check(not gs.buy_car("hayate_r"), "zakup: drugi raz to samo auto")
+	_check(changes[0] == 1, "zakup: sygnał zmiany garażu")
+	gs.garage_changed.disconnect(on_change)
+	gs.set_part_level("hayate_kei", "turbo", 3)
+	gs.submit_time("hayate_kei", 14.0)
+	gs.set_current_car("hayate_kei")
+	var value := CarDB.sell_value("hayate_kei", {"turbo": 3})
+	_check(gs.sell_car("hayate_kei") == value and eco.get_amount(&"cash") == 1000 + value, "sprzedaż Kei z częściami")
+	_check(gs.owned_cars() == ["hayate_r"] and gs.current_car_id() == "hayate_r", "po sprzedaży: aktywne pozostałe auto")
+	_check(not gs.data["garage"]["upgrades"].has("hayate_kei") and gs.best_time("hayate_kei") == 14.0,
+		"po sprzedaży: części przepadają, rekord zostaje")
+	_check(not gs.can_sell("hayate_r"), "ostatnie auto nie na sprzedaż")
+	gs.advance_rival_level(gs.max_rival_level())
+	_check(gs.rival_level() == gs.max_rival_level(), "poziom rywala najwyżej ostatni z tabeli")
+
+	# Ekran salonu.
+	gs.data = gs.default_data()
+	var dealer: Node = load("res://scenes/dealer/dealer.tscn").instantiate()
+	root.add_child(dealer)
+	await process_frame
+	_check(dealer._selected == "hayate_r", "salon: na start pierwsze auto do kupienia")
+	_check(dealer._action.disabled and dealer._action.text.begins_with("BRAKUJE"), "salon: brak gotówki")
+	eco.add(&"cash", CarDB.price("hayate_r"))
+	_check(not dealer._action.disabled and dealer._action.text == "KUP", "salon: przycisk KUP")
+	dealer._set_paint("bialy")
+	_check(dealer._city.car.model_id == "hayate_r" and dealer._city.car.paint_id == "bialy", "salon: podgląd auta i lakieru")
+	dealer._on_action()
+	await process_frame
+	var dialog: Node = _open_dialog(dealer)
+	_check(dialog != null and not gs.owns("hayate_r"), "salon: zakup czeka na potwierdzenie")
+	dialog._confirm()
+	_check(gs.owns("hayate_r") and gs.current_car_id() == "hayate_r" and gs.paint_of("hayate_r") == "bialy",
+		"salon: kupione auto aktywne, w wybranym lakierze")
+	_check(dealer._action.disabled and dealer._action.text == "AKTYWNE", "salon: przycisk AKTYWNE")
+	dealer._select("hayate_kei")
+	_check(dealer._action.text == "WYBIERZ" and dealer._sell.visible, "salon: posiadane auto do wyboru i sprzedaży")
+	dealer._on_sell()
+	await process_frame
+	dialog = _open_dialog(dealer)
+	dialog._confirm()
+	_check(not gs.owns("hayate_kei") and gs.owned_cars() == ["hayate_r"], "salon: sprzedaż po potwierdzeniu")
+	dealer._select("hayate_r")
+	dealer._on_sell()
+	await process_frame
+	_check(_open_dialog(dealer) == null and gs.owns("hayate_r"), "salon: ostatniego auta nie sprzedaje")
+	dealer.queue_free()
+	await process_frame
+
+	# Garaż: strzałki zmieniają aktywne auto, każde ma swój lakier.
+	gs.data = gs.default_data()
+	eco.add(&"cash", CarDB.price("hayate_r") + CarDB.price("kagero_rs"))
+	gs.buy_car("hayate_r", "niebieski")
+	gs.buy_car("kagero_rs", "zielony")
+	gs.set_current_car("hayate_kei")
+	var garage: Node = load("res://scenes/garage/garage.tscn").instantiate()
+	root.add_child(garage)
+	await process_frame
+	_check(garage._prev.visible and garage._count.text == "1/3", "garaż: strzałki i licznik aut")
+	garage.switch_car(1)
+	_check(gs.current_car_id() == "hayate_r" and garage._name.text == "HAYATE R"
+		and garage._city.car.paint_id == "niebieski", "garaż: następne auto z własnym lakierem")
+	garage.switch_car(-1)
+	garage.switch_car(-1)
+	_check(gs.current_car_id() == "kagero_rs" and garage._count.text == "3/3", "garaż: strzałka w lewo zawija")
+	garage.queue_free()
+	await process_frame
+	gs.data = gs.default_data()
+	garage = load("res://scenes/garage/garage.tscn").instantiate()
+	root.add_child(garage)
+	await process_frame
+	_check(not garage._prev.visible and not garage._count.visible, "garaż: jedno auto bez strzałek")
+	garage.queue_free()
+	await process_frame
+	gs.data = gs.default_data()
 
 
 # --- Fizyka wyścigu ---------------------------------------------------------
@@ -256,7 +550,7 @@ func _test_rivals() -> void:
 			"rywal poz. %d: mediana %.2f s blisko celu %.2f s" % [lvl, times[4], RivalTable.TARGETS[lvl - 1]])
 	_check(medians[1] > medians[8] and medians[8] > medians[16], "rywale: coraz szybsi")
 	# Rywal każdego poziomu dojeżdża do mety (nie utknie na odcięciu).
-	for lvl in [1, 2, 4, 6, 9, 13, 20]:
+	for lvl in [1, 2, 4, 6, 9, 13, 20, 30, 50, 70, 95, n]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 1000 + lvl
 		var r := RivalDriver.new(lvl, rng)
@@ -393,7 +687,13 @@ func _test_race_flow(gs: Node) -> void:
 	screen.set_upgrade_hint({"part": "opony", "level": 1, "price": 1100, "gain": 0.04}, 5000)
 	_check(screen._hint_detail.text.contains("cena 1 100"), "podpowiedź: cena, gdy stać gracza")
 	screen.set_upgrade_hint({}, 0)
-	_check(screen._hint_title.text.contains("pełny tuning"), "podpowiedź: pełny tuning")
+	_check(screen._hint_title.text.contains("Hayate R") and screen._hint_detail.text.contains("brakuje")
+		and screen._hint_button.text == "SALON", "podpowiedź po pełnym tuningu: następne auto z salonu")
+	gs.data["garage"]["current"] = "raiden_gts"
+	gs.data["garage"]["owned"].append("raiden_gts")
+	screen.set_upgrade_hint({}, 0)
+	_check(screen._hint_title.text.contains("Najszybsze") and not screen._hint_button.visible,
+		"podpowiedź: najszybsze auto ma pełny tuning")
 	race.queue_free()
 	await process_frame
 

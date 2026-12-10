@@ -3,13 +3,18 @@ extends Node
 ##
 ## Wszystkie dane trwałe trzymamy w jednym słowniku [member data]. Inne skrypty
 ## czytają/zmieniają go przez metody pomocnicze i wołają [method request_save].
-## Zapis jest atomowy (najpierw plik tymczasowy, potem zamiana), a przy wczytaniu
-## brakujące klucze uzupełniamy wartościami domyślnymi — dzięki temu starsze zapisy
+## Zapis jest atomowy (najpierw plik tymczasowy, potem zamiana); poprzedni zapis zostaje
+## jako kopia zapasowa (save.json.bak), z której gra wczytuje stan, gdy główny plik jest
+## uszkodzony. Przy wczytaniu: brakujące klucze uzupełniamy wartościami domyślnymi,
+## starsze wersje przenosimy na bieżące identyfikatory ([method _migrate]), a na koniec
+## [method _sanitize] poprawia typy i wartości spoza zakresu — dzięki temu zapisy
 ## działają po aktualizacji gry.
 
 signal loaded
 signal progress_reset
 signal setting_changed(key: String, value: Variant)
+## Zmiana aut w garażu: zakup, sprzedaż, wybór aktywnego auta.
+signal garage_changed
 
 const SAVE_VERSION := 2
 ## Gotówka na start nowej gry (pierwsza część po 2–3 wygranych, patrz tools/balance_sim.gd).
@@ -24,6 +29,10 @@ const RENAMED_CARS := {
 	"torano_gt": "raiden_gts",
 }
 
+## Ustawienia i ich dozwolone wartości (inne wartości z zapisu wracają do domyślnych).
+const UNITS: Array[String] = ["kmh", "mph"]
+const DEFAULT_PAINT := "czerwony"
+
 ## Ścieżka pliku zapisu (zmienna, żeby testy mogły używać osobnego pliku).
 var save_path := "user://save.json"
 
@@ -34,6 +43,8 @@ var highlight_modes := false
 ## Dokąd wracają sklep części i hamownia (ścieżka sceny; pusta = menu główne).
 var shop_back_scene := ""
 var dyno_back_scene := ""
+## Dokąd wraca salon (pusta = menu główne).
+var dealer_back_scene := ""
 ## Część zaznaczona w sklepie (żeby po powrocie z hamowni była ta sama).
 var shop_selected_part := ""
 
@@ -67,40 +78,72 @@ func default_data() -> Dictionary:
 
 func load_game() -> void:
 	data = default_data()
-	if FileAccess.file_exists(save_path):
-		var f := FileAccess.open(save_path, FileAccess.READ)
-		if f == null:
-			push_warning("Nie można otworzyć zapisu: %s" % error_string(FileAccess.get_open_error()))
-		else:
-			var json := JSON.new()
-			if json.parse(f.get_as_text()) == OK and json.data is Dictionary:
-				data = _merge(default_data(), json.data)
-				if int(json.data.get("version", 1)) < SAVE_VERSION:
-					_migrate(data)
-					request_save()
-			else:
-				push_warning("Plik zapisu jest uszkodzony (linia %d: %s) — start od nowa."
-					% [json.get_error_line(), json.get_error_message()])
+	var loaded_data: Variant = _read_save(save_path)
+	if loaded_data == null and FileAccess.file_exists(backup_path()):
+		loaded_data = _read_save(backup_path())
+		if loaded_data != null:
+			push_warning("Wczytano kopię zapasową zapisu.")
+			request_save()
+	if loaded_data is Dictionary:
+		var version := int(_num(loaded_data.get("version", 1), 1))
+		data = _merge(default_data(), loaded_data)
+		if version < SAVE_VERSION:
+			_migrate(data)
+			request_save()
+		# Zapis z nowszej wersji gry (np. po cofnięciu aktualizacji) zachowuje swój numer,
+		# żeby nowsza wersja nie przenosiła danych drugi raz.
+		data["version"] = maxi(version, SAVE_VERSION)
+		_sanitize(data)
 	loaded.emit()
+
+
+func backup_path() -> String:
+	return save_path + ".bak"
+
+
+## Słownik z pliku zapisu albo null (brak pliku, błąd odczytu, uszkodzony JSON).
+## Uszkodzony plik zostaje skopiowany obok (save.json.bad), żeby dało się go obejrzeć.
+func _read_save(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_warning("Nie można otworzyć zapisu %s: %s" % [path, error_string(FileAccess.get_open_error())])
+		return null
+	var text := f.get_as_text()
+	f.close()
+	var json := JSON.new()
+	if json.parse(text) == OK and json.data is Dictionary:
+		return json.data
+	push_warning("Plik zapisu %s jest uszkodzony (linia %d: %s)."
+		% [path, json.get_error_line(), json.get_error_message()])
+	if path == save_path:
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".bad"))
+	return null
 
 
 func save_game() -> void:
 	_save_pending = false
-	data["version"] = SAVE_VERSION
+	data["version"] = maxi(int(_num(data.get("version", SAVE_VERSION), SAVE_VERSION)), SAVE_VERSION)
+	var text := JSON.stringify(data, "\t")
 	var tmp_path := save_path + ".tmp"
 	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
 		push_error("Nie można zapisać gry: %s" % error_string(FileAccess.get_open_error()))
 		return
-	f.store_string(JSON.stringify(data, "\t"))
+	f.store_string(text)
 	f.close()
-	var err := DirAccess.rename_absolute(
-		ProjectSettings.globalize_path(tmp_path), ProjectSettings.globalize_path(save_path))
+	var abs_save := ProjectSettings.globalize_path(save_path)
+	# Poprzedni zapis zostaje jako kopia zapasowa.
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_path()))
+		DirAccess.rename_absolute(abs_save, ProjectSettings.globalize_path(backup_path()))
+	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp_path), abs_save)
 	if err != OK:
 		# Awaryjnie zapis bezpośredni (np. system plików bez atomowej zamiany).
 		var f2 := FileAccess.open(save_path, FileAccess.WRITE)
 		if f2:
-			f2.store_string(JSON.stringify(data, "\t"))
+			f2.store_string(text)
 
 
 ## Zbiera wiele zmian z jednej klatki w jeden zapis.
@@ -116,10 +159,17 @@ func _flush_save() -> void:
 		save_game()
 
 
+## Nowa gra: auta, części, waluty, rekordy i poziom rywali od zera; ustawienia zostają.
+## Kopia zapasowa jest usuwana, żeby nie przywróciła starego postępu.
 func reset_progress() -> void:
+	var settings: Dictionary = data.get("settings", {}).duplicate(true)
 	data = default_data()
+	data["settings"] = _merge(data["settings"], settings)
+	_sanitize(data)
 	save_game()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_path()))
 	progress_reset.emit()
+	garage_changed.emit()
 
 
 func _notification(what: int) -> void:
@@ -145,14 +195,94 @@ func _migrate(d: Dictionary) -> void:
 				branch.erase(old_id)
 
 
-## Rekurencyjnie uzupełnia brakujące klucze wartościami domyślnymi.
+## Rekurencyjnie uzupełnia brakujące klucze wartościami domyślnymi. Wartość innego rodzaju
+## niż domyślna (np. lista zamiast słownika) zostaje zastąpiona domyślną; nieznane klucze
+## (np. z nowszej wersji gry) zostają bez zmian.
 func _merge(defaults: Dictionary, loaded_data: Dictionary) -> Dictionary:
 	var out := defaults.duplicate(true)
 	for key in loaded_data:
-		if out.has(key) and out[key] is Dictionary and loaded_data[key] is Dictionary:
-			out[key] = _merge(out[key], loaded_data[key])
-		else:
-			out[key] = loaded_data[key]
+		var value: Variant = loaded_data[key]
+		if not out.has(key):
+			out[key] = value
+		elif out[key] is Dictionary:
+			if value is Dictionary:
+				# Słowniki z identyfikatorami aut są puste w danych domyślnych: bierzemy całe.
+				out[key] = _merge(out[key], value) if not out[key].is_empty() else value.duplicate(true)
+		elif _same_kind(out[key], value):
+			out[key] = value
+	return out
+
+
+static func _same_kind(a: Variant, b: Variant) -> bool:
+	var num := [TYPE_INT, TYPE_FLOAT]
+	if typeof(a) in num:
+		return typeof(b) in num
+	return typeof(a) == typeof(b)
+
+
+## Liczba z zapisu (JSON zwraca liczby jako float) albo [param fallback].
+static func _num(v: Variant, fallback: float = 0.0) -> float:
+	if typeof(v) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(v)):
+		return float(v)
+	return fallback
+
+
+## Poprawia wczytane dane: typy liczb, nieznane auta i części, poziomy poza zakresem,
+## brak aktywnego auta, lakiery spoza palety, ujemne waluty, ustawienia spoza listy.
+func _sanitize(d: Dictionary) -> void:
+	var cur: Dictionary = d["currencies"]
+	for key in cur.keys():
+		cur[key] = maxi(0, int(_num(cur[key])))
+
+	var garage: Dictionary = d["garage"]
+	var owned: Array = []
+	for car in garage["owned"]:
+		if car is String and CarDB.has_model(car) and not car in owned:
+			owned.append(car)
+	if owned.is_empty():
+		owned.append(CarDB.ORDER[0])
+	garage["owned"] = owned
+	if not garage["current"] is String or not garage["current"] in owned:
+		garage["current"] = owned[0]
+	var paints: Dictionary = CarView.meta()["paints"]
+	var paint_out := {}
+	for car in owned:
+		var p: Variant = garage["paint"].get(car, DEFAULT_PAINT)
+		paint_out[car] = p if p is String and paints.has(p) else DEFAULT_PAINT
+	garage["paint"] = paint_out
+	for branch in ["upgrades", "dyno"]:
+		var out := {}
+		for car in garage[branch]:
+			if car in owned and garage[branch][car] is Dictionary:
+				out[car] = _clean_levels(garage[branch][car])
+		garage[branch] = out
+
+	var prog: Dictionary = d["progress"]
+	prog["races"] = maxi(0, int(_num(prog["races"])))
+	prog["wins"] = clampi(int(_num(prog["wins"])), 0, int(prog["races"]))
+	prog["rival_level"] = clampi(int(_num(prog["rival_level"], 1)), 1, max_rival_level())
+	var times := {}
+	for car in prog["best_times"]:
+		var t := _num(prog["best_times"][car], -1.0)
+		if CarDB.has_model(str(car)) and t > 0.0:
+			times[str(car)] = t
+	prog["best_times"] = times
+
+	var st: Dictionary = d["settings"]
+	for key in ["sound", "vibration"]:
+		if not st[key] is bool:
+			st[key] = true
+	if not st["units"] in UNITS:
+		st["units"] = UNITS[0]
+
+
+## Poziomy części {część: poziom} tylko ze znanymi częściami i poziomami 1–5.
+static func _clean_levels(levels: Dictionary) -> Dictionary:
+	var out := {}
+	for part in levels:
+		var lvl := clampi(int(_num(levels[part])), 0, PartsDB.MAX_LEVEL)
+		if str(part) in PartsDB.PARTS and lvl > 0:
+			out[str(part)] = lvl
 	return out
 
 
@@ -175,19 +305,85 @@ func current_car_id() -> String:
 
 
 func current_paint_id() -> String:
-	var car := current_car_id()
-	return str(data["garage"]["paint"].get(car, "czerwony"))
+	return paint_of(current_car_id())
+
+
+func paint_of(car_id: String) -> String:
+	return str(data["garage"]["paint"].get(car_id, DEFAULT_PAINT))
 
 
 func set_current_paint(paint_id: String) -> void:
-	data["garage"]["paint"][current_car_id()] = paint_id
-	request_save()
+	set_paint(current_car_id(), paint_id)
+
+
+## Lakier posiadanego auta (każde auto ma własny).
+func set_paint(car_id: String, paint_id: String) -> void:
+	if owns(car_id) and CarView.meta()["paints"].has(paint_id):
+		data["garage"]["paint"][car_id] = paint_id
+		request_save()
+		garage_changed.emit()
 
 
 func set_current_car(car_id: String) -> void:
-	if car_id in data["garage"]["owned"]:
+	if owns(car_id) and car_id != current_car_id():
 		data["garage"]["current"] = car_id
 		request_save()
+		garage_changed.emit()
+
+
+func owns(car_id: String) -> bool:
+	return car_id in data["garage"]["owned"]
+
+
+## Posiadane auta w kolejności salonu (od najwolniejszego).
+func owned_cars() -> Array[String]:
+	var out: Array[String] = []
+	for car in CarDB.ORDER:
+		if owns(car):
+			out.append(car)
+	return out
+
+
+## Kupuje auto z salonu za gotówkę i od razu ustawia je jako aktywne (seryjne, bez części).
+## Zwraca false, jeśli auto już jest w garażu albo gracza nie stać.
+func buy_car(car_id: String, paint_id: String = DEFAULT_PAINT) -> bool:
+	if owns(car_id) or not CarDB.has_model(car_id):
+		return false
+	if not Economy.spend(Economy.CASH, CarDB.price(car_id)):
+		return false
+	var garage: Dictionary = data["garage"]
+	garage["owned"].append(car_id)
+	garage["paint"][car_id] = paint_id if CarView.meta()["paints"].has(paint_id) else DEFAULT_PAINT
+	garage["upgrades"].erase(car_id)
+	garage["dyno"].erase(car_id)
+	garage["current"] = car_id
+	request_save()
+	garage_changed.emit()
+	return true
+
+
+func can_sell(car_id: String) -> bool:
+	return owns(car_id) and data["garage"]["owned"].size() > 1
+
+
+## Sprzedaje auto razem z częściami (lakier i pomiar hamowni przepadają, rekord zostaje).
+## Ostatniego auta nie da się sprzedać. Zwraca otrzymaną kwotę albo -1.
+func sell_car(car_id: String) -> int:
+	if not can_sell(car_id):
+		return -1
+	var value := CarDB.sell_value(car_id, upgrades_of(car_id))
+	var garage: Dictionary = data["garage"]
+	garage["owned"].erase(car_id)
+	for branch in ["paint", "upgrades", "dyno"]:
+		garage[branch].erase(car_id)
+	if garage["current"] == car_id:
+		# Aktywne zostaje najszybsze z pozostałych aut.
+		var left := owned_cars()
+		garage["current"] = left[left.size() - 1]
+	Economy.add(Economy.CASH, value)
+	request_save()
+	garage_changed.emit()
+	return value
 
 
 # --- Części (etap 5) ----------------------------------------------------------
@@ -228,7 +424,18 @@ func set_dyno_snapshot(car_id: String, upgrades: Dictionary) -> void:
 # --- Postęp -----------------------------------------------------------------
 
 func rival_level() -> int:
-	return maxi(1, int(data["progress"].get("rival_level", 1)))
+	return clampi(int(_num(data["progress"].get("rival_level", 1), 1)), 1, max_rival_level())
+
+
+## Najwyższy poziom rywala (ostatni wiersz tabeli rywali).
+static func max_rival_level() -> int:
+	return RivalTable.LEVELS.size()
+
+
+## Po wygranej: następny rywal (najwyżej ostatni poziom tabeli).
+func advance_rival_level(beaten_level: int) -> void:
+	data["progress"]["rival_level"] = mini(beaten_level + 1, max_rival_level())
+	request_save()
 
 
 ## Najlepszy czas auta albo INF, jeśli jeszcze nie jechało.

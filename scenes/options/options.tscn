@@ -1,0 +1,173 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/options/options.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/common/city_background.tscn" id="2_city"]
+[ext_resource type="PackedScene" path="res://scenes/ui/top_bar.tscn" id="3_topbar"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_back.png" id="4_back"]
+
+[node name="Options" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="CityBackground" parent="." instance=ExtResource("2_city")]
+layout_mode = 1
+show_car = false
+moon_x_ratio = 0.82
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 30.0
+offset_right = 150.0
+offset_bottom = 120.0
+grow_horizontal = 2
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Grid" type="GridContainer" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="SoundLabel" type="Label" parent="Panel/VBox/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Dźwięk"
+vertical_alignment = 1
+
+[node name="Sound" type="Button" parent="Panel/VBox/Grid"]
+custom_minimum_size = Vector2(132, 22)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+toggle_mode = true
+text = "WŁĄCZONY"
+
+[node name="VibrationLabel" type="Label" parent="Panel/VBox/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Wibracje"
+vertical_alignment = 1
+
+[node name="Vibration" type="Button" parent="Panel/VBox/Grid"]
+custom_minimum_size = Vector2(132, 22)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+toggle_mode = true
+text = "WŁĄCZONE"
+
+[node name="UnitsLabel" type="Label" parent="Panel/VBox/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Prędkość"
+vertical_alignment = 1
+
+[node name="Units" type="HBoxContainer" parent="Panel/VBox/Grid"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Kmh" type="Button" parent="Panel/VBox/Grid/Units"]
+custom_minimum_size = Vector2(65, 22)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+toggle_mode = true
+text = "KM/H"
+
+[node name="Mph" type="Button" parent="Panel/VBox/Grid/Units"]
+custom_minimum_size = Vector2(65, 22)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+toggle_mode = true
+text = "MPH"
+
+[node name="Gap" type="Control" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+
+[node name="ProgressTitle" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "POSTĘP GRY"
+
+[node name="Progress" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+modulate = Color(0.78, 0.78, 0.9, 1)
+text = "Auta: 1, rywal: poziom 1, wyścigi: 0."
+autowrap_mode = 3
+
+[node name="Reset" type="Button" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+theme_override_colors/font_color = Color(1, 0.42, 0.38, 1)
+theme_override_colors/font_hover_color = Color(1, 0.55, 0.5, 1)
+text = "RESET POSTĘPU"
+
+[node name="Version" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = -18.0
+offset_right = 120.0
+offset_bottom = -4.0
+grow_vertical = 0
+modulate = Color(0.6, 0.6, 0.7, 1)
+text = "v0.1.0"
+
+[node name="Back" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -96.0
+offset_top = -34.0
+offset_right = -10.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "WRÓĆ"
+icon = ExtResource("4_back")
+
+[node name="TopBar" parent="." instance=ExtResource("3_topbar")]
+layout_mode = 1
+title = "OPCJE"
+
+[node name="Toast" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -130.0
+offset_top = -68.0
+offset_right = 130.0
+offset_bottom = -48.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="Toast"]
+layout_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3

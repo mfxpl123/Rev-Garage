@@ -1,7 +1,7 @@
 extends Control
 ## Menu główne: logo, przyciski ekranów, pasek walut, jadące auto na tle miasta.
 
-## Ekrany dochodzą w kolejnych etapach — przycisk otwiera scenę, jeśli już istnieje.
+## Przycisk otwiera scenę, jeśli istnieje (inaczej komunikat o kolejnym etapie).
 ## WYŚCIG prowadzi do garażu, gdzie wybiera się tryb (Drag uruchamia wyścig).
 const SCREENS := {
 	"race": "res://scenes/garage/garage.tscn",
@@ -34,6 +34,7 @@ func _open(screen: String) -> void:
 	# Sklep części otwarty z menu wraca do menu (także przez hamownię).
 	GameState.shop_back_scene = ""
 	GameState.dyno_back_scene = ""
+	GameState.dealer_back_scene = ""
 	var path: String = SCREENS[screen]
 	if ResourceLoader.exists(path):
 		get_tree().change_scene_to_file(path)
