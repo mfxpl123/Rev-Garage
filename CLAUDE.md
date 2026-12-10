@@ -104,7 +104,7 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 | 2 | Garaż | ✅ zrobione (razem z etapem 3) | `4aa4305` |
 | 3 | Wyścig z fizyką i deską rozdzielczą | ✅ zrobione (razem z etapem 2) | `4aa4305` |
 | 4 | Ekran wyniku i ekonomia | ✅ zrobione | `ee78eae` |
-| 5 | Hamownia i sklep części | ✅ zrobione | `STAGE5_HASH` |
+| 5 | Hamownia i sklep części | ✅ zrobione | `46a6d90` |
 | 6 | Salon i zapis gry | ⏳ następny, czeka na decyzję | |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ | |
 
@@ -179,7 +179,7 @@ Balans rywali względem cen części ustalono w etapie 5 (tabela rywali, niżej)
 
 Na prośbę użytkownika; stare nazwy przypominały prawdziwe auta („Mirai” to model istniejącej
 marki, „S13” to kod nadwozia istniejącego coupé, „RZ” to oznaczenie wersji istniejącego modelu).
-Pierwsza wersja (`fa016f8`, niewypchnięta) zostawiała Torano GT; w poprawce użytkownik przemianował
+Pierwsza wersja (`fa016f8`, wypchnięta dopiero razem z poprawką) zostawiała Torano GT; w poprawce użytkownik przemianował
 Torano GT na Raiden GT-S (najszybsze), a czwarte auto (dawny Raijin RZ) dostało nową nazwę Kagero RS.
 
 | Było (id) | Jest (id) | Nazwa w grze | Rola |
