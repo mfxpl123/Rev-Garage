@@ -806,7 +806,7 @@ func _test_parts(gs: Node) -> void:
 	var three_wins := RaceRewards.win_reward(1) + RaceRewards.win_reward(2) + RaceRewards.win_reward(3)
 	_check(cheapest > one_win and int(rec["price"]) <= three_wins * 1.3,
 		"pierwsza część po 2–3 wygranych (najtańsza %d, polecana %d)" % [cheapest, rec["price"]])
-	_check(PartsDB.full_tune_price("hayate_epr") > 50000 and PartsDB.full_tune_price("hayate_epr") < 100000,
+	_check(PartsDB.full_tune_price("hayate_epr") > 80000 and PartsDB.full_tune_price("hayate_epr") < 150000,
 		"pełny tuning auta startowego: %d" % PartsDB.full_tune_price("hayate_epr"))
 	_check(PartsDB.spread(9) == {"turbo": 2, "wtrysk": 2, "ecu": 1, "wydech": 1, "opony": 1, "skrzynia": 1, "masa": 1},
 		"punkty ulepszeń rywala rozdane po kolei")

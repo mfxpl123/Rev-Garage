@@ -4,7 +4,8 @@ Gra mobilna na Androida: retro wyścigi drag w nocnym mieście. Pixel art z wido
 grube czarne obrysy, mocne kolory. Silnik **Godot 4** (GDScript), cały interfejs po polsku.
 
 Wszystkie grafiki są oryginalne i powstają ze skryptu `tools/generate_sprites.py`.
-Auta i marki są fikcyjne (Hayate Kei, Hayate R, Kagero RS, Raiden GT-S).
+Auta i marki są fikcyjne (Hayate EP-R, Kessler K140, Falke R9 RS); nazwy i opisy aut są
+w jednym pliku: `config/cars.json`.
 
 **Zagraj w przeglądarce (także na iPhonie):** https://mfxpl123.github.io/Rev-Garage/
 
@@ -19,10 +20,17 @@ Auta i marki są fikcyjne (Hayate Kei, Hayate R, Kagero RS, Raiden GT-S).
 | ![Sklep części](docs/zrzut_sklep.png) | ![Hamownia](docs/zrzut_hamownia.png) |
 | **Salon** | **Sprzedaż auta** |
 | ![Salon](docs/zrzut_salon.png) | ![Sprzedaż auta w salonie](docs/zrzut_salon_potwierdzenie.png) |
+| **Hayate EP-R** (auto startowe) | **Kessler K140** |
+| ![Hayate EP-R w salonie](docs/zrzut_auto_hayate_epr.png) | ![Kessler K140 w salonie](docs/zrzut_auto_kessler_k140.png) |
+| **Falke R9 RS** | **Wczytanie zapisu sprzed wymiany aut** |
+| ![Falke R9 RS w salonie](docs/zrzut_auto_falke_r9rs.png) | ![Komunikat o wymianie aut](docs/zrzut_menu_wymiana_aut.png) |
 | **Opcje** | **Reset postępu** |
 | ![Opcje](docs/zrzut_opcje.png) | ![Potwierdzenie resetu postępu](docs/zrzut_opcje_reset.png) |
 
-Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
+Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png), auta w powiększeniu:
+[docs/podglad_aut.png](docs/podglad_aut.png)
+
+![Auta w powiększeniu](docs/podglad_aut.png)
 
 ## Stan prac
 
@@ -63,24 +71,27 @@ wyróżnia część, która daje najwięcej za swoją cenę. Po zakupie auto jed
 wykres mocy i momentu, stara krzywa przerywana, nowa ciągła, przyrost np. „+18 KM”.
 Hamownię otworzysz też z garażu.
 
-Nowa gra zaczyna bez gotówki. Pierwszą część kupisz po 2–3 wygranych, a pełny tuning
-każdego auta to ok. 35–55 wyścigów bez reklam. Po przegranej ekran wyniku podpowiada, co warto ulepszyć,
+Nowa gra zaczyna bez gotówki. Pierwszą część kupisz po 3–4 wygranych, a pełny tuning
+każdego auta to ok. 45–57 wyścigów bez reklam. Po przegranej ekran wyniku podpowiada, co warto ulepszyć,
 a po pełnym tuningu: ile brakuje do następnego auta w salonie.
 
 ### Salon i garaż
 
-**Salon** (z menu, z garażu albo z podpowiedzi po pełnym tuningu) ma cztery fikcyjne auta
+**Salon** (z menu, z garażu albo z podpowiedzi po pełnym tuningu) ma trzy fikcyjne auta
 w kolejności osiągów:
 
-| Auto | Cena | Napęd | 1/4 mili seryjnie → po pełnym tuningu* | Pełny tuning |
-|------|------|-------|-----------------------------------------|--------------|
-| Hayate Kei | auto startowe | FF | 15,6 → 13,1 s | 74 300 |
-| Hayate R | 65 000 | FR | 12,6 → 11,8 s | 178 600 |
-| Kagero RS | 155 000 | FR | 11,5 → 10,8 s | 297 700 |
-| Raiden GT-S | 260 000 | 4x4 | 10,6 → 9,9 s | 446 200 |
+| Auto | Silnik | Napęd | Masa | Cena | 1/4 mili seryjnie → po pełnym tuningu* | Pełny tuning |
+|------|--------|-------|------|------|-----------------------------------------|--------------|
+| Hayate EP-R | 2.0 R4, 200 KM, 196 Nm, odcięcie 8000 | przód, 6 biegów | 1200 kg | auto startowe | 14,6 → 12,9 s | 104 200 |
+| Kessler K140 | 3.0 R6 turbo, 340 KM, 500 Nm | tył, 8 biegów | 1475 kg | 98 000 | 12,3 → 11,2 s | 239 300 |
+| Falke R9 RS | 4.0 bokser, 525 KM, 465 Nm, odcięcie 9000 | tył (silnik z tyłu), 7 biegów | 1450 kg | 225 000 | 10,8 → 9,8 s | 333 350 |
 
 \* czas idealnego kierowcy. Każde auto kosztuje mniej więcej tyle, co pełny tuning poprzedniego,
-i seryjnie jest szybsze od poprzedniego po pełnym tuningu. Lakier wybierasz przed zakupem;
+i seryjnie jest szybsze od poprzedniego po pełnym tuningu.
+
+Napęd zmienia start: przy przyspieszaniu masa przenosi się do tyłu, więc przedni napęd
+(Hayate EP-R) łatwo wpada w uślizg i trzeba ruszać z niższych obrotów, a tylny napęd
+(Kessler K140, Falke R9 RS) lepiej trzyma się asfaltu. Lakier wybierasz przed zakupem;
 kupione auto od razu jest aktywne. **Sprzedaż** daje połowę ceny auta i połowę wartości
 zainstalowanych części; ostatniego auta nie da się sprzedać. Zakup i sprzedaż trzeba potwierdzić.
 
@@ -95,6 +106,10 @@ ma własne części, lakier, pomiar na hamowni i rekord.
 Gra zapisuje się sama po każdej zmianie (`user://save.json`). Poprzedni zapis zostaje jako
 kopia (`save.json.bak`), z której gra wczyta stan, gdy główny plik się uszkodzi. Zapisy
 ze starszych wersji gry są uzupełniane i poprawiane przy wczytaniu.
+
+Zapis sprzed wymiany aut wczytuje się bez utraty postępu: dotychczasowe auto startowe staje się
+Hayate EP-R (z częściami, lakierem i pomiarem z hamowni), a za pozostałe auta gracz dostaje
+w gotówce ich cenę i wartość zainstalowanych części. Menu pokazuje wtedy komunikat z kwotą.
 
 ### Sterowanie
 
@@ -137,7 +152,7 @@ Skrypt jest deterministyczny i nadpisuje pliki w `assets/`:
 
 | Folder | Zawartość |
 |--------|-----------|
-| `assets/sprites/cars/` | 4 modele aut × 6 lakierów (96×32), osobne koła, cień, `cars.json` z pozycjami kół |
+| `assets/sprites/cars/` | 3 modele aut × 6 lakierów (96×32), osobne koła, cień, `cars.json` z pozycjami kół |
 | `assets/sprites/bg/` | niebo, księżyc, 3 warstwy miasta do paralaksy, ulica (kafelki 480 px) |
 | `assets/sprites/track/` | trybuny, nawierzchnia toru, opony-bandy, linia startu/mety, tablica META, tablice 100/200/300 m |
 | `assets/sprites/fx/` | dym spod kół (4 klatki) |
@@ -167,7 +182,10 @@ części (ceny, efekt każdej części, zysk czasu, polecana część), zapis ul
 hamownię, przycisk zakupu w sklepie i podpowiedź po przegranej. Od etapu 6: zapis i odczyt
 całego stanu gry (auta, części, lakiery, waluty, rekordy, poziom rywala, ustawienia), zapis
 z etapu 5, zapis z błędnymi wartościami, kopię zapasową, reset postępu, ceny i kolejność aut,
-zakup i sprzedaż, ekran salonu, wybór auta w garażu i ekran opcji.
+zakup i sprzedaż, ekran salonu, wybór auta w garażu i ekran opcji. Po wymianie aut także
+wczytanie zapisu ze starymi autami (auto startowe z częściami, zwrot gotówki za pozostałe),
+dane nowych aut (moc, moment, odcięcie, liczba biegów) i wpływ napędu na start
+(przedni napęd łatwiej wpada w uślizg).
 Testy używają osobnego pliku zapisu.
 
 ### Balans
@@ -183,15 +201,20 @@ stać, a po pełnym tuningu zbiera na następne auto), bez reklam i z podwajanie
 dla dobrego i przeciętnego gracza. Pokazuje, ile wyścigów zajmuje pełny tuning każdego auta
 i zbieranie na następne. Opcja `--sell` dodaje sprzedaż starego auta po kupnie nowego.
 
-Wynik (pełny tuning jednego auta, liczba wyścigów):
+Wynik (pełny tuning jednego auta, liczba wyścigów; średnia z 4 karier):
 
-| | Dobry gracz | Przeciętny gracz |
-|---|---|---|
-| Bez reklam | 33–43 | 46–56 |
-| Nagroda zawsze podwajana reklamą | 15–18 | 17–22 |
+| | Hayate EP-R | Kessler K140 | Falke R9 RS |
+|---|---|---|---|
+| Dobry gracz, bez reklam | 44 | 44 | 44 |
+| Przeciętny gracz, bez reklam | 57 | 56 | 57 |
+| Dobry gracz, nagroda zawsze podwajana reklamą | 19 | 18 | 18 |
+| Przeciętny gracz, nagroda zawsze podwajana reklamą | 22 | 21 | 20 |
 
-Bez reklam przeciętny gracz kupuje Raiden GT-S ok. 280. wyścigu, z reklamą ok. 100.
-Sprzedaż starego auta skraca tuning następnego (pieniądze ze sprzedaży idą na części).
+Zbieranie na następne auto po pełnym tuningu: bez reklam 27 wyścigów na Kessler K140
+i 46 na Falke R9 RS (dobry gracz), 48 i 71 (przeciętny); z reklamą 11–26.
+Bez reklam przeciętny gracz kupuje Falke R9 RS ok. 232. wyścigu, z reklamą ok. 88.
+Sprzedaż starego auta skraca tuning następnego (pieniądze ze sprzedaży idą na części):
+bez reklam Kessler K140 28–40 wyścigów, Falke R9 RS 17–20.
 
 ## Struktura projektu
 
@@ -199,7 +222,7 @@ Sprzedaż starego auta skraca tuning następnego (pieniądze ze sprzedaży idą 
 project.godot            ustawienia (480x270, skalowanie całkowite, filtr Nearest, autoloady)
 scenes/main_menu/        menu główne
 scenes/garage/           garaż: karta auta, wybór aktywnego auta, lakier, wybór trybu
-scenes/dealer/           salon: cztery auta, zakup i sprzedaż
+scenes/dealer/           salon: trzy auta, zakup i sprzedaż
 scenes/options/          opcje: dźwięk, wibracje, jednostki, reset postępu
 scenes/race/             wyścig drag (fazy, start, meta, pauza, rozliczenie nagrody)
 scenes/result/           ekran wyniku: czasy, nagroda, podwojenie przez reklamę, podpowiedź ulepszenia
@@ -212,7 +235,8 @@ scripts/autoload/        GameState, Economy, AdManager, AudioManager
 scripts/car/car_view.gd  auto z obracającymi się kołami
 scripts/ui/              warstwa paralaksy, wykres hamowni, okno potwierdzenia, logika elementów UI
 ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
-tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu
+config/cars.json         nazwy i opisy aut (jedyne miejsce z nazwami aut)
+tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu, zrzuty do docs/
 tests/                   testy logiki
 export_presets.cfg       preset eksportu Web
 .github/workflows/       budowanie wersji Web i publikacja na GitHub Pages

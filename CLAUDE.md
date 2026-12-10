@@ -23,7 +23,10 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 - Rozdzielczość bazowa 480x270, poziomo, skalowanie całkowite, filtr Nearest.
 - Wszystkie grafiki ORYGINALNE.
   - Nie kopiuj grafik, nazw, logo ani układu z istniejących gier.
-  - Żadnych prawdziwych marek aut: tylko fikcyjne modele (obecnie „Hayate Kei”, „Hayate R”, „Kagero RS”, „Raiden GT-S”).
+  - Żadnych prawdziwych marek aut: tylko fikcyjne modele (obecnie „Hayate EP-R”, „Kessler K140”, „Falke R9 RS”).
+  - Auta mogą być wzorowane wyglądem i osiągami na prawdziwych, ale w kodzie, plikach i opisach
+    nie piszemy prawdziwych marek ani modeli (także wzorów). Nazwy i opisy aut są tylko
+    w `config/cars.json`.
 - Grafiki generuje skrypt Python + Pillow (`tools/generate_sprites.py`) do `assets/`:
   - auta z boku (ok. 96x32 px, osobne koła do obracania, 4–6 kolorów lakieru);
   - tło miasta nocą (paralaksa);
@@ -57,7 +60,7 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 6. **Sklep części**
    - Turbo, wtrysk, ECU, wydech, opony, skrzynia (przełożenia), redukcja masy.
    - 5 poziomów; każdy zmienia krzywą momentu, przyczepność albo masę.
-7. **Salon**: 4 fikcyjne auta z różnymi statystykami i cenami.
+7. **Salon**: fikcyjne auta z różnymi statystykami i cenami (pierwotnie 4, od wymiany aut 3).
 8. **Opcje**: dźwięk, wibracje, jednostki, reset postępu.
 
 ## Fizyka
@@ -105,7 +108,7 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 | 3 | Wyścig z fizyką i deską rozdzielczą | ✅ zrobione (razem z etapem 2) | `4aa4305` |
 | 4 | Ekran wyniku i ekonomia | ✅ zrobione | `ee78eae` |
 | 5 | Hamownia i sklep części | ✅ zrobione | `46a6d90` |
-| 6 | Salon i zapis gry | ✅ zrobione | `74cf0c6` |
+| 6 | Salon i zapis gry | ✅ zrobione; po wymianie aut przeliczone dla nowych aut | `74cf0c6`, `5cce285`, `NOWY_HASH` |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ następny, czeka na decyzję | |
 
 Etap 1 obejmuje też grafiki potrzebne w późniejszych etapach:
@@ -178,6 +181,8 @@ Balans rywali względem cen części ustalono w etapie 5 (tabela rywali, niżej)
 
 ### Zmiana nazw aut po etapie 4 (`fa016f8`, poprawka `745552c`)
 
+Historia: te cztery auta zastąpiła później nowa trójka (sekcja „Wymiana aut” niżej).
+
 Na prośbę użytkownika; stare nazwy przypominały prawdziwe auta („Mirai” to model istniejącej
 marki, „S13” to kod nadwozia istniejącego coupé, „RZ” to oznaczenie wersji istniejącego modelu).
 Pierwsza wersja (`fa016f8`, wypchnięta dopiero razem z poprawką) zostawiała Torano GT; w poprawce użytkownik przemianował
@@ -200,6 +205,9 @@ Torano GT na Raiden GT-S (najszybsze), a czwarte auto (dawny Raijin RZ) dostało
   i podbijaj `SAVE_VERSION`.
 
 ### Etap 5: hamownia i sklep części
+
+Nazwy aut, ceny części i wyniki symulacji w tej sekcji dotyczą starych aut (sprzed wymiany aut).
+Aktualne liczby są w sekcjach „Etap 6” i „Wymiana aut”.
 
 Zrzuty: `docs/zrzut_sklep.png`, `docs/zrzut_hamownia.png`, `docs/zrzut_wynik_podpowiedz.png`.
 
@@ -296,36 +304,39 @@ Zrzuty: `docs/zrzut_sklep.png`, `docs/zrzut_hamownia.png`, `docs/zrzut_wynik_pod
 
 ### Etap 6: salon, wybór auta i zapis gry
 
-Zrzuty: `docs/zrzut_salon.png`, `docs/zrzut_salon_sprzedaz.png`, `docs/zrzut_salon_potwierdzenie.png`,
-`docs/zrzut_garaz_wybor.png` (zastąpił `zrzut_garaz.png`), `docs/zrzut_opcje.png`, `docs/zrzut_opcje_reset.png`.
+Zrzuty: `docs/zrzut_salon.png`, `docs/zrzut_auto_hayate_epr.png`, `docs/zrzut_auto_kessler_k140.png`,
+`docs/zrzut_auto_falke_r9rs.png`, `docs/zrzut_salon_sprzedaz.png`, `docs/zrzut_salon_potwierdzenie.png`,
+`docs/zrzut_garaz_wybor.png`, `docs/zrzut_opcje.png`, `docs/zrzut_opcje_reset.png`.
+
+Pierwsza wersja (`74cf0c6`) była zrobiona dla czterech starych aut. Po wymianie aut (`5cce285`,
+sekcja niżej) ceny, rywale, nagrody i symulację przeliczono dla nowej trójki. Opis niżej dotyczy nowych aut.
 
 - **Przepływ:**
   - menu → SALON; garaż → SALON (przycisk obok MENU); ekran wyniku po pełnym tuningu → SALON;
   - WRÓĆ z salonu prowadzi do `GameState.dealer_back_scene` (garaż; nie zapisywane, menu zeruje),
     a domyślnie do menu.
-- **Kolejność i ceny aut** (`scripts/race/car_db.gd`): statystyki potwierdziły kolejność
-  Hayate Kei → Hayate R → Kagero RS → Raiden GT-S (`CarDB.ORDER`, ta sama co `RivalDriver.MODELS`).
+- **Kolejność i ceny aut** (`scripts/race/car_db.gd`): Hayate EP-R → Kessler K140 → Falke R9 RS
+  (`CarDB.ORDER`, ta sama co `RivalDriver.MODELS`).
 
   | Auto | Cena | 1/4 mili seryjnie → pełny tuning (idealny kierowca) | Pełny tuning |
   |------|------|------------------------------------------------------|--------------|
-  | Hayate Kei | 0 (startowe) | 15,57 → 13,13 s | 74 300 |
-  | Hayate R | 65 000 | 12,56 → 11,82 s | 178 600 |
-  | Kagero RS | 155 000 | 11,50 → 10,82 s | 297 700 |
-  | Raiden GT-S | 260 000 | 10,55 → 9,86 s | 446 200 |
+  | Hayate EP-R | 0 (startowe) | 14,64 → 12,90 s | 104 200 |
+  | Kessler K140 | 98 000 | 12,28 → 11,22 s | 239 300 |
+  | Falke R9 RS | 225 000 | 10,79 → 9,76 s | 333 350 |
 
-  - Cena auta to ok. 87% pełnego tuningu poprzedniego (test pilnuje przedziału 80–100%,
-    Hayate R 60–75 tys.).
-  - Każde nowe auto seryjnie jest szybsze od poprzedniego po pełnym tuningu (test: o ponad 0,15 s).
-    Żeby tak było, moment Kagero RS urósł ×1,10 (szczyt 462 Nm), Raiden GT-S ×1,22 (555 Nm),
-    a `PartsDB.CLASS_GAIN` to teraz Kei 0,7; Hayate R 0,2; Kagero RS 0,2; Raiden GT-S 0,25.
-    Ceny części (`CLASS_MULT` 1 / 2,4 / 4 / 6) bez zmian.
+  - Cena auta to ok. 94% pełnego tuningu poprzedniego (test pilnuje przedziału 80–100%).
+  - Każde nowe auto seryjnie jest szybsze od poprzedniego po pełnym tuningu (test: o ponad 0,15 s;
+    zapas 0,62 s i 0,43 s).
+  - Części (`PartsDB`): `BASE_PRICE` 1 540–2 100 (×1,4 względem etapu 5), `CLASS_MULT` 1 / 2,3 / 3,2,
+    `CLASS_GAIN` 0,7 / 0,3 / 0,35. Ceny dobrane symulacją tak, żeby tuning każdego auta trwał podobnie.
   - **Sprzedaż:** `CarDB.sell_value()` = 50% × (cena auta + `parts_value()`, czyli suma cen
     zainstalowanych poziomów części), zaokrąglone do 10. Ostatniego auta nie da się sprzedać.
     Sprzedane auto traci części, lakier i pomiar z hamowni; rekord czasu zostaje w `progress.best_times`.
 - **Salon** (`scenes/dealer/`):
-  - auto w skali 2 na tle miasta; karta: nazwa, opis (`CarDB.DESCRIPTIONS`), moc, moment, masa,
-    napęd, „1/4 mili (szac.)” albo „1/4 mili teraz” (z częściami), „Pełny tuning” i wybór lakieru
-    (przed zakupem tylko podgląd); czasy liczone w tle, po jednym `ideal_run` na klatkę;
+  - auto w skali 2 na tle miasta; karta: nazwa i opis (`CarDB.display_name()` / `description()`
+    z `config/cars.json`), moc, moment, masa, napęd, „1/4 mili (szac.)” albo „1/4 mili teraz”
+    (z częściami), „Pełny tuning” i wybór lakieru (przed zakupem tylko podgląd); czasy liczone w tle,
+    po jednym `ideal_run` na klatkę;
   - lista aut z plakietkami AKTYWNE (złota), W GARAŻU (zielona) albo cena (czerwona, gdy brakuje);
   - przycisk KUP / BRAKUJE x / WYBIERZ / AKTYWNE i SPRZEDAJ wartość (przy ostatnim aucie
     wygląda na wyłączony i pokazuje komunikat);
@@ -337,67 +348,113 @@ Zrzuty: `docs/zrzut_salon.png`, `docs/zrzut_salon_sprzedaz.png`, `docs/zrzut_sal
 - **Garaż:** strzałki po bokach auta (i klawisze ←/→) zmieniają aktywne auto z animacją,
   licznik „2/3” obok nazwy, przycisk SALON. Przy jednym aucie strzałek i licznika nie ma.
   Każde auto ma własne `garage.paint[id]`, `garage.upgrades[id]`, `garage.dyno[id]`
-  i `progress.best_times[id]`. Nowe ikony strzałek (`icon_prev`, `icon_next`) są w generatorze.
+  i `progress.best_times[id]`. Ikony strzałek (`icon_prev`, `icon_next`) są w generatorze.
 - **Ekran wyniku** po pełnym tuningu zamiast podpowiedzi części:
-  - „Pełny tuning! Czas na Hayate R.” z ceną albo kwotą, której brakuje, i przyciskiem SALON;
+  - „Pełny tuning! Czas na Kessler K140.” z ceną albo kwotą, której brakuje, i przyciskiem SALON;
   - gdy następne auto jest już w garażu: „W garażu czeka szybsze: …”;
-  - na Raiden GT-S: „Najszybsze auto ma już pełny tuning.”
+  - na Falke R9 RS: „Najszybsze auto ma już pełny tuning.”
 - **Opcje** (`scenes/options/`): dźwięk, wibracje, jednostki km/h / mph, podsumowanie postępu
   i czerwony RESET POSTĘPU z potwierdzeniem → `GameState.reset_progress()`
   (zeruje auta, części, waluty, rekordy i poziom rywali; ustawienia zostają, kopia `.bak` jest usuwana).
-- **Zapis** (`SAVE_VERSION` nadal 2, nowe dane nie wymagały migracji):
+- **Zapis** (`SAVE_VERSION` 3 od wymiany aut):
   - zapis atomowy z kopią `save.json.bak`; uszkodzony plik trafia do `save.json.bad`,
     a gra wczytuje kopię;
   - przy wczytaniu `_merge` + `_migrate` + `_sanitize` (opis w „Ustaleniach technicznych”);
   - nieznane klucze zostają, a wersja zapisu nie jest obniżana, więc zapis z nowszej wersji gry
     przetrwa uruchomienie starszej;
-  - test sprawdza pełny obieg (zapis → odczyt → zapis daje identyczny plik), zapis z etapu 5,
-    zapis z błędnymi wartościami, uszkodzony zapis z kopią i reset.
-- **Rywale:** tabela ma 124 poziomy (`--calibrate`, ok. 6 min). Auto rywala: Hayate Kei 1–27,
-  Hayate R 28–60, Kagero RS 61–92, Raiden GT-S 93–124. Cele (`KNOTS` w `tools/balance_sim.gd`)
-  mają dla każdego auta trzy odcinki:
-  - wejście: 2–3 poziomy, które nowe, seryjne auto wygrywa od razu;
-  - tuning: 16 poziomów ułożonych według kosztu części (co 2 poziomy rywal odpowiada graczowi,
-    który wydał kolejną 1/8 kosztu pełnego tuningu; czas to średnia median gracza 0,65 i 0,85 + 0,03 s);
-  - plateau: 12–14 poziomów z łagodnym spadkiem czasu (gracz po pełnym tuningu dalej wygrywa
-    część wyścigów i zbiera na następne auto).
-  Powyżej poziomu 124 rywal już się nie zmienia (`advance_rival_level`, `max_rival_level`).
-  Poziomy rywala ze starych zapisów nie są przeliczane, tylko przycinane do zakresu
-  (w etapie 5 trudno było przekroczyć poziom 16).
-- **Nagrody:** do poziomu 15 bez zmian (+15% na poziom), dalej +1,45% na poziom
-  (15: 3 540, 28: 4 270, 46: 5 530, 60: 6 760, 92: 10 720, 124: 16 990); ponad tabelą nie rosną.
+  - test sprawdza pełny obieg (zapis → odczyt → zapis daje identyczny plik), zapisy z etapów 5 i 6
+    ze starymi autami, zapis z błędnymi wartościami, uszkodzony zapis z kopią i reset.
+- **Rywale:** tabela ma 101 poziomów (`--calibrate`, ok. 8 min). Auto rywala: Hayate EP-R 1–35,
+  Kessler K140 36–68, Falke R9 RS 69–101. Cele (`KNOTS` w `tools/balance_sim.gd`) mają dla każdego
+  auta trzy odcinki:
+  - wejście: poziomy, które nowe, seryjne auto wygrywa od razu (auto startowe: 1–7, potem 3 poziomy);
+  - tuning: 16 poziomów (EP-R 7–23, K140 38–54, Falke 71–87) ułożonych według kosztu części
+    (co 2 poziomy rywal odpowiada graczowi, który wydał kolejną 1/8 kosztu pełnego tuningu;
+    czas to średnia median gracza 0,65 i 0,85 + 0,03 s; mediany są w komentarzu przy `KNOTS`);
+  - plateau: 12–14 poziomów z łagodnym spadkiem czasu (23–35, 54–68, 87–101): gracz po pełnym
+    tuningu dalej wygrywa część wyścigów i zbiera na następne auto.
+  Powyżej poziomu 101 rywal już się nie zmienia (`advance_rival_level`, `max_rival_level`).
+  Mediany zależą od podziału kosztu części, nie od ich bezwzględnej ceny: równe przeskalowanie cen
+  części jednego auta nie wymaga nowej tabeli.
+- **Nagrody:** do poziomu 15 +15% na poziom, dalej +1,2% na poziom (`RaceRewards.GROWTH_STEPS`):
+  15: 3 540, 23: 3 890, 36: 4 540, 58: 5 910, 69: 6 740, 91: 8 760, 101: 9 870; ponad tabelą nie rosną.
 - **Wynik symulacji balansu** (`--quick`, 4 kariery na wariant; gracz kupuje polecaną część,
   gdy go stać, po pełnym tuningu zbiera na następne auto, starego nie sprzedaje):
 
   | Wyścigi na auto | Dobry (0,85) bez reklam | Przeciętny (0,65) bez reklam | Dobry z reklamą | Przeciętny z reklamą |
   |---|---|---|---|---|
-  | Hayate Kei: tuning / zbieranie na R | 43 / 17 | 56 / 26 | 18 / 7 | 22 / 11 |
-  | Hayate R: tuning / zbieranie na Kagero | 33 / 34 | 47 / 55 | 15 / 12 | 17 / 18 |
-  | Kagero RS: tuning / zbieranie na Raiden | 39 / 34 | 46 / 52 | 18 / 13 | 19 / 15 |
-  | Raiden GT-S: tuning | 39 | 46 | 17 | 18 |
-  | Kupno Raiden GT-S (wyścig nr) | 200 | 282 | 83 | 102 |
+  | Hayate EP-R: tuning / zbieranie na K140 | 44 / 27 | 57 / 48 | 19 / 11 | 22 / 20 |
+  | Kessler K140: tuning / zbieranie na Falke | 44 / 46 | 56 / 71 | 18 / 15 | 21 / 26 |
+  | Falke R9 RS: tuning | 44 | 57 | 18 | 20 |
+  | Kupno Falke R9 RS (wyścig nr) | 161 | 232 | 62 | 88 |
 
-  - Bez reklam tuning jednego auta to 30–44 wyścigi dla dobrego gracza i 44–57 dla przeciętnego.
-  - Reklama po każdym wyścigu skraca wszystko ok. 2,5 raza (podwaja nagrodę, a gracz szybciej
+  - Bez reklam tuning jednego auta to 43–45 wyścigów dla dobrego gracza i 51–62 dla przeciętnego
+    (wszystkie auta i kariery); w trakcie tuningu gracz wygrywa ok. 22–24 wyścigi.
+  - Reklama po każdym wyścigu skraca tuning ok. 2,5–2,8 raza (podwaja nagrodę, a gracz szybciej
     mija poziomy, na których przegrywa).
-  - Gracz po pełnym tuningu jest na poziomie rywala ok. 16–18 (Kei), 46–50 (R), 80–82 (Kagero),
-    112–114 (Raiden).
+  - Gracz po pełnym tuningu jest na poziomie rywala ok. 23–24 (EP-R), 55–58 (K140), 87–91 (Falke).
   - Ze sprzedażą starego auta zaraz po kupnie nowego (`--quick --sell`) zbieranie się nie zmienia,
-    ale pieniądze ze sprzedaży idą na części nowego auta, więc tuning jest krótszy: bez reklam
-    Hayate R 23 / 30, Kagero RS 18 / 22, Raiden GT-S 15 / 17 wyścigów (dobry / przeciętny),
-    z reklamą 10–14. Sprzedaż pełnego tuningu oddaje sporo: Kei 37 150 (21% tuningu R),
-    Hayate R 121 800 (41% tuningu Kagero), Kagero RS 226 350 (51% tuningu Raidena).
+    ale pieniądze ze sprzedaży idą na części nowego auta: bez reklam tuning Kessler K140 28 / 40,
+    Falke R9 RS 17 / 20 wyścigów (dobry / przeciętny), z reklamą 10–17. Sprzedaż pełnego tuningu
+    oddaje: Hayate EP-R 52 100 (22% tuningu K140), Kessler K140 168 650 (51% tuningu Falke).
+  - Próby cen: przy cenach części z etapu 5 tuning trwał 26–46 wyścigów (za krótko), przy ×1,5
+    48–78 (za długo). Liczba wyścigów rośnie szybciej niż ceny, bo gracz dłużej stoi na poziomach,
+    na których przegrywa (przegrana daje 25% nagrody).
 
 **Do decyzji użytkownika:**
-- Skoro auto kosztuje tyle, co pełny tuning poprzedniego, zbieranie na nie trwa po pełnym
-  tuningu prawie tyle samo co tuning (przeciętny gracz bez reklam, bez sprzedaży: 26 wyścigów
-  na Hayate R, 52–55 na kolejne auta). Jeśli to za długo: niższe ceny aut (np. 50–60% tuningu
-  poprzedniego) i krótsze plateau rywali.
-- Sprzedaż (50% ceny auta i 50% części) mocno skraca tuning następnego auta, zwłaszcza dwóch
-  ostatnich (przeciętny gracz: 22 i 17 wyścigów zamiast 46). Jeśli ma to być wolniejsze:
-  niższy udział części w cenie sprzedaży (np. 25%).
-- Dobry gracz stroi Hayate R szybciej (33 wyścigi) niż pozostałe auta, bo pierwsze części dają
-  najwięcej; można zaostrzyć odcinek rywali 30–46.
+- Zbieranie na następne auto trwa długo, zwłaszcza na Falke R9 RS: przeciętny gracz bez reklam
+  potrzebuje 71 wyścigów, więcej niż na tuning. Wynika to z zasady „auto kosztuje tyle, co pełny
+  tuning poprzedniego”. Jeśli to za długo: tańszy Falke (np. 60–70% tuningu K140) albo wyższe
+  nagrody na plateau rywali 54–68.
+- Sprzedaż (50% ceny auta i 50% części) bardzo skraca tuning Falke R9 RS (17–20 wyścigów zamiast
+  44–57), bo pełny K140 oddaje połowę kosztu tuningu Falke. Jeśli ma to być wolniejsze: niższy udział
+  części w cenie sprzedaży (np. 25%).
+
+### Wymiana aut: Hayate EP-R, Kessler K140, Falke R9 RS (`5cce285`)
+
+Na prośbę użytkownika trzy nowe auta zastąpiły cztery stare (Hayate Kei, Hayate R, Kagero RS,
+Raiden GT-S) w kodzie, grafikach, ekranach i dokumentacji. Wygląd i osiągi są wzorowane
+na prawdziwych autach, ale nazwy są fikcyjne; prawdziwych marek i modeli nie piszemy nigdzie
+(kod, pliki, opisy, commity). Zrzut z komunikatem po wczytaniu starego zapisu:
+`docs/zrzut_menu_wymiana_aut.png`; auta w powiększeniu: `docs/podglad_aut.png`.
+
+| Id | Nazwa | Silnik | Moc / moment | Odcięcie | Napęd | Masa | Biegi |
+|----|-------|--------|--------------|----------|-------|------|-------|
+| `hayate_epr` | Hayate EP-R | 2.0 R4 wolnossący | 200 KM / 196 Nm | 8 000 | FF | 1 200 kg | 6 |
+| `kessler_k140` | Kessler K140 | 3.0 R6 turbo | 340 KM / 500 Nm (od 1 500 obr./min) | 7 000 | FR | 1 475 kg | 8 |
+| `falke_r9rs` | Falke R9 RS | 4.0 bokser wolnossący | 525 KM / 465 Nm | 9 000 | RR | 1 450 kg | 7 |
+
+- **Nazwy i opisy** są tylko w `config/cars.json` (czyta je `CarDB.config()`; w grze
+  `CarDB.display_name()` / `CarView.model_name()` i `CarDB.description()`). Id muszą być takie same
+  jak w `CarDB` i w generatorze. W scenach napisy zastępcze to „AUTO”.
+- **Grafiki** (`CAR_MODELS` w `tools/generate_sprites.py`), bez logo i emblematów:
+  - Hayate EP-R: krótki trzydrzwiowy hatchback, spojler na dachu, pionowe lampy tylne, felgi 12 px;
+  - Kessler K140: hatchback z długą maską i krótkim tyłem, podwójna końcówka wydechu, felgi 14 px;
+  - Falke R9 RS: fastback z opadającym tyłem, duże tylne skrzydło na wspornikach od góry,
+    splitter, lampa w błotniku, czerwone centralne nakrętki kół. To auto stoi w menu.
+  - Generator usuwa grafiki aut, których nie ma w `CAR_MODELS` (razem z plikami `.import`).
+- **Fizyka:**
+  - krzywe momentu w `CarDB.SPECS` to moment na wale; na koła trafia `driveline_eff`
+    (EP-R 0,85, K140 0,83, Falke 0,86);
+  - napęd zmienia przyczepność na starcie: nacisk na oś napędzaną to `drive_weight` ± 0,2 × a/g
+    (FF traci, FR i RR zyskują);
+  - zielone strefy startu: Hayate EP-R ok. 2 850–4 150 obr./min (start z wyższych obrotów kończy się
+    uślizgiem: 60 stóp 2,95 zamiast 2,60 s), Kessler K140 ok. 1 350–4 150, Falke R9 RS ok. 4 850–7 650;
+  - grip: EP-R 1,25, K140 1,85, Falke 1,80 (przy wyższym gripie Falke startowałby bez kary
+    nawet z odcięcia);
+  - testy sprawdzają moc, moment, odcięcie i liczbę biegów każdego auta, czasy 1/4 mili
+    (EP-R 14–16,5 s, Falke 10–12 s) i to, że Hayate EP-R z napędem FR startuje szybciej niż z FF.
+- **Zapis w wersji 3** (`GameState._replace_cars_v3`, raz, przy wczytaniu zapisu w wersji < 3):
+  - dotychczasowe auto startowe (Hayate Kei) staje się Hayate EP-R z tymi samymi poziomami części,
+    lakierem i pomiarem z hamowni; to jest aktywne auto;
+  - za każde inne auto gracz dostaje w gotówce jego cenę i wartość zainstalowanych części według
+    starych cen (`V2_CAR_PRICES`, `V2_PART_*`, zamrożone w `game_state.gd`);
+  - rekordy starych aut znikają (inne auto, inny czas);
+  - poziom rywala to najwyżej poziom, który wygrywa Hayate EP-R z przeniesionymi częściami
+    (`GameState.rival_level_for(spec)`: czas idealnego kierowcy + 0,4 s);
+  - menu raz pokazuje komunikat „Nowe auta w grze! Twoje auto to teraz Hayate EP-R. Za pozostałe auta
+    dostajesz …” (`GameState.cars_replaced_refund`).
+  - Kolejne migracje: v1 → v2 zmienia id (`RENAMED_CARS`), v2 → v3 wymienia auta.
 
 ### Zadania dodatkowe (poza listą etapów)
 
@@ -417,8 +474,8 @@ Zrzuty: `docs/zrzut_salon.png`, `docs/zrzut_salon_sprzedaz.png`, `docs/zrzut_sal
   - Źródło: `tools/pixel_font.py`, które buduje TTF.
   - Jersey 10 leży tylko w `tools/fonts/` i służy wyłącznie do napisu w logo.
 - **Podtytuł logo:** „NOCNE WYŚCIGI DRAG” na ciemnym ukośnym pasku z czerwoną linią.
-- **Auto w menu:** zamiast kombi jest niskie dwudrzwiowe coupé (dziś **Hayate R**, przerysowana
-  sylwetka) w kolorze lakieru gracza. Służy do tego `CityBackground.car_model = "hayate_r"`,
+- **Auto w menu:** zamiast kombi było niskie dwudrzwiowe coupé (Hayate R); od wymiany aut stoi tam
+  **Falke R9 RS** w kolorze lakieru gracza. Służy do tego `CityBackground.car_model = "falke_r9rs"`,
   a lakier pochodzi z zapisu gracza.
 - **Neony:** czytelne krótkie napisy.
   - Szyldy pionowe: BAR, HOTEL, KLUB, SUSHI, NEON.
@@ -434,14 +491,14 @@ Zrzuty: `docs/zrzut_salon.png`, `docs/zrzut_salon_sprzedaz.png`, `docs/zrzut_sal
 ### Polecenia
 
 ```bash
-python3 tools/generate_sprites.py             # grafiki + czcionka (pip install pillow fonttools)
+python3 tools/generate_sprites.py             # grafiki, czcionka, podglądy w docs/ (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 272 OK)
-godot --headless --path . -s tools/balance_sim.gd -- --quick      # balans: ceny i kariery wszystkich aut (ok. 15 min)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 268 OK)
+godot --headless --path . -s tools/balance_sim.gd -- --quick      # balans: ceny i kariery wszystkich aut (ok. 20 min)
 godot --headless --path . -s tools/balance_sim.gd -- --quick --sell   # to samo, gracz sprzedaje stare auto
 godot --headless --path . -s tools/balance_sim.gd                 # pełny raport: + rywale i szanse wygranej
-godot --headless --path . -s tools/balance_sim.gd -- --calibrate  # przelicza scripts/race/rival_table.gd (ok. 6 min)
+godot --headless --path . -s tools/balance_sim.gd -- --calibrate  # przelicza scripts/race/rival_table.gd (ok. 8 min)
 godot --headless --path . --export-release "Web" build/web/index.html
 ```
 
@@ -473,11 +530,15 @@ godot --headless --path . --export-release "Web" build/web/index.html
 
 ### Auta
 
-- Modele (`assets/sprites/cars/cars.json`):
-  - `hayate_kei` (Hayate Kei): auto startowe gracza, przedni napęd;
-  - `hayate_r` (Hayate R): coupé z menu, tylny napęd;
-  - `kagero_rs` (Kagero RS): tylny napęd;
-  - `raiden_gts` (Raiden GT-S): najszybsze, napęd 4x4.
+- Modele (id w `CarDB.ORDER`, grafiki i pozycje kół w `assets/sprites/cars/cars.json`,
+  nazwy i opisy w `config/cars.json`):
+  - `hayate_epr` (Hayate EP-R): auto startowe, trzydrzwiowy hatchback, przedni napęd;
+  - `kessler_k140` (Kessler K140): hatchback z długą maską, tylny napęd;
+  - `falke_r9rs` (Falke R9 RS): najszybsze, fastback z dużym skrzydłem, silnik z tyłu (RR); auto z menu.
+- Nazwy w grze tylko przez `CarDB.display_name(id)` / `CarView.model_name(id)` i `CarDB.description(id)`.
+  Nowe auto: id w `CarDB` (`ORDER`, `SPECS`, `PRICES`), `PartsDB.CLASS_GAIN` / `CLASS_MULT`,
+  `CAR_MODELS` w `tools/generate_sprites.py` i wpis w `config/cars.json`; potem nowe mediany
+  i `--calibrate`. Placeholdery nazw w scenach to „AUTO”.
 - Lakiery: `czerwony`, `niebieski`, `bialy`, `czarny`, `zolty`, `zielony`.
 - `CarView` (`scripts/car/car_view.gd`) składa nadwozie, koła i cień.
   - Punkt zaczepienia to ziemia pod środkiem auta.
@@ -506,6 +567,8 @@ godot --headless --path . --export-release "Web" build/web/index.html
   - Po zmianie wołaj `GameState.request_save()`.
   - Nowe pola dodawaj w `default_data()`; stare zapisy uzupełnią się same.
   - Zmiana id albo struktury: podbij `SAVE_VERSION` i dopisz przeniesienie w `_migrate()`.
+    Stałe starych wersji (np. `V2_CAR_PRICES`) są zamrożone w `game_state.gd`: nie zmieniaj ich
+    razem z cenami w `CarDB`.
   - Auto i lakier zmieniaj przez `GameState.set_current_car()` / `set_current_paint()` / `set_paint(auto, lakier)`;
     kupno i sprzedaż tylko przez `GameState.buy_car()` / `sell_car()` (pilnują ceny, ostatniego auta
     i sprzątają części, lakier i pomiar). Zmianę aut w garażu ogłasza sygnał `garage_changed`.
@@ -561,14 +624,19 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   - `optimal_shift_rpm(g)`: obroty, przy których wyższy bieg daje więcej siły; zapalają diody;
   - `drive_rpm()`: obroty wynikające z prędkości kół; według nich boty zmieniają biegi;
   - `simulate_run()` / `ideal_run(spec)`: przejazd idealnego kierowcy (sklep, hamownia, balans).
-- **Dane aut** (`scripts/race/car_db.gd`): moment, masa, grip, napęd, biegi czterech modeli.
+- **Dane aut** (`scripts/race/car_db.gd`): krzywa momentu (na wale), masa, grip, napęd, biegi trzech modeli.
   `CarDB.build_spec(model_id, upgrades)` nakłada części (`PartsDB.apply`).
-  Czasy 1/4 mili idealnego kierowcy (`ideal_run`), seryjnie → po pełnym tuningu: Hayate Kei 15,57 → 13,13 s,
-  Hayate R 12,56 → 11,82 s, Kagero RS 11,50 → 10,82 s, Raiden GT-S 10,55 → 9,86 s.
-  Kolejność salonu, ceny i wartość sprzedaży: `CarDB.ORDER`, `PRICES`, `price()`, `parts_value()`,
-  `sell_value()`, `next_model()`, opisy `DESCRIPTIONS`.
+  - `driveline_eff`: sprawność przeniesienia napędu; `CarPhysics` mnoży przez nią krzywą
+    (na koła trafia 83–86% momentu), a moc i moment w interfejsie to wartości na wale.
+  - `drive_weight`: statyczny udział masy na osi napędzanej (EP-R 0,62, K140 0,48, Falke 0,61);
+    przy przyspieszaniu FF traci 0,2 × a/g, FR i RR zyskują 0,2 × a/g. AWD ma całą masę.
+  - Napęd: `FF`, `FR`, `RR`, `AWD`; `CarDB.driven_wheels(spec)` daje „front” / „rear” / „all” (widok kół).
+  Czasy 1/4 mili idealnego kierowcy (`ideal_run`), seryjnie → po pełnym tuningu: Hayate EP-R 14,64 → 12,90 s,
+  Kessler K140 12,28 → 11,22 s, Falke R9 RS 10,79 → 9,76 s.
+  Kolejność salonu, ceny i wartość sprzedaży: `CarDB.ORDER`, `STARTER`, `PRICES`, `price()`, `parts_value()`,
+  `sell_value()`, `next_model()`.
 - **Rywale** (`scripts/race/rival_driver.gd`): poziom wyznacza auto, części i mnożnik momentu
-  (z tabeli `RivalTable`, patrz etap 5) oraz umiejętność (reakcja, celność obrotów startu
+  (z tabeli `RivalTable`, patrz etapy 5 i 6) oraz umiejętność (reakcja, celność obrotów startu
   i zmiany biegów, burnout). Rywal steruje tym samym modelem fizyki co gracz.
 - **Widok** (`scripts/race/track_view.gd`): bez Camera2D; `PPM` = 9 px na metr, kamera trzyma
   auto gracza w 0,3 szerokości ekranu, warstwy przesuwają się z mnożnikiem paralaksy.
@@ -581,6 +649,11 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   Proporcje iPhone'a: `--resolution 2250x1026` (widok 750x342).
   Obraz z `root.get_texture()` ma rozmiar widoku (480x270); zrzuty w `docs/` są powiększone 2×
   filtrem Nearest (960x540).
+- Wszystkie zrzuty z `docs/` robi `tools/screenshots.gd` (osobny plik zapisu, prawdziwy postęp
+  nietknięty), jeden tryb na uruchomienie: `... -s tools/screenshots.gd -- docs <tryb>`, tryby:
+  `menu migration dealer garage shop dyno race loss options`. Wyścig prowadzi skrypt:
+  `Input.action_press("race_gas")` / `"race_clutch"`, gaz trzyma obroty w zielonej strefie,
+  biegi zmienia `race._on_shift_up()` według `drive_rpm()`.
 - Symulowane wejście: `Input.parse_input_event`. Dotyk podaje się w pikselach okna:
   `root.get_final_transform() * pozycja_w_grze`.
 - Skrypt testów (`-s tests/test_core.gd`) kompiluje się przed autoloadami: klasy, do których

@@ -11,7 +11,8 @@ Wymaga: Python 3.8+, Pillow i fontTools (pip install pillow fonttools).
 Wszystkie grafiki są rysowane proceduralnie od zera (piksel po pikselu, wielokąty,
 ręcznie zaprojektowane mapy pikseli). Marki, modele aut i napisy są fikcyjne.
 Skrypt jest deterministyczny (stałe ziarno losowania), więc kolejne uruchomienia
-dają identyczne pliki. Na końcu powstaje arkusz podglądu docs/podglad_grafik.png.
+dają identyczne pliki. Na końcu powstają arkusze podglądu docs/podglad_grafik.png
+i docs/podglad_aut.png (auta w powiększeniu ×4).
 
 Konwencje:
 - 1 piksel grafiki = 1 piksel bazowej rozdzielczości gry (480x270).
@@ -1233,12 +1234,14 @@ def build_wheel(size, style):
     return img
 
 
+CAR_WHEELS = {"wheel_epr": (12, "epr"), "wheel_k140": (14, "k140"), "wheel_r9rs": (14, "r9rs")}
+
+
 def gen_cars():
     meta = {"body_size": [CAR_W, CAR_H], "paints": {}, "models": {}}
     for pid, ramp in PAINTS.items():
         meta["paints"][pid] = {"name": PAINT_NAMES[pid], "color": "#%02x%02x%02x" % ramp[2]}
-    wheels = {"wheel_epr": (12, "epr"), "wheel_k140": (14, "k140"), "wheel_r9rs": (14, "r9rs")}
-    for wid, (size, style) in wheels.items():
+    for wid, (size, style) in CAR_WHEELS.items():
         save(build_wheel(size, style), f"sprites/cars/{wid}.png")
     for mid, spec in CAR_MODELS.items():
         for pid, ramp in PAINTS.items():
@@ -2042,6 +2045,27 @@ def gen_preview():
     sheet.convert("RGB").save(DOCS / "podglad_grafik.png")
 
 
+def gen_car_preview():
+    """Podgląd aut w powiększeniu ×4 (docs/podglad_aut.png): wiersz na auto, trzy lakiery."""
+    scale = 4
+    paints = ["czerwony", "niebieski", "bialy"]
+    gap = 6
+    bg = (40, 40, 52, 255)
+    sheet = Image.new("RGBA", (gap + (CAR_W + gap) * len(paints), gap + (CAR_H + 2 + gap) * len(CAR_MODELS)), bg)
+    for row, (mid, spec) in enumerate(CAR_MODELS.items()):
+        size, style = CAR_WHEELS[spec["wheel"]]
+        wheel = build_wheel(size, style)
+        for col, pid in enumerate(paints):
+            car = new(CAR_W, CAR_H + 2)
+            car.alpha_composite(build_car(mid, PAINTS[pid]), (0, 0))
+            for (cx, cy) in spec["wheels"]:
+                car.alpha_composite(wheel, (cx - size // 2, cy - size // 2))
+            sheet.alpha_composite(car, (gap + col * (CAR_W + gap), gap + row * (CAR_H + 2 + gap)))
+    DOCS.mkdir(parents=True, exist_ok=True)
+    sheet = sheet.resize((sheet.width * scale, sheet.height * scale), Image.NEAREST)
+    sheet.convert("RGB").save(DOCS / "podglad_aut.png")
+
+
 def gen_font():
     """Czcionka Rev Pixel: plik TTF dla Godota + arkusz podglądu."""
     pf.build_ttf(ASSETS / "fonts" / "RevPixel-Regular.ttf")
@@ -2075,6 +2099,7 @@ def main():
     gen_hud()
     gen_app_icon()
     gen_preview()
+    gen_car_preview()
     print(f"Wygenerowano {len(GENERATED)} grafik w {ASSETS}")
 
 

@@ -90,8 +90,8 @@ const STARTER := "hayate_epr"
 ## (patrz [method PartsDB.full_tune_price]).
 const PRICES := {
 	"hayate_epr": 0,
-	"kessler_k140": 70000,
-	"falke_r9rs": 170000,
+	"kessler_k140": 98000,
+	"falke_r9rs": 225000,
 }
 ## Sprzedaż: połowa ceny auta i połowa tego, co kosztowały zainstalowane części.
 const SELL_SHARE := 0.5

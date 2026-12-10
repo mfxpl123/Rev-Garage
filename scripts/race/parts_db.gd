@@ -44,15 +44,17 @@ const GEAR_FINAL := 0.01         ## krótsze przełożenie główne
 const GEAR_SHIFT := 0.12         ## krótsza przerwa przy zmianie biegu
 const MASS_CUT := 0.025          ## mniejsza masa
 
-## Cena poziomu 1 dla auta startowego i mnożniki kolejnych poziomów.
+## Cena poziomu 1 dla auta startowego i mnożniki kolejnych poziomów. Ceny dobrane symulacją
+## (tools/balance_sim.gd --quick): bez reklam pełny tuning każdego auta to ok. 44 wyścigi
+## dobrego gracza i 56 przeciętnego.
 const BASE_PRICE := {
-	"turbo": 1500,
-	"wtrysk": 1200,
-	"ecu": 1300,
-	"wydech": 1200,
-	"opony": 1100,
-	"skrzynia": 1100,
-	"masa": 1200,
+	"turbo": 2100,
+	"wtrysk": 1680,
+	"ecu": 1820,
+	"wydech": 1680,
+	"opony": 1540,
+	"skrzynia": 1540,
+	"masa": 1680,
 }
 const LEVEL_MULT: Array[float] = [1.0, 1.35, 1.7, 2.1, 2.5]
 ## Skala efektów dla klasy auta: auto startowe zyskuje najwięcej (względnie), żeby po pełnym
@@ -65,8 +67,8 @@ const CLASS_GAIN := {
 ## Mnożnik cen dla klasy auta (droższe auta = droższe części).
 const CLASS_MULT := {
 	"hayate_epr": 1.0,
-	"kessler_k140": 2.4,
-	"falke_r9rs": 4.0,
+	"kessler_k140": 2.3,
+	"falke_r9rs": 3.2,
 }
 
 
