@@ -23,7 +23,7 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 - Rozdzielczość bazowa 480x270, poziomo, skalowanie całkowite, filtr Nearest.
 - Wszystkie grafiki ORYGINALNE.
   - Nie kopiuj grafik, nazw, logo ani układu z istniejących gier.
-  - Żadnych prawdziwych marek aut: tylko fikcyjne modele (np. „Kazu S13R”, „Torano GT”, „Mirai Kei”).
+  - Żadnych prawdziwych marek aut: tylko fikcyjne modele (obecnie „Hayate Kei”, „Hayate R”, „Torano GT”, „Raiden GT-S”).
 - Grafiki generuje skrypt Python + Pillow (`tools/generate_sprites.py`) do `assets/`:
   - auta z boku (ok. 96x32 px, osobne koła do obracania, 4–6 kolorów lakieru);
   - tło miasta nocą (paralaksa);
@@ -175,7 +175,24 @@ Zrzut: `docs/zrzut_wynik.png`.
 
 **Do decyzji użytkownika:**
 - balans rywali i nagród względem cen części (etap 5) i aut (etap 6): teraz co 4 poziomy
-  rywal ma lepsze auto, a Mirai Kei bez ulepszeń wygrywa mniej więcej do poziomu 4.
+  rywal ma lepsze auto, a Hayate Kei bez ulepszeń wygrywa mniej więcej do poziomu 4.
+
+### Zmiana nazw aut (po etapie 4)
+
+Na prośbę użytkownika; stare nazwy przypominały prawdziwe auta („Mirai” to model istniejącej
+marki, „S13” to kod nadwozia istniejącego coupé, „RZ” to oznaczenie wersji istniejącego modelu).
+
+| Było (id) | Jest (id) | Nazwa w grze | Rola |
+|-----------|-----------|--------------|------|
+| `mirai_kei` | `hayate_kei` | Hayate Kei | auto startowe |
+| `kazu_s13r` | `hayate_r` | Hayate R | coupé (także w menu) |
+| `torano_gt` | `torano_gt` | Torano GT | bez zmian |
+| `raijin_rz` | `raiden_gts` | Raiden GT-S | najszybsze |
+
+- Grafiki te same, zmieniły się nazwy plików (`assets/sprites/cars/<id>_<lakier>.png`).
+- Zapis w wersji 2: `GameState._migrate()` przenosi stare id w `garage` (owned, current, paint,
+  upgrades) i `progress.best_times`. Kolejne zmiany id dopisuj do `RENAMED_CARS`
+  i podbijaj `SAVE_VERSION`.
 
 ### Zadania dodatkowe (poza listą etapów)
 
@@ -195,8 +212,8 @@ Zrzut: `docs/zrzut_wynik.png`.
   - Źródło: `tools/pixel_font.py`, które buduje TTF.
   - Jersey 10 leży tylko w `tools/fonts/` i służy wyłącznie do napisu w logo.
 - **Podtytuł logo:** „NOCNE WYŚCIGI DRAG” na ciemnym ukośnym pasku z czerwoną linią.
-- **Auto w menu:** zamiast kombi jest niskie dwudrzwiowe coupé **Kazu S13R** (przerysowana
-  sylwetka) w kolorze lakieru gracza. Służy do tego `CityBackground.car_model = "kazu_s13r"`,
+- **Auto w menu:** zamiast kombi jest niskie dwudrzwiowe coupé (dziś **Hayate R**, przerysowana
+  sylwetka) w kolorze lakieru gracza. Służy do tego `CityBackground.car_model = "hayate_r"`,
   a lakier pochodzi z zapisu gracza.
 - **Neony:** czytelne krótkie napisy.
   - Szyldy pionowe: BAR, HOTEL, KLUB, SUSHI, NEON.
@@ -215,7 +232,7 @@ Zrzut: `docs/zrzut_wynik.png`.
 python3 tools/generate_sprites.py             # grafiki + czcionka (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 139 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 149 OK)
 godot --headless --path . --export-release "Web" build/web/index.html
 ```
 
@@ -248,10 +265,10 @@ godot --headless --path . --export-release "Web" build/web/index.html
 ### Auta
 
 - Modele (`assets/sprites/cars/cars.json`):
-  - `mirai_kei`: auto startowe gracza;
-  - `kazu_s13r`: coupé z menu;
-  - `torano_gt`;
-  - `raijin_rz`.
+  - `hayate_kei` (Hayate Kei): auto startowe gracza, przedni napęd;
+  - `hayate_r` (Hayate R): coupé z menu, tylny napęd;
+  - `torano_gt` (Torano GT): tylny napęd;
+  - `raiden_gts` (Raiden GT-S): najszybsze, napęd 4x4.
 - Lakiery: `czerwony`, `niebieski`, `bialy`, `czarny`, `zolty`, `zielony`.
 - `CarView` (`scripts/car/car_view.gd`) składa nadwozie, koła i cień.
   - Punkt zaczepienia to ziemia pod środkiem auta.
@@ -278,6 +295,7 @@ godot --headless --path . --export-release "Web" build/web/index.html
     `progress` (races, wins, rival_level, best_times), `settings`.
   - Po zmianie wołaj `GameState.request_save()`.
   - Nowe pola dodawaj w `default_data()`; stare zapisy uzupełnią się same.
+  - Zmiana id albo struktury: podbij `SAVE_VERSION` i dopisz przeniesienie w `_migrate()`.
   - Auto i lakier zmieniaj przez `GameState.set_current_car()` / `set_current_paint()`.
 - **Waluty** zmieniaj tylko przez `Economy.add()` / `Economy.spend()`; zmianę ogłasza sygnał `currency_changed`.
 - **Reklamy nagradzane:** każde miejsce ma własny `placement` (np. `double_reward`); ekran
@@ -323,7 +341,7 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
 - **Dane aut** (`scripts/race/car_db.gd`): moment, masa, grip, napęd, biegi czterech modeli.
   `CarDB.build_spec(model_id, upgrades)` to miejsce na ulepszenia części z etapu 5
   (teraz zwraca kopię danych bazowych). Czasy 1/4 mili przy dobrej jeździe:
-  Mirai Kei ok. 15,6 s, Kazu S13R 12,6 s, Torano GT 12,0 s, Raijin RZ 11,3 s.
+  Hayate Kei ok. 15,6 s, Hayate R 12,6 s, Torano GT 12,0 s, Raiden GT-S 11,3 s.
 - **Rywale** (`scripts/race/rival_driver.gd`): poziom wyznacza auto (co 4 poziomy lepsze), moc
   (mnożnik momentu) i umiejętność (reakcja, celność obrotów startu i zmiany biegów, burnout).
   Rywal steruje tym samym modelem fizyki co gracz.

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bhe145fqm3vkc"
-path="res://.godot/imported/kazu_s13r_zolty.png-f255c6f7ff5e1d100a54e4ac103b639a.ctex"
+uid="uid://doe7hevgyml71"
+path="res://.godot/imported/hayate_kei_bialy.png-acf27ff78b5f5c6565ebf2eae375b4a1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cars/kazu_s13r_zolty.png"
-dest_files=["res://.godot/imported/kazu_s13r_zolty.png-f255c6f7ff5e1d100a54e4ac103b639a.ctex"]
+source_file="res://assets/sprites/cars/hayate_kei_bialy.png"
+dest_files=["res://.godot/imported/hayate_kei_bialy.png-acf27ff78b5f5c6565ebf2eae375b4a1.ctex"]
 
 [params]
 

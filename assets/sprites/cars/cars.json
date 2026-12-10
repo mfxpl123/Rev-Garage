@@ -30,8 +30,8 @@
     }
   },
   "models": {
-    "mirai_kei": {
-      "name": "Mirai Kei",
+    "hayate_kei": {
+      "name": "Hayate Kei",
       "wheel": "wheel_kei",
       "wheel_size": 12,
       "wheels": [
@@ -45,8 +45,8 @@
         ]
       ]
     },
-    "kazu_s13r": {
-      "name": "Kazu S13R",
+    "hayate_r": {
+      "name": "Hayate R",
       "wheel": "wheel_mesh",
       "wheel_size": 14,
       "wheels": [
@@ -75,8 +75,8 @@
         ]
       ]
     },
-    "raijin_rz": {
-      "name": "Raijin RZ",
+    "raiden_gts": {
+      "name": "Raiden GT-S",
       "wheel": "wheel_sport",
       "wheel_size": 14,
       "wheels": [

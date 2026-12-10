@@ -88,7 +88,7 @@ const TABLE_STEP := 50.0
 
 func _init(car_spec: Dictionary = {}) -> void:
 	if car_spec.is_empty():
-		car_spec = CarDB.build_spec("mirai_kei")
+		car_spec = CarDB.build_spec("hayate_kei")
 	spec = car_spec
 	model_id = str(spec.get("model_id", ""))
 	mass = float(spec["mass"])

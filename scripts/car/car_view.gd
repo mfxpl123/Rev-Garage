@@ -9,7 +9,7 @@ extends Node2D
 const CARS_DIR := "res://assets/sprites/cars/"
 const META_PATH := CARS_DIR + "cars.json"
 
-@export var model_id: String = "mirai_kei":
+@export var model_id: String = "hayate_kei":
 	set(value):
 		model_id = value
 		_rebuild()

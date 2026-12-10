@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmcafilnwxwxv"
-path="res://.godot/imported/mirai_kei_czarny.png-fc7eeb1bb1ed36d87cc9e72b93aac95f.ctex"
+uid="uid://cm1nc4q8vtbc"
+path="res://.godot/imported/hayate_r_niebieski.png-f4689848d801c7e8117854fa920890e7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cars/mirai_kei_czarny.png"
-dest_files=["res://.godot/imported/mirai_kei_czarny.png-fc7eeb1bb1ed36d87cc9e72b93aac95f.ctex"]
+source_file="res://assets/sprites/cars/hayate_r_niebieski.png"
+dest_files=["res://.godot/imported/hayate_r_niebieski.png-f4689848d801c7e8117854fa920890e7.ctex"]
 
 [params]
 

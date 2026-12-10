@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxrw4b7ywrht1"
-path="res://.godot/imported/mirai_kei_zolty.png-f0b8ec9716f0f18aacd6740f8a26bede.ctex"
+uid="uid://vf0pwaxtq03g"
+path="res://.godot/imported/raiden_gts_niebieski.png-cda2098b4b8351b588a63cf9a0967eca.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cars/mirai_kei_zolty.png"
-dest_files=["res://.godot/imported/mirai_kei_zolty.png-f0b8ec9716f0f18aacd6740f8a26bede.ctex"]
+source_file="res://assets/sprites/cars/raiden_gts_niebieski.png"
+dest_files=["res://.godot/imported/raiden_gts_niebieski.png-cda2098b4b8351b588a63cf9a0967eca.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://stv1w2d8g8dj"
-path="res://.godot/imported/raijin_rz_niebieski.png-bd98ab0e63e0e6d9cc4f2413c636d3f0.ctex"
+uid="uid://3pn0bc7tiac"
+path="res://.godot/imported/hayate_r_zolty.png-783b2435075ae95fc7c8774b63682632.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cars/raijin_rz_niebieski.png"
-dest_files=["res://.godot/imported/raijin_rz_niebieski.png-bd98ab0e63e0e6d9cc4f2413c636d3f0.ctex"]
+source_file="res://assets/sprites/cars/hayate_r_zolty.png"
+dest_files=["res://.godot/imported/hayate_r_zolty.png-783b2435075ae95fc7c8774b63682632.ctex"]
 
 [params]
 

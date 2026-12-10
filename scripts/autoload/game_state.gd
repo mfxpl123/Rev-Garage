@@ -11,7 +11,15 @@ signal loaded
 signal progress_reset
 signal setting_changed(key: String, value: Variant)
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
+
+## Zmiany identyfikatorów aut między wersjami zapisu (stary -> nowy).
+## Wersja 2: nowe fikcyjne nazwy (Hayate Kei, Hayate R, Raiden GT-S).
+const RENAMED_CARS := {
+	"mirai_kei": "hayate_kei",
+	"kazu_s13r": "hayate_r",
+	"raijin_rz": "raiden_gts",
+}
 
 ## Ścieżka pliku zapisu (zmienna, żeby testy mogły używać osobnego pliku).
 var save_path := "user://save.json"
@@ -33,9 +41,9 @@ func default_data() -> Dictionary:
 		"version": SAVE_VERSION,
 		"currencies": {"cash": 5000, "diamonds": 10, "crates": 1},
 		"garage": {
-			"owned": ["mirai_kei"],
-			"current": "mirai_kei",
-			"paint": {"mirai_kei": "czerwony"},
+			"owned": ["hayate_kei"],
+			"current": "hayate_kei",
+			"paint": {"hayate_kei": "czerwony"},
 			"upgrades": {},
 		},
 		# best_times: najlepszy czas 1/4 mili (od zielonego światła) dla każdego auta.
@@ -56,6 +64,9 @@ func load_game() -> void:
 			var json := JSON.new()
 			if json.parse(f.get_as_text()) == OK and json.data is Dictionary:
 				data = _merge(default_data(), json.data)
+				if int(json.data.get("version", 1)) < SAVE_VERSION:
+					_migrate(data)
+					request_save()
 			else:
 				push_warning("Plik zapisu jest uszkodzony (linia %d: %s) — start od nowa."
 					% [json.get_error_line(), json.get_error_message()])
@@ -104,6 +115,23 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if _save_pending:
 			save_game()
+
+
+## Przenosi starszy zapis na bieżące identyfikatory aut (garaż, lakiery, ulepszenia, rekordy).
+func _migrate(d: Dictionary) -> void:
+	var garage: Dictionary = d["garage"]
+	var owned: Array = []
+	for car in garage["owned"]:
+		var id := str(RENAMED_CARS.get(str(car), str(car)))
+		if not id in owned:
+			owned.append(id)
+	garage["owned"] = owned
+	garage["current"] = RENAMED_CARS.get(str(garage["current"]), str(garage["current"]))
+	for branch: Dictionary in [garage["paint"], garage["upgrades"], d["progress"]["best_times"]]:
+		for old_id in RENAMED_CARS:
+			if branch.has(old_id):
+				branch[RENAMED_CARS[old_id]] = branch[old_id]
+				branch.erase(old_id)
 
 
 ## Rekurencyjnie uzupełnia brakujące klucze wartościami domyślnymi.

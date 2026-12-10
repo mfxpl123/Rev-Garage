@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dav7qgo0qv4ts"
-path="res://.godot/imported/kazu_s13r_niebieski.png-b4cf4e250e9165d62259d4941b9583f5.ctex"
+uid="uid://20q8hkj2xkkh"
+path="res://.godot/imported/raiden_gts_czerwony.png-e6251abb5494fa63275bbcdf22d562ea.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cars/kazu_s13r_niebieski.png"
-dest_files=["res://.godot/imported/kazu_s13r_niebieski.png-b4cf4e250e9165d62259d4941b9583f5.ctex"]
+source_file="res://assets/sprites/cars/raiden_gts_czerwony.png"
+dest_files=["res://.godot/imported/raiden_gts_czerwony.png-e6251abb5494fa63275bbcdf22d562ea.ctex"]
 
 [params]
 

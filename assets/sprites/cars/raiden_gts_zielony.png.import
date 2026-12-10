@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b44jpascsuglw"
-path="res://.godot/imported/raijin_rz_zielony.png-809d21cca964f7d3cb500fd31d73fd35.ctex"
+uid="uid://c7srplymvlntx"
+path="res://.godot/imported/raiden_gts_zielony.png-d7f6872ab27a406d010f265f7f1e9edb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cars/raijin_rz_zielony.png"
-dest_files=["res://.godot/imported/raijin_rz_zielony.png-809d21cca964f7d3cb500fd31d73fd35.ctex"]
+source_file="res://assets/sprites/cars/raiden_gts_zielony.png"
+dest_files=["res://.godot/imported/raiden_gts_zielony.png-d7f6872ab27a406d010f265f7f1e9edb.ctex"]
 
 [params]
 

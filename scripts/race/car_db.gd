@@ -8,7 +8,7 @@ extends RefCounted
 ## Etap 5 (części) będzie modyfikował wynik [method build_spec] przez ulepszenia.
 
 const SPECS := {
-	"mirai_kei": {
+	"hayate_kei": {
 		"drive": "FF",
 		"mass": 760.0,
 		"torque_curve": [[800, 52], [1500, 66], [2500, 84], [3500, 100], [4500, 104],
@@ -25,7 +25,7 @@ const SPECS := {
 		"wheel_inertia": 1.2,
 		"shift_time": 0.24,
 	},
-	"kazu_s13r": {
+	"hayate_r": {
 		"drive": "FR",
 		"mass": 1240.0,
 		"torque_curve": [[800, 120], [1500, 150], [2500, 215], [3500, 275], [4500, 290],
@@ -59,7 +59,7 @@ const SPECS := {
 		"wheel_inertia": 2.0,
 		"shift_time": 0.20,
 	},
-	"raijin_rz": {
+	"raiden_gts": {
 		"drive": "AWD",
 		"mass": 1460.0,
 		"torque_curve": [[800, 160], [1500, 220], [2500, 330], [3500, 430], [4500, 455],
@@ -93,7 +93,7 @@ static func has_model(model_id: String) -> bool:
 static func build_spec(model_id: String, _upgrades: Dictionary = {}) -> Dictionary:
 	if not SPECS.has(model_id):
 		push_warning("Brak danych technicznych auta: %s" % model_id)
-		model_id = "mirai_kei"
+		model_id = "hayate_kei"
 	var spec: Dictionary = SPECS[model_id].duplicate(true)
 	spec["model_id"] = model_id
 	return spec

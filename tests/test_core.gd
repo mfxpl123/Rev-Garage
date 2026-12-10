@@ -56,7 +56,7 @@ func _run() -> void:
 	gs.load_game()
 	_check(int(gs.data["currencies"]["diamonds"]) == 77, "diamenty po odczycie")
 	_check(gs.get_setting("units") == "mph", "ustawienie po odczycie")
-	_check(gs.current_car_id() == "mirai_kei", "domyślne auto")
+	_check(gs.current_car_id() == "hayate_kei", "domyślne auto")
 
 	# Uzupełnianie brakujących kluczy (stary zapis).
 	var f := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
@@ -66,6 +66,26 @@ func _run() -> void:
 	_check(int(gs.data["currencies"]["cash"]) == 42, "stary zapis: gotówka")
 	_check(gs.data["currencies"].has("diamonds"), "stary zapis: uzupełnione diamenty")
 	_check(gs.data["settings"].has("vibration"), "stary zapis: uzupełnione ustawienia")
+
+	# Zapis w wersji 1 ze starymi identyfikatorami aut -> nowe nazwy.
+	f = FileAccess.open(TEST_SAVE, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1,
+		"garage": {"owned": ["mirai_kei", "kazu_s13r", "raijin_rz"], "current": "kazu_s13r",
+			"paint": {"mirai_kei": "niebieski", "kazu_s13r": "zolty"}, "upgrades": {"raijin_rz": {"turbo": 2}}},
+		"progress": {"races": 4, "best_times": {"mirai_kei": 15.9}}}))
+	f.close()
+	gs.load_game()
+	var g: Dictionary = gs.data["garage"]
+	_check(g["owned"] == ["hayate_kei", "hayate_r", "raiden_gts"], "migracja: posiadane auta")
+	_check(gs.current_car_id() == "hayate_r", "migracja: bieżące auto")
+	_check(g["paint"] == {"hayate_kei": "niebieski", "hayate_r": "zolty"}, "migracja: lakiery (stary wybór zostaje)")
+	_check(g["upgrades"].has("raiden_gts") and not g["upgrades"].has("raijin_rz"), "migracja: ulepszenia")
+	_check(gs.best_time("hayate_kei") == 15.9 and int(gs.data["progress"]["races"]) == 4, "migracja: rekordy i postęp")
+	gs.save_game()
+	_check(int(JSON.parse_string(FileAccess.get_file_as_string(TEST_SAVE))["version"]) == 2,
+		"migracja: zapis w nowej wersji")
+	for model_id in ["hayate_kei", "hayate_r", "raiden_gts", "torano_gt"]:
+		_check(CarDB.has_model(model_id), "dane auta: %s" % model_id)
 
 	# Uszkodzony plik -> wartości domyślne.
 	f = FileAccess.open(TEST_SAVE, FileAccess.WRITE)
@@ -131,7 +151,7 @@ func _quarter_mile(spec: Dictionary, launch_rpm: float, temp: float) -> Dictiona
 
 func _test_physics() -> void:
 	var ets := {}
-	for model in ["mirai_kei", "kazu_s13r", "torano_gt", "raijin_rz"]:
+	for model in ["hayate_kei", "hayate_r", "torano_gt", "raiden_gts"]:
 		_check(CarDB.has_model(model), "dane techniczne: %s" % model)
 		var spec := CarDB.build_spec(model)
 		var car := CarPhysics.new(spec)
@@ -149,12 +169,12 @@ func _test_physics() -> void:
 		_check(bog["sixty"] > best["sixty"], "%s: za niskie obroty startu wolniej" % model)
 		var spin: Dictionary = _quarter_mile(spec, car.limiter_rpm - 100.0, 0.6)
 		_check(spin["sixty"] > best["sixty"], "%s: start z odcięcia wolniej (uślizg)" % model)
-	_check(ets["mirai_kei"] > 14.5 and ets["mirai_kei"] < 17.5, "Mirai Kei: czas 1/4 mili %.2f" % ets["mirai_kei"])
-	_check(ets["raijin_rz"] > 10.5 and ets["raijin_rz"] < 12.8, "Raijin RZ: czas 1/4 mili %.2f" % ets["raijin_rz"])
-	_check(ets["mirai_kei"] > ets["kazu_s13r"] and ets["kazu_s13r"] > ets["torano_gt"]
-		and ets["torano_gt"] > ets["raijin_rz"], "kolejność aut od najwolniejszego")
+	_check(ets["hayate_kei"] > 14.5 and ets["hayate_kei"] < 17.5, "Hayate Kei: czas 1/4 mili %.2f" % ets["hayate_kei"])
+	_check(ets["raiden_gts"] > 10.5 and ets["raiden_gts"] < 12.8, "Raiden GT-S: czas 1/4 mili %.2f" % ets["raiden_gts"])
+	_check(ets["hayate_kei"] > ets["hayate_r"] and ets["hayate_r"] > ets["torano_gt"]
+		and ets["torano_gt"] > ets["raiden_gts"], "kolejność aut od najwolniejszego")
 
-	var car := CarPhysics.new(CarDB.build_spec("mirai_kei"))
+	var car := CarPhysics.new(CarDB.build_spec("hayate_kei"))
 	# Wolne obroty na postoju.
 	car.hold = true
 	car.step(2.0)
@@ -204,7 +224,7 @@ func _test_rivals() -> void:
 	var p1 := RivalDriver.profile(1)
 	var p4 := RivalDriver.profile(4)
 	var p5 := RivalDriver.profile(5)
-	_check(p1["model"] == "mirai_kei" and p5["model"] == "kazu_s13r", "rywale: zmiana auta co 4 poziomy")
+	_check(p1["model"] == "hayate_kei" and p5["model"] == "hayate_r", "rywale: zmiana auta co 4 poziomy")
 	_check(p4["torque_mult"] > p1["torque_mult"], "rywale: moc rośnie z poziomem")
 	_check(RivalDriver.profile(10)["skill"] > p1["skill"], "rywale: umiejętności rosną")
 	# Rywal każdego poziomu dojeżdża do mety (nie utknie na odcięciu).
@@ -376,11 +396,11 @@ func _test_rewards() -> void:
 func _test_records(gs: Node) -> void:
 	gs.data = gs.default_data()
 	_check(gs.data["progress"]["best_times"].is_empty(), "nowy zapis bez rekordów")
-	_check(gs.best_time("mirai_kei") == INF, "brak rekordu = INF")
-	_check(gs.submit_time("mirai_kei", 15.8123), "pierwszy czas zostaje rekordem")
-	_check(not gs.submit_time("mirai_kei", 16.0), "wolniejszy czas nie jest rekordem")
-	_check(gs.submit_time("mirai_kei", 15.5) and gs.best_time("mirai_kei") == 15.5, "szybszy czas: nowy rekord")
-	_check(not gs.submit_time("mirai_kei", INF), "brak czasu (INF) nie jest rekordem")
+	_check(gs.best_time("hayate_kei") == INF, "brak rekordu = INF")
+	_check(gs.submit_time("hayate_kei", 15.8123), "pierwszy czas zostaje rekordem")
+	_check(not gs.submit_time("hayate_kei", 16.0), "wolniejszy czas nie jest rekordem")
+	_check(gs.submit_time("hayate_kei", 15.5) and gs.best_time("hayate_kei") == 15.5, "szybszy czas: nowy rekord")
+	_check(not gs.submit_time("hayate_kei", INF), "brak czasu (INF) nie jest rekordem")
 	var old_save: Dictionary = gs._merge(gs.default_data(), {"progress": {"races": 3, "wins": 1, "rival_level": 2}})
 	_check(old_save["progress"].has("best_times") and old_save["progress"]["races"] == 3,
 		"stary zapis dostaje pole rekordów")

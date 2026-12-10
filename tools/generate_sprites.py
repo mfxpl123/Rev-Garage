@@ -717,8 +717,8 @@ TAIL2 = (255, 120, 104)
 INDIC = (255, 156, 32)
 
 CAR_MODELS = {
-    "mirai_kei": {
-        "name": "Mirai Kei",
+    "hayate_kei": {
+        "name": "Hayate Kei",
         "wheel": "wheel_kei", "wheel_size": 12,
         "wheels": [(27, 26), (70, 26)],
         "body": [(14, 27), (14, 9), (15, 5), (17, 4), (54, 4), (58, 6), (65, 14), (77, 15),
@@ -739,9 +739,9 @@ CAR_MODELS = {
             ("rect", 62, 11, 64, 12, TRIM),                                     # lusterko
         ],
     },
-    "kazu_s13r": {
+    "hayate_r": {
         # Niskie, dwudrzwiowe coupé: długa maska, krótki tył, mocno pochylona szyba.
-        "name": "Kazu S13R",
+        "name": "Hayate R",
         "wheel": "wheel_mesh", "wheel_size": 14,
         "wheels": [(20, 25), (76, 25)],
         "body": [(2, 25), (2, 19), (3, 17), (6, 16), (22, 15), (34, 10), (37, 9), (49, 9),
@@ -790,8 +790,8 @@ CAR_MODELS = {
             ("rect", 86, 26, 93, 27, TRIM),
         ],
     },
-    "raijin_rz": {
-        "name": "Raijin RZ",
+    "raiden_gts": {
+        "name": "Raiden GT-S",
         "wheel": "wheel_sport", "wheel_size": 14,
         "wheels": [(21, 25), (77, 25)],
         "body": [(2, 25), (2, 17), (4, 15), (24, 13), (36, 9), (54, 9), (72, 15), (90, 18),
@@ -1733,7 +1733,7 @@ def gen_preview():
         if img.width > 200 and rel.startswith(("sprites/bg", "sprites/track", "hud/dash")):
             continue
         if rel.startswith("sprites/cars/") and not (rel.endswith("_czerwony.png") or "wheel" in rel
-                                                    or "shadow" in rel or rel.startswith("sprites/cars/kazu")):
+                                                    or "shadow" in rel or rel.startswith("sprites/cars/hayate_r")):
             continue
         w, h = img.width * scale, img.height * scale
         if x + w > sheet_w - 8:
