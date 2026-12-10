@@ -1,7 +1,7 @@
 class_name RaceHud
 extends Control
 ## Nakładka wyścigu: pasek postępu obu aut, stoper, choinka, komunikaty,
-## temperatura opon, podpowiedzi, okno wyniku i pauza.
+## temperatura opon, podpowiedzi i pauza. Ekran wyniku to osobna scena (scenes/result/).
 ## Logika wyścigu jest w race.gd — tutaj tylko wyświetlanie i przyciski.
 
 signal pause_pressed
@@ -43,10 +43,6 @@ var _temp_state: Label
 var _gas_label: Label
 var _hint: PanelContainer
 var _hint_label: Label
-var _result: PanelContainer
-var _result_title: Label
-var _result_grid: GridContainer
-var _retry_btn: Button
 var _pause_layer: Control
 
 
@@ -124,7 +120,6 @@ func _ready() -> void:
 	_gas_label = _make_label("GAZ")
 	_gas_label.modulate = Color(0.75, 0.75, 0.82)
 	_build_hint()
-	_build_result()
 	_build_pause()
 
 	resized.connect(_layout)
@@ -194,33 +189,6 @@ func _build_hint() -> void:
 	add_child(_hint)
 	_hint_label = Label.new()
 	_hint.add_child(_hint_label)
-
-
-func _build_result() -> void:
-	_result = PanelContainer.new()
-	_result.visible = false
-	add_child(_result)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	_result.add_child(v)
-	_result_title = Label.new()
-	_result_title.theme_type_variation = &"TitleLabel"
-	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(_result_title)
-	_result_grid = GridContainer.new()
-	_result_grid.columns = 2
-	_result_grid.add_theme_constant_override("h_separation", 16)
-	_result_grid.add_theme_constant_override("v_separation", 1)
-	v.add_child(_result_grid)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 6)
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(buttons)
-	_retry_btn = _make_button(buttons, "JESZCZE RAZ", true)
-	_retry_btn.pressed.connect(func() -> void: retry_pressed.emit())
-	var g := _make_button(buttons, "GARAŻ", false)
-	g.icon = preload("res://assets/ui/icon_garage.png")
-	g.pressed.connect(func() -> void: garage_pressed.emit())
 
 
 func _build_pause() -> void:
@@ -294,8 +262,6 @@ func _layout() -> void:
 	_temp_box.position = Vector2(8, dash_top - 14)
 	_gas_label.position = Vector2(w - 38, dash_top - 14)
 	_layout_hint()
-	if _result.visible:
-		_center(_result)
 
 
 ## Napisy na środku ekranu albo — gdy widać choinkę — w pasie po jej lewej stronie.
@@ -345,7 +311,6 @@ func setup(rival_nick: String, rival_level: int, mode_text: String) -> void:
 	_name_player.text = "TY"
 	_name_rival.text = "%s • poz. %d" % [rival_nick, rival_level]
 	_mode_label.text = mode_text
-	_result.visible = false
 	_temp_box.visible = true
 	_pause_layer.visible = false
 	tree.reset()
@@ -415,30 +380,6 @@ func set_sub(text: String, color: Color = Color.WHITE, blink: bool = false,
 	_sub_time = 0.0
 	_sub_left = duration
 	_update_sub_back()
-
-
-func show_result(title: String, title_color: Color, rows: Array) -> void:
-	_result_title.text = title
-	_result_title.modulate = title_color
-	for c in _result_grid.get_children():
-		c.queue_free()
-	for row in rows:
-		var a := Label.new()
-		a.text = str(row[0])
-		a.modulate = Color(0.75, 0.75, 0.85)
-		_result_grid.add_child(a)
-		var b := Label.new()
-		b.text = str(row[1])
-		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_result_grid.add_child(b)
-	_result.visible = true
-	_hint.visible = false
-	_temp_box.visible = false
-	if _message_tween:
-		_message_tween.kill()
-	_ribbon.modulate.a = 0.0
-	set_sub("")
-	_center.call_deferred(_result)
 
 
 func set_pause_visible(on: bool) -> void:

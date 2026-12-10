@@ -95,6 +95,8 @@ func _run() -> void:
 
 	_test_physics()
 	_test_rivals()
+	_test_rewards()
+	_test_records(gs)
 	await _test_dashboard_touch()
 	await _test_race_flow(gs)
 
@@ -313,5 +315,73 @@ func _test_race_flow(gs: Node) -> void:
 	var et: float = race._player_finish - race._green_at
 	_check(et > 14.5 and et < 17.5, "czas wyścigu gracza %.3f s" % et)
 	_check(int(gs.data["progress"]["races"]) == 1, "licznik wyścigów")
+
+	# Nagroda na mecie, rekord i ekran wyniku z podwojeniem przez reklamę (atrapa).
+	var eco: Node = root.get_node("Economy")
+	var ads: Node = root.get_node("AdManager")
+	var total: int = race._reward["total"]
+	_check(total > 0, "nagroda za ukończony wyścig (%d)" % total)
+	_check(eco.get_amount(&"cash") == 5000 + total, "nagroda dopisana do gotówki na mecie")
+	_check(absf(gs.best_time(gs.current_car_id()) - et) < 0.002, "rekord auta zapisany")
+	_check(bool(race._result["won"]) == race._player_won(), "wynik: wygrana/przegrana")
+	race._show_result()
+	await process_frame
+	var screen: Node = race.result_screen
+	_check(screen != null and screen.reward_total == total, "ekran wyniku z nagrodą")
+	_check(not race.hud.visible, "HUD schowany pod ekranem wyniku")
+	screen._on_double_pressed()
+	_check(not ads.is_rewarded_ready(), "podwojenie: reklama wyświetlona")
+	await ads.rewarded_ad_closed
+	await process_frame
+	_check(screen.doubled and eco.get_amount(&"cash") == 5000 + 2 * total, "nagroda podwojona po reklamie")
+	screen._on_double_pressed()
+	_check(ads.is_rewarded_ready() and eco.get_amount(&"cash") == 5000 + 2 * total,
+		"drugie podwojenie niemożliwe")
 	race.queue_free()
 	await process_frame
+
+
+# --- Nagrody i rekordy ---------------------------------------------------------
+
+func _test_rewards() -> void:
+	_check(RaceRewards.win_reward(1) == 500, "nagroda poz. 1: 500")
+	_check(RaceRewards.win_reward(0) == 500, "nagroda: poziom co najmniej 1")
+	var prev := 0
+	var rising := true
+	for lvl in range(1, 41):
+		var r := RaceRewards.win_reward(lvl)
+		rising = rising and r > prev and r % 10 == 0
+		prev = r
+	_check(rising, "nagroda rośnie z poziomem rywala (zaokrąglona do 10)")
+	_check(RaceRewards.win_reward(10) > 3 * RaceRewards.win_reward(1), "poz. 10 daje ponad 3x więcej niż poz. 1")
+	var win: Dictionary = RaceRewards.compute({"won": true, "level": 3})
+	var loss: Dictionary = RaceRewards.compute({"won": false, "level": 3})
+	var fals: Dictionary = RaceRewards.compute({"won": false, "falstart": true, "level": 3,
+		"perfect_shifts": 4, "perfect_start": true})
+	_check(win["total"] == RaceRewards.win_reward(3), "wygrana bez premii = nagroda poziomu")
+	_check(loss["total"] > 0 and loss["total"] < win["total"] / 2, "przegrana: mniejsza nagroda za udział")
+	_check(fals["total"] == 0, "falstart: bez nagrody")
+	var full: Dictionary = RaceRewards.compute({"won": true, "level": 3, "perfect_start": true,
+		"perfect_shifts": 9, "new_record": true})
+	var capped: Dictionary = RaceRewards.compute({"won": true, "level": 3, "perfect_start": true,
+		"perfect_shifts": 5, "new_record": true})
+	_check(full["total"] > win["total"] and full["items"].size() == 4, "premie: start, zmiany, rekord")
+	_check(full["total"] == capped["total"], "premia za zmiany biegów najwyżej za 5")
+	var sum := 0
+	for it in full["items"]:
+		sum += int(it[1])
+	_check(sum == full["total"], "suma pozycji nagrody")
+
+
+func _test_records(gs: Node) -> void:
+	gs.data = gs.default_data()
+	_check(gs.data["progress"]["best_times"].is_empty(), "nowy zapis bez rekordów")
+	_check(gs.best_time("mirai_kei") == INF, "brak rekordu = INF")
+	_check(gs.submit_time("mirai_kei", 15.8123), "pierwszy czas zostaje rekordem")
+	_check(not gs.submit_time("mirai_kei", 16.0), "wolniejszy czas nie jest rekordem")
+	_check(gs.submit_time("mirai_kei", 15.5) and gs.best_time("mirai_kei") == 15.5, "szybszy czas: nowy rekord")
+	_check(not gs.submit_time("mirai_kei", INF), "brak czasu (INF) nie jest rekordem")
+	var old_save: Dictionary = gs._merge(gs.default_data(), {"progress": {"races": 3, "wins": 1, "rival_level": 2}})
+	_check(old_save["progress"].has("best_times") and old_save["progress"]["races"] == 3,
+		"stary zapis dostaje pole rekordów")
+	_check(gs.rival_level() == 1, "poziom rywala w nowym zapisie")

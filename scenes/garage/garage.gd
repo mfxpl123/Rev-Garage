@@ -1,7 +1,7 @@
 extends Control
 ## Garaż: auto gracza na tle nocnego miasta, dane techniczne, lakier i wybór trybu.
 ##
-## Tryby: DRAG (wyścig 1/4 mili), ULICA (wkrótce), FABUŁA (zablokowana, z kłódką).
+## Tryby: DRAG (wyścig 1/4 mili), ULICA (nieaktywna, „WKRÓTCE”), FABUŁA (zablokowana, z kłódką).
 ## Z menu otwiera go zarówno GARAŻ, jak i WYŚCIG (wtedy podświetla wybór trybu).
 
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
@@ -24,7 +24,6 @@ var _swatches := {}
 
 func _ready() -> void:
 	_drag.pressed.connect(_start_drag)
-	$Modes/Street.pressed.connect(_show_toast.bind("Tryb ULICA pojawi się wkrótce."))
 	$Modes/Story.pressed.connect(_show_toast.bind("FABUŁA jest jeszcze zablokowana."))
 	$Back.pressed.connect(_back)
 	_toast.modulate.a = 0.0
@@ -57,8 +56,12 @@ func _refresh() -> void:
 	for id in _swatches:
 		_swatches[id]["frame"].visible = id == paint
 	var prog: Dictionary = GameState.data["progress"]
-	_info.text = "1/4 mili (402 m) na torze.\nRywal: poziom %d\nWyścigi: %d, wygrane: %d" % [
-		int(prog.get("rival_level", 1)), int(prog.get("races", 0)), int(prog.get("wins", 0))]
+	var level := GameState.rival_level()
+	var best := GameState.best_time(car_id)
+	_info.text = "1/4 mili (402 m) na torze.\nRywal: poziom %d\nZa wygraną: %s\nRekord auta: %s\nWyścigi: %d, wygrane: %d" % [
+		level, Economy.format_amount(RaceRewards.win_reward(level)),
+		("%.3f s" % best) if best < INF else "—",
+		int(prog.get("races", 0)), int(prog.get("wins", 0))]
 	_city.refresh_car()
 
 

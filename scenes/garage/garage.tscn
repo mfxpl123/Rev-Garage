@@ -8,6 +8,16 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icon_lock.png" id="6_lock"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_back.png" id="7_back"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_soon"]
+content_margin_left = 3.0
+content_margin_right = 3.0
+bg_color = Color(0.16, 0.11, 0.03, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.72, 0.2, 1)
+
 [node name="Garage" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -86,9 +96,34 @@ alignment = 0
 
 [node name="Street" type="Button" parent="Modes"]
 layout_mode = 2
+tooltip_text = "Tryb ULICA pojawi się wkrótce."
+disabled = true
 text = "ULICA"
 icon = ExtResource("5_street")
 alignment = 0
+
+[node name="Soon" type="PanelContainer" parent="Modes/Street"]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -60.0
+offset_top = -7.0
+offset_right = -6.0
+offset_bottom = 7.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_soon")
+
+[node name="Label" type="Label" parent="Modes/Street/Soon"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.25, 1)
+text = "WKRÓTCE"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Story" type="Button" parent="Modes"]
 layout_mode = 2

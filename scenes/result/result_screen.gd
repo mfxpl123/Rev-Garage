@@ -1,0 +1,224 @@
+class_name ResultScreen
+extends Control
+## Ekran wyniku wyścigu: czasy, nagroda, „Podwój nagrodę (reklama)”, JESZCZE RAZ i GARAŻ.
+##
+## Gotówkę dopisuje race.gd już na mecie (Economy.add), więc zamknięcie ekranu nic nie
+## zabiera. Tutaj dochodzi tylko podwojenie po obejrzeniu reklamy (AdManager, placement
+## "double_reward"): drugi raz ta sama suma, najwyżej raz na wyścig.
+
+signal retry_pressed
+signal garage_pressed
+
+const AD_PLACEMENT := "double_reward"
+const WIN_COLOR := Color(1.0, 0.84, 0.25)
+const LOSS_COLOR := Color(1.0, 0.36, 0.3)
+const GOOD := Color(0.45, 1.0, 0.5)
+const DIM := Color(0.7, 0.7, 0.82)
+const TOP_H := 20
+
+## Suma nagrody za wyścig (bez podwojenia).
+var reward_total := 0
+var doubled := false
+
+var _ad_pending := false
+var _shown_total := 0.0
+var _total_tween: Tween
+var _toast_tween: Tween
+
+@onready var _panel: PanelContainer = $Panel
+@onready var _title: Label = $Panel/VBox/Title
+@onready var _sub: Label = $Panel/VBox/Sub
+@onready var _times: GridContainer = $Panel/VBox/Columns/Times/Grid
+@onready var _items: GridContainer = $Panel/VBox/Columns/Reward/Grid
+@onready var _total: Label = $Panel/VBox/Columns/Reward/Total/Value
+@onready var _mult: Label = $Panel/VBox/Columns/Reward/Total/Mult
+@onready var _double: Button = $Panel/VBox/Columns/Reward/Double
+@onready var _retry: Button = $Panel/VBox/Buttons/Retry
+@onready var _garage: Button = $Panel/VBox/Buttons/Garage
+@onready var _cash_chip: CurrencyChip = $TopBar/Chips/Cash
+@onready var _toast: PanelContainer = $Toast
+@onready var _toast_label: Label = $Toast/Label
+
+
+func _ready() -> void:
+	_double.pressed.connect(_on_double_pressed)
+	_retry.pressed.connect(func() -> void: retry_pressed.emit())
+	_garage.pressed.connect(func() -> void: garage_pressed.emit())
+	AdManager.reward_earned.connect(_on_reward_earned)
+	AdManager.rewarded_ad_closed.connect(_on_ad_closed)
+	AdManager.rewarded_ad_failed.connect(_on_ad_failed)
+	resized.connect(_layout)
+	_panel.resized.connect(_layout)
+	_toast.modulate.a = 0.0
+	# „×2” zajmuje miejsce od początku (przezroczyste), żeby panel nie zmieniał szerokości.
+	_mult.modulate.a = 0.0
+
+
+## result: słownik z race.gd (czasy, prędkość, rekord), reward: RaceRewards.compute().
+func show_result(result: Dictionary, reward: Dictionary) -> void:
+	var won := bool(result.get("won", false))
+	var falstart := bool(result.get("falstart", false))
+	if falstart:
+		_title.text = "FALSTART"
+	else:
+		_title.text = "WYGRANA!" if won else "PRZEGRANA"
+	_title.modulate = WIN_COLOR if won else LOSS_COLOR
+	var rival := str(result.get("rival_nick", "Rywal"))
+	if falstart:
+		_sub.text = "Sprzęgło puszczone przed zielonym światłem."
+	elif won:
+		# Nicki są męskie i żeńskie, więc formy bez rodzaju („zostaje”, „wygrywa”).
+		_sub.text = "%s zostaje w tyle. Następny rywal: poziom %d." % [rival, int(result.get("next_level", 1))]
+	else:
+		_sub.text = "Wygrywa %s (poziom %d). Spróbuj jeszcze raz!" % [rival, int(result.get("level", 1))]
+
+	_fill_times(result, rival, falstart)
+	_fill_reward(reward)
+	_layout()
+
+	# Wejście: przyciemnienie, wiersze nagrody po kolei, licznik sumy, pasek gotówki.
+	modulate.a = 0.0
+	var t := create_tween()
+	t.tween_property(self, "modulate:a", 1.0, 0.2)
+	var rows := _items.get_children()
+	for c in rows:
+		(c as CanvasItem).modulate.a = 0.0
+	for i in range(0, rows.size(), 2):
+		t.tween_property(rows[i], "modulate:a", 1.0, 0.08)
+		t.parallel().tween_property(rows[i + 1], "modulate:a", 1.0, 0.08)
+	t.tween_callback(_count_total.bind(float(reward_total)))
+	_cash_chip.animate_from(Economy.get_amount(Economy.CASH) - reward_total, 0.2 + 0.08 * rows.size() / 2.0)
+
+
+func _fill_times(result: Dictionary, rival: String, falstart: bool) -> void:
+	_clear(_times)
+	var et := float(result.get("et", INF))
+	var rival_et := float(result.get("rival_et", INF))
+	_add_row(_times, "Twój czas", _fmt_time(et))
+	_add_row(_times, rival, _fmt_time(rival_et))
+	if is_finite(et) and is_finite(rival_et):
+		var diff := et - rival_et
+		var diff_color := DIM if falstart else (GOOD if diff < 0.0 else LOSS_COLOR)
+		_add_row(_times, "Różnica", ("-" if diff < 0.0 else "+") + "%.3f s" % absf(diff), diff_color)
+	var reaction := float(result.get("reaction", INF))
+	_add_row(_times, "Reakcja", _fmt_time(reaction), LOSS_COLOR if reaction < 0.0 else Color.WHITE)
+	_add_row(_times, "60 stóp (18 m)", _fmt_time(float(result.get("sixty", INF))))
+	_add_row(_times, "Na mecie", str(result.get("speed_text", "—")))
+	var best := float(result.get("best", INF))
+	if bool(result.get("new_record", false)):
+		_add_row(_times, "Rekord auta", "%.3f s NOWY!" % best, GOOD)
+	elif is_finite(best):
+		_add_row(_times, "Rekord auta", "%.3f s" % best, DIM)
+
+
+func _fill_reward(reward: Dictionary) -> void:
+	_clear(_items)
+	reward_total = int(reward.get("total", 0))
+	for item in reward.get("items", []):
+		var amount := int(item[1])
+		_add_row(_items, str(item[0]), ("+" + Economy.format_amount(amount)) if amount > 0 else "0",
+			GOOD if amount > 0 else DIM)
+	_set_total(0.0)
+	_total.modulate = GOOD if reward_total > 0 else DIM
+	_double.visible = reward_total > 0
+	_double.disabled = false
+	_double.text = "PODWÓJ NAGRODĘ (REKLAMA)"
+
+
+func _add_row(grid: GridContainer, label: String, value: String, color := Color.WHITE) -> void:
+	var a := Label.new()
+	a.text = label
+	a.modulate = DIM
+	grid.add_child(a)
+	var b := Label.new()
+	b.text = value
+	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b.modulate = color
+	grid.add_child(b)
+
+
+func _clear(grid: GridContainer) -> void:
+	for c in grid.get_children():
+		grid.remove_child(c)
+		c.queue_free()
+
+
+static func _fmt_time(t: float) -> String:
+	return ("%.3f s" % t) if is_finite(t) else "—"
+
+
+func _count_total(target: float) -> void:
+	if _total_tween:
+		_total_tween.kill()
+	_total_tween = create_tween()
+	_total_tween.tween_method(_set_total, _shown_total, target, 0.6) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _set_total(value: float) -> void:
+	_shown_total = value
+	_total.text = Economy.format_amount(roundi(value))
+
+
+# --- Podwojenie nagrody (reklama) -------------------------------------------
+
+func _on_double_pressed() -> void:
+	if doubled or _ad_pending or reward_total <= 0:
+		return
+	AudioManager.play_ui(&"click")
+	_ad_pending = true
+	_double.disabled = true
+	AdManager.show_rewarded(AD_PLACEMENT)
+
+
+func _on_reward_earned(placement: String) -> void:
+	if placement != AD_PLACEMENT or not _ad_pending or doubled:
+		return
+	doubled = true
+	Economy.add(Economy.CASH, reward_total)
+	_double.text = "NAGRODA PODWOJONA"
+	_double.disabled = true
+	_mult.modulate.a = 1.0
+	_count_total(float(reward_total * 2))
+
+
+func _on_ad_closed(placement: String) -> void:
+	if placement != AD_PLACEMENT:
+		return
+	_ad_pending = false
+	if not doubled:
+		_double.disabled = false
+
+
+func _on_ad_failed(placement: String, _reason: String) -> void:
+	if placement != AD_PLACEMENT or not _ad_pending:
+		return
+	_ad_pending = false
+	_double.disabled = false
+	_show_toast("Reklama jest teraz niedostępna. Spróbuj za chwilę.")
+
+
+func _show_toast(text: String) -> void:
+	_toast_label.text = text
+	_layout()
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(_toast, "modulate:a", 1.0, 0.12)
+	_toast_tween.tween_interval(2.0)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.3)
+
+
+# --- Układ ---------------------------------------------------------------------
+
+## Panel na środku obszaru pod paskiem walut, na pełnych pikselach.
+func _layout() -> void:
+	_panel.size = Vector2.ZERO
+	var s := _panel.get_combined_minimum_size()
+	_panel.size = s
+	_panel.position = Vector2(floorf((size.x - s.x) / 2.0),
+		floorf(TOP_H + maxf(0.0, (size.y - TOP_H - s.y) / 2.0)))
+	_toast.size = Vector2.ZERO
+	var ts := _toast.get_combined_minimum_size()
+	_toast.size = ts
+	_toast.position = Vector2(floorf((size.x - ts.x) / 2.0), floorf(size.y - ts.y - 4.0))

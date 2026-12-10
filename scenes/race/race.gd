@@ -8,14 +8,17 @@ extends Control
 ##   4. COUNTDOWN — trzy żółte światła co 0,5 s, potem zielone. Puszczenie sprzęgła
 ##                  przed zielonym to falstart (czerwone światło, przegrana).
 ##   5. RACING    — jazda: gaz, łopatki zmiany biegów; rywal jedzie sam.
-##   6. FINISHED  — gracz na mecie: auto hamuje, potem okno wyniku.
+##   6. FINISHED  — gracz na mecie: auto hamuje, nagroda trafia na konto, potem ekran wyniku.
 ##
-## Fizyka obu aut: [CarPhysics], rywal: [RivalDriver], sterowanie: [RaceInput].
+## Fizyka obu aut: [CarPhysics], rywal: [RivalDriver], sterowanie: [RaceInput],
+## nagrody: [RaceRewards], ekran wyniku: scenes/result/result_screen.tscn.
 
 enum Phase { PREP, STAGING, STAGED, COUNTDOWN, RACING, FINISHED }
 
 const GARAGE_SCENE := "res://scenes/garage/garage.tscn"
+const RESULT_SCENE := preload("res://scenes/result/result_screen.tscn")
 const RACE_DISTANCE := 402.0
+const SIXTY_FEET := 18.288
 const PREP_DISTANCE := -7.0
 const STAGE_ROLL_TIME := 1.3
 const AMBER_STEP := 0.5
@@ -54,6 +57,13 @@ var _trap_speed := 0.0
 var _clutch_was := false
 var _result_shown := false
 var _units := "kmh"
+var _race_level := 1
+var _perfect_start := false
+var _perfect_shifts := 0
+var _sixty_time := INF     ## czas od startu auta do 60 stóp (18,3 m)
+var _result := {}
+var _reward := {}
+var result_screen: ResultScreen
 
 
 func _ready() -> void:
@@ -79,7 +89,8 @@ func _setup_race() -> void:
 	player = CarPhysics.new(spec)
 	player.distance = PREP_DISTANCE
 	player.hold = true
-	var level := int(GameState.data["progress"].get("rival_level", 1))
+	var level := GameState.rival_level()
+	_race_level = level
 	rival = RivalDriver.new(level, _rng, paint)
 	rival.car.distance = PREP_DISTANCE
 	rival.car.hold = true
@@ -256,6 +267,9 @@ func _drive_rival() -> void:
 
 func _check_finish(p_prev: float, r_prev: float, delta: float) -> void:
 	var t0 := _clock - delta
+	if _sixty_time == INF and _player_launch < INF and player.distance >= SIXTY_FEET:
+		var f6 := (SIXTY_FEET - p_prev) / maxf(player.distance - p_prev, 1e-6)
+		_sixty_time = t0 + delta * f6 - _player_launch
 	if _player_finish == INF and player.distance >= RACE_DISTANCE:
 		var f := (RACE_DISTANCE - p_prev) / maxf(player.distance - p_prev, 1e-6)
 		_player_finish = t0 + delta * f
@@ -290,6 +304,7 @@ func _rate_launch() -> void:
 	elif _launch_rpm > _launch_window.z:
 		hud.show_message("ZA DUŻO OBROTÓW", ORANGE)
 	elif _player_launch - _green_at < 0.25:
+		_perfect_start = true
 		hud.show_message("IDEALNY START!", GREEN)
 	else:
 		hud.show_message("DOBRY START", Color.WHITE)
@@ -309,6 +324,7 @@ func _on_shift_up() -> void:
 	if _limiter_time > 0.3:
 		hud.show_message("ZA PÓŹNO", ORANGE, 0.8)
 	elif rpm >= opt - 400.0:
+		_perfect_shifts += 1
 		hud.show_message("IDEALNA ZMIANA!", GREEN, 0.8)
 	elif rpm >= opt - 1300.0:
 		hud.show_message("DOBRA ZMIANA", Color.WHITE, 0.8)
@@ -337,12 +353,40 @@ func _on_player_finish() -> void:
 		hud.show_message("PRZEGRANA", RED, 2.5)
 	hud.set_sub("")
 	_vibrate(120 if won else 60)
+	_settle_race(won)
+
+
+## Wynik, rekord, postęp i nagroda zapisywane od razu na mecie — wyjście z wyścigu
+## przed pokazaniem ekranu wyniku niczego nie zabiera.
+func _settle_race(won: bool) -> void:
+	var car_id := GameState.current_car_id()
+	var et := _player_finish - _green_at
+	var prev_best := GameState.best_time(car_id)
+	var new_record := false
+	if not _falstart:
+		new_record = GameState.submit_time(car_id, et) and prev_best < INF
 	var prog: Dictionary = GameState.data["progress"]
 	prog["races"] = int(prog.get("races", 0)) + 1
 	if won:
 		prog["wins"] = int(prog.get("wins", 0)) + 1
-		prog["rival_level"] = int(prog.get("rival_level", 1)) + 1
+		prog["rival_level"] = _race_level + 1
 	GameState.request_save()
+	_result = {
+		"won": won,
+		"falstart": _falstart,
+		"level": _race_level,
+		"next_level": GameState.rival_level(),
+		"rival_nick": rival.nick,
+		"et": et,
+		"reaction": _player_launch - _green_at,
+		"sixty": _sixty_time,
+		"best": GameState.best_time(car_id),
+		"new_record": new_record,
+		"perfect_start": _perfect_start,
+		"perfect_shifts": _perfect_shifts,
+	}
+	_reward = RaceRewards.compute(_result)
+	Economy.add(Economy.CASH, int(_reward["total"]))
 
 
 func _player_won() -> bool:
@@ -351,19 +395,15 @@ func _player_won() -> bool:
 
 func _show_result() -> void:
 	_result_shown = true
-	var won := _player_won()
-	var title := "WYGRANA!" if won else ("FALSTART" if _falstart else "PRZEGRANA")
 	var unit := "mph" if _units == "mph" else "km/h"
-	var speed := _trap_speed * (2.23694 if _units == "mph" else 3.6)
-	var rows := [
-		["Twój czas", "%.3f s" % (_player_finish - _green_at)],
-		["%s" % rival.nick, ("%.3f s" % (_rival_finish - _green_at)) if _rival_finish < INF else "—"],
-		["Reakcja", "%.3f s" % (_player_launch - _green_at)],
-		["Prędkość na mecie", "%d %s" % [roundi(speed), unit]],
-	]
-	if won:
-		rows.append(["Następny rywal", "poziom %d" % int(GameState.data["progress"]["rival_level"])])
-	hud.show_result(title, YELLOW if won else RED, rows)
+	_result["speed_text"] = "%d %s" % [roundi(dash.speed_in_units(_trap_speed)), unit]
+	_result["rival_et"] = _rival_finish - _green_at
+	hud.visible = false
+	result_screen = RESULT_SCENE.instantiate()
+	add_child(result_screen)
+	result_screen.retry_pressed.connect(_retry)
+	result_screen.garage_pressed.connect(_to_garage)
+	result_screen.show_result(_result, _reward)
 
 
 # --- Widok ----------------------------------------------------------------------

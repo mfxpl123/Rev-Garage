@@ -38,7 +38,8 @@ func default_data() -> Dictionary:
 			"paint": {"mirai_kei": "czerwony"},
 			"upgrades": {},
 		},
-		"progress": {"races": 0, "wins": 0, "rival_level": 1},
+		# best_times: najlepszy czas 1/4 mili (od zielonego światła) dla każdego auta.
+		"progress": {"races": 0, "wins": 0, "rival_level": 1, "best_times": {}},
 		"settings": {"sound": true, "vibration": true, "units": "kmh"},
 	}
 
@@ -148,3 +149,24 @@ func set_current_car(car_id: String) -> void:
 	if car_id in data["garage"]["owned"]:
 		data["garage"]["current"] = car_id
 		request_save()
+
+
+# --- Postęp -----------------------------------------------------------------
+
+func rival_level() -> int:
+	return maxi(1, int(data["progress"].get("rival_level", 1)))
+
+
+## Najlepszy czas auta albo INF, jeśli jeszcze nie jechało.
+func best_time(car_id: String) -> float:
+	var times: Dictionary = data["progress"]["best_times"]
+	return float(times[car_id]) if times.has(car_id) else INF
+
+
+## Zapisuje czas, jeśli jest lepszy od rekordu. Zwraca true przy nowym rekordzie.
+func submit_time(car_id: String, time: float) -> bool:
+	if not is_finite(time) or time >= best_time(car_id):
+		return false
+	data["progress"]["best_times"][car_id] = snappedf(time, 0.001)
+	request_save()
+	return true

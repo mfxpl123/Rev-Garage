@@ -1,0 +1,150 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/result/result_screen.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/top_bar.tscn" id="2_topbar"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_cash.png" id="3_cash"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_ad.png" id="4_ad"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_garage.png" id="5_garage"]
+
+[node name="ResultScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.02, 0.06, 0.78)
+
+[node name="TopBar" parent="." instance=ExtResource("2_topbar")]
+layout_mode = 1
+title = "WYNIK"
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Title" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "WYGRANA!"
+horizontal_alignment = 1
+
+[node name="Sub" type="Label" parent="Panel/VBox"]
+modulate = Color(0.78, 0.78, 0.9, 1)
+layout_mode = 2
+text = "Następny rywal: poziom 2."
+horizontal_alignment = 1
+
+[node name="Columns" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Times" type="VBoxContainer" parent="Panel/VBox/Columns"]
+layout_mode = 2
+theme_override_constants/separation = 1
+
+[node name="Header" type="Label" parent="Panel/VBox/Columns/Times"]
+modulate = Color(1, 0.84, 0.25, 1)
+layout_mode = 2
+text = "CZASY"
+
+[node name="Grid" type="GridContainer" parent="Panel/VBox/Columns/Times"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 0
+columns = 2
+
+[node name="Line" type="ColorRect" parent="Panel/VBox/Columns"]
+custom_minimum_size = Vector2(1, 0)
+layout_mode = 2
+color = Color(0.32, 0.32, 0.42, 1)
+
+[node name="Reward" type="VBoxContainer" parent="Panel/VBox/Columns"]
+layout_mode = 2
+theme_override_constants/separation = 1
+
+[node name="Header" type="Label" parent="Panel/VBox/Columns/Reward"]
+modulate = Color(1, 0.84, 0.25, 1)
+layout_mode = 2
+text = "NAGRODA"
+
+[node name="Grid" type="GridContainer" parent="Panel/VBox/Columns/Reward"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 0
+columns = 2
+
+[node name="Total" type="HBoxContainer" parent="Panel/VBox/Columns/Reward"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Panel/VBox/Columns/Reward/Total"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "RAZEM"
+
+[node name="Icon" type="TextureRect" parent="Panel/VBox/Columns/Reward/Total"]
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_cash")
+stretch_mode = 3
+
+[node name="Value" type="Label" parent="Panel/VBox/Columns/Reward/Total"]
+modulate = Color(0.55, 1, 0.55, 1)
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "0"
+horizontal_alignment = 2
+
+[node name="Mult" type="Label" parent="Panel/VBox/Columns/Reward/Total"]
+modulate = Color(1, 0.84, 0.25, 1)
+layout_mode = 2
+text = "×2"
+
+[node name="Double" type="Button" parent="Panel/VBox/Columns/Reward"]
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"PrimaryButton"
+theme_override_font_sizes/font_size = 12
+text = "PODWÓJ NAGRODĘ (REKLAMA)"
+icon = ExtResource("4_ad")
+
+[node name="Buttons" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="Retry" type="Button" parent="Panel/VBox/Buttons"]
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"PrimaryButton"
+text = "JESZCZE RAZ"
+
+[node name="Garage" type="Button" parent="Panel/VBox/Buttons"]
+layout_mode = 2
+focus_mode = 0
+text = "GARAŻ"
+icon = ExtResource("5_garage")
+
+[node name="Toast" type="PanelContainer" parent="."]
+layout_mode = 0
+mouse_filter = 2
+
+[node name="Label" type="Label" parent="Toast"]
+layout_mode = 2

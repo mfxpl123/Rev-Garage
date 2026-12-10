@@ -40,6 +40,24 @@ func _on_currency_changed(changed: StringName, amount: int, delta: int) -> void:
 	_tween.tween_property(_value, "modulate", Color.WHITE, 0.2)
 
 
+## Pokazuje kwotę sprzed zmiany i animuje do bieżącej (np. nagroda dopisana przed
+## otwarciem ekranu wyniku).
+func animate_from(old_amount: int, delay := 0.0) -> void:
+	_shown = float(old_amount)
+	_refresh()
+	if _tween:
+		_tween.kill()
+	_tween = create_tween()
+	_tween.tween_interval(delay)
+	var amount := Economy.get_amount(currency)
+	if amount != old_amount:
+		_tween.tween_callback(func() -> void:
+			_value.modulate = GAIN_COLOR if amount > old_amount else LOSS_COLOR)
+	_tween.tween_method(_set_shown, _shown, float(amount), 0.6) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_value, "modulate", Color.WHITE, 0.2)
+
+
 func _set_shown(value: float) -> void:
 	_shown = value
 	_refresh()

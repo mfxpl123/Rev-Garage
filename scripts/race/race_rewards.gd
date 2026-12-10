@@ -1,0 +1,52 @@
+class_name RaceRewards
+extends RefCounted
+## Nagrody gotówkowe za wyścig drag. Sama logika, bez autoloadów (testy w tests/test_core.gd).
+##
+## Nagroda za wygraną rośnie z poziomem rywala o 15% na poziom (zaokrąglona do 10):
+##   poziom 1: 500, 2: 580, 5: 870, 10: 1 760, 15: 3 540, 20: 7 120.
+## Przegrana daje 25% tej kwoty („za udział”), falstart nic.
+## Premie liczone od nagrody za wygraną (także przy przegranej, ale nie przy falstarcie):
+##   idealny start +10%, każda idealna zmiana biegu +4% (najwyżej 5), pobity rekord auta +20%.
+## Reklama „Podwój nagrodę” dodaje drugi raz całą sumę.
+
+const WIN_BASE := 500.0
+const GROWTH := 1.15
+const LOSS_SHARE := 0.25
+const PERFECT_START_SHARE := 0.10
+const PERFECT_SHIFT_SHARE := 0.04
+const MAX_PERFECT_SHIFTS := 5
+const RECORD_SHARE := 0.20
+
+
+## Nagroda za wygraną z rywalem danego poziomu.
+static func win_reward(level: int) -> int:
+	return _round10(WIN_BASE * pow(GROWTH, maxi(1, level) - 1))
+
+
+## Wynik wyścigu -> {"items": [[opis, kwota], ...], "total": suma}.
+## Klucze wyniku: won, falstart, level, perfect_start, perfect_shifts, new_record.
+static func compute(result: Dictionary) -> Dictionary:
+	var level := maxi(1, int(result.get("level", 1)))
+	if bool(result.get("falstart", false)):
+		return {"items": [["Falstart: bez nagrody", 0]], "total": 0}
+	var base := win_reward(level)
+	var items: Array = []
+	if bool(result.get("won", false)):
+		items.append(["Wygrana (poziom %d)" % level, base])
+	else:
+		items.append(["Za udział (poziom %d)" % level, _round10(base * LOSS_SHARE)])
+	if bool(result.get("perfect_start", false)):
+		items.append(["Idealny start", _round10(base * PERFECT_START_SHARE)])
+	var shifts := mini(int(result.get("perfect_shifts", 0)), MAX_PERFECT_SHIFTS)
+	if shifts > 0:
+		items.append(["Idealne zmiany ×%d" % shifts, _round10(base * PERFECT_SHIFT_SHARE * shifts)])
+	if bool(result.get("new_record", false)):
+		items.append(["Nowy rekord auta", _round10(base * RECORD_SHARE)])
+	var total := 0
+	for it in items:
+		total += int(it[1])
+	return {"items": items, "total": total}
+
+
+static func _round10(value: float) -> int:
+	return roundi(value / 10.0) * 10

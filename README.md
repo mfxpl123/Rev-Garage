@@ -25,7 +25,7 @@ Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
 | 1 | Szkielet projektu, generator grafik, menu główne | ✅ gotowe |
 | 2 | Garaż | ✅ gotowe |
 | 3 | Wyścig z fizyką i deską rozdzielczą | ✅ gotowe |
-| 4 | Ekran wyniku i ekonomia | ⏳ |
+| 4 | Ekran wyniku i ekonomia | ✅ gotowe |
 | 5 | Hamownia i sklep części | ⏳ |
 | 6 | Salon i zapis gry | ⏳ |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ |
@@ -39,6 +39,14 @@ Menu → **WYŚCIG** → w garażu tryb **DRAG** (1/4 mili, 402 m).
 3. **Start:** gazem trzymaj obroty w zielonej strefie obrotomierza i puść sprzęgło na **zielonym**.
    Puszczenie przed zielonym to falstart; za dużo obrotów = uślizg kół, za mało = auto się dusi.
 4. **Biegi:** zmieniaj łopatką **+**, gdy zapalą się diody nad wskaźnikiem biegu.
+
+Po mecie ekran wyniku pokazuje czasy (reakcja, 60 stóp, prędkość na mecie, rekord auta)
+i nagrodę w gotówce. Nagroda za wygraną rośnie z poziomem rywala (poziom 1: 500, poziom 10:
+1 760); przegrana daje 25% tej kwoty, falstart nic. Premie: idealny start, idealne zmiany biegów
+i pobity rekord auta. Przycisk **„Podwój nagrodę (reklama)”** dopisuje drugi raz tę samą sumę
+(na razie atrapa reklamy). Gotówka zapisuje się od razu na mecie.
+
+Tryb **ULICA** jest na razie nieaktywny (WKRÓTCE).
 
 ### Sterowanie
 
@@ -103,8 +111,10 @@ godot --headless --path . -s tests/test_core.gd
 Sprawdza waluty, formatowanie kwot, zapis/odczyt (także uszkodzony i stary zapis),
 atrapę reklam, komplet tekstur aut, fizykę wyścigu (kolejność czasów aut, okno obrotów
 startu, zimne opony, uślizg, odcięcie, burnout, skrzynię), rywali (każdy poziom dojeżdża
-do mety), trafianie dotykiem w pedały oraz pełny wyścig sterowany jak przez gracza
-(falstart, burnout, start, zmiany biegów, meta). Testy używają osobnego pliku zapisu.
+do mety), nagrody (wzrost z poziomem, przegrana, falstart, premie), rekordy aut w zapisie,
+trafianie dotykiem w pedały oraz pełny wyścig sterowany jak przez gracza (falstart, burnout,
+start, zmiany biegów, meta, wypłata nagrody, podwojenie przez atrapę reklamy).
+Testy używają osobnego pliku zapisu.
 
 ## Struktura projektu
 
@@ -112,8 +122,9 @@ do mety), trafianie dotykiem w pedały oraz pełny wyścig sterowany jak przez g
 project.godot            ustawienia (480x270, skalowanie całkowite, filtr Nearest, autoloady)
 scenes/main_menu/        menu główne
 scenes/garage/           garaż: karta auta, lakier, wybór trybu
-scenes/race/             wyścig drag (fazy, start, meta, pauza, wynik)
-scripts/race/            fizyka auta, dane aut, rywale, deska, sterowanie, widok toru, HUD
+scenes/race/             wyścig drag (fazy, start, meta, pauza, rozliczenie nagrody)
+scenes/result/           ekran wyniku: czasy, nagroda, podwojenie przez reklamę
+scripts/race/            fizyka auta, dane aut, rywale, nagrody, deska, sterowanie, widok toru, HUD
 scenes/common/           tło nocnego miasta (wielokrotnego użytku)
 scenes/ui/               pasek górny, żeton waluty
 scripts/autoload/        GameState, Economy, AdManager, AudioManager

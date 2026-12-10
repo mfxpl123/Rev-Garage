@@ -103,8 +103,8 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 | 1 | Szkielet projektu, generator grafik, menu główne | ✅ zrobione | `be70a35` |
 | 2 | Garaż | ✅ zrobione (razem z etapem 3) | `4aa4305` |
 | 3 | Wyścig z fizyką i deską rozdzielczą | ✅ zrobione (razem z etapem 2) | `4aa4305` |
-| 4 | Ekran wyniku i ekonomia | ⏳ następny, czeka na decyzję | |
-| 5 | Hamownia i sklep części | ⏳ | |
+| 4 | Ekran wyniku i ekonomia | ✅ zrobione | patrz niżej |
+| 5 | Hamownia i sklep części | ⏳ następny, czeka na decyzję | |
 | 6 | Salon i zapis gry | ⏳ | |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ | |
 
@@ -122,8 +122,9 @@ Zrzuty: `docs/zrzut_garaz.png`, `docs/zrzut_wyscig_start.png`, `docs/zrzut_wysci
 - **Garaż** (`scenes/garage/`):
   - auto gracza w skali 2 na tle nocnego miasta;
   - karta auta: moc, moment, masa, napęd i liczba biegów (z `CarDB`), wybór lakieru (6 próbek, zapis w `garage.paint`);
-  - kolumna trybów: DRAG, ULICA („pojawi się wkrótce”), FABUŁA (zablokowana, kłódka);
-  - panel: dystans, poziom rywala, liczba wyścigów i wygranych; przycisk MENU (i Esc/wstecz).
+  - kolumna trybów: DRAG, ULICA (od etapu 4 nieaktywna z plakietką „WKRÓTCE”), FABUŁA (zablokowana, kłódka);
+  - panel: dystans, poziom rywala, nagroda za wygraną, rekord auta, liczba wyścigów i wygranych;
+    przycisk MENU (i Esc/wstecz).
 - **Wyścig** (`scenes/race/`):
   - dwa pasy (rywal na górnym, dalszym), paralaksa: niebo, miasto, trybuny, tablice 100/200/300 m, meta, ściana z opon;
   - górny pas: paski postępu, nazwy, stoper LCD, tryb, pauza;
@@ -132,15 +133,49 @@ Zrzuty: `docs/zrzut_garaz.png`, `docs/zrzut_wyscig_start.png`, `docs/zrzut_wysci
     5 diod zmiany biegu, LCD biegu i prędkości, prędkościomierz (km/h albo mph), kontrolki, pedał gazu;
   - dym spod kół przy burnoucie i uślizgu, każde koło auta kręci się osobno (napędzane szybciej przy uślizgu);
   - pauza (przycisk, Esc, utrata fokusu): WZNÓW, OD NOWA, GARAŻ.
-- **Wynik w etapie 3 jest uproszczony:** okno z czasami, reakcją, prędkością na mecie i poziomem
-  następnego rywala, przyciski JESZCZE RAZ i GARAŻ. Bez nagród. Pełny ekran wyniku z nagrodą
-  i „Podwój nagrodę (reklama)” to etap 4.
+- W etapie 3 wynik był prostym oknem; w etapie 4 zastąpił go osobny ekran wyniku.
 - **Postęp:** każdy ukończony wyścig zwiększa `progress.races`; wygrana zwiększa `progress.wins`
   i `progress.rival_level`.
 
+### Etap 4: ekran wyniku i ekonomia
+
+Zrzut: `docs/zrzut_wynik.png`.
+
+- **Ekran wyniku** (`scenes/result/result_screen.tscn` + `.gd`, klasa `ResultScreen`):
+  - pełny ekran nad przyciemnionym torem, u góry pasek walut z tytułem WYNIK;
+  - tytuł WYGRANA! / PRZEGRANA / FALSTART i podpis (kto został w tyle, następny poziom rywala);
+  - kolumna CZASY: twój czas, czas rywala, różnica, reakcja, 60 stóp (18 m), prędkość na mecie,
+    rekord auta (z dopiskiem NOWY!);
+  - kolumna NAGRODA: pozycje nagrody, RAZEM z licznikiem, przycisk „PODWÓJ NAGRODĘ (REKLAMA)”;
+  - przyciski JESZCZE RAZ i GARAŻ; HUD wyścigu jest wtedy schowany.
+- **Nagrody** (`scripts/race/race_rewards.gd`, klasa `RaceRewards`, bez autoloadów):
+  - wygrana: 500 × 1,15^(poziom rywala − 1), zaokrąglone do 10
+    (poziom 1: 500, 2: 580, 5: 870, 10: 1 760, 15: 3 540, 20: 7 120);
+  - przegrana: 25% tej kwoty („za udział”), falstart: 0;
+  - premie liczone od nagrody za wygraną (także przy przegranej, nie przy falstarcie):
+    idealny start +10%, idealna zmiana biegu +4% za każdą (najwyżej 5), pobity rekord auta +20%
+    (pierwszy przejazd autem ustawia rekord bez premii).
+- **Wypłata:** `race.gd` (`_settle_race`) już na mecie zapisuje rekord i postęp oraz dopisuje
+  nagrodę przez `Economy.add()`. Wyjście z wyścigu przed ekranem wyniku niczego nie zabiera.
+  Na ekranie wyniku `CurrencyChip.animate_from()` pokazuje przyrost gotówki.
+- **Podwojenie:** `AdManager.show_rewarded("double_reward")`; po sygnale `reward_earned` ekran dopisuje
+  drugi raz tę samą sumę. Najwyżej raz na wyścig; przy `rewarded_ad_failed` komunikat i przycisk
+  wraca. Na razie atrapa reklamy (plansza „REKLAMA (ATRAPA)” na 2 s).
+- **Zapis:** nowe pole `progress.best_times` (`{id_auta: czas}`), metody `GameState.best_time()`,
+  `submit_time()`, `rival_level()`. Gotówka jest w `currencies.cash` jak dotąd.
+- **Garaż:** ULICA nieaktywna z plakietką „WKRÓTCE”; w panelu nagroda za wygraną z bieżącym rywalem
+  i rekord auta.
+- Diamenty i skrzynki nie są jeszcze przyznawane za wyścigi.
+
+**Pomysł na później: tryb ULICA** (odłożony decyzją użytkownika, przycisk nieaktywny):
+- wyścig ze startem z jazdy: oba auta jadą ok. 60 km/h, start na sygnał;
+- dystans 800 m;
+- ta sama fizyka (`CarPhysics`), deska i sterowanie co w DRAG; do przemyślenia sygnał startu,
+  bieg na starcie i nagrody.
+
 **Do decyzji użytkownika:**
-- czym ma być tryb ULICA (na razie tylko komunikat „wkrótce”);
-- balans rywali i nagród (etapy 4–6): teraz co 4 poziomy rywal ma lepsze auto.
+- balans rywali i nagród względem cen części (etap 5) i aut (etap 6): teraz co 4 poziomy
+  rywal ma lepsze auto, a Mirai Kei bez ulepszeń wygrywa mniej więcej do poziomu 4.
 
 ### Zadania dodatkowe (poza listą etapów)
 
@@ -180,7 +215,7 @@ Zrzuty: `docs/zrzut_garaz.png`, `docs/zrzut_wyscig_start.png`, `docs/zrzut_wysci
 python3 tools/generate_sprites.py             # grafiki + czcionka (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 112 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 139 OK)
 godot --headless --path . --export-release "Web" build/web/index.html
 ```
 
@@ -227,7 +262,8 @@ godot --headless --path . --export-release "Web" build/web/index.html
 - **Ścieżki ekranów** są w `SCREENS` w `scenes/main_menu/main_menu.gd`:
   - `res://scenes/garage/garage.tscn` (przyciski WYŚCIG i GARAŻ; WYŚCIG ustawia
     `GameState.highlight_modes`, więc w garażu miga DRAG);
-  - wyścig `res://scenes/race/race.tscn` otwiera się z garażu (tryb DRAG);
+  - wyścig `res://scenes/race/race.tscn` otwiera się z garażu (tryb DRAG), a na końcu dodaje
+    do siebie ekran wyniku `res://scenes/result/result_screen.tscn`;
   - `res://scenes/dealer/dealer.tscn`;
   - `res://scenes/parts_shop/parts_shop.tscn`;
   - `res://scenes/options/options.tscn`.
@@ -238,11 +274,14 @@ godot --headless --path . --export-release "Web" build/web/index.html
 - **Górny pasek** z walutami: `scenes/ui/top_bar.tscn`.
 - **Zapis**
   - Wszystkie dane gracza są w `GameState.data`.
-  - Gałęzie: `currencies`, `garage` (owned, current, paint, upgrades), `progress`, `settings`.
+  - Gałęzie: `currencies`, `garage` (owned, current, paint, upgrades),
+    `progress` (races, wins, rival_level, best_times), `settings`.
   - Po zmianie wołaj `GameState.request_save()`.
   - Nowe pola dodawaj w `default_data()`; stare zapisy uzupełnią się same.
   - Auto i lakier zmieniaj przez `GameState.set_current_car()` / `set_current_paint()`.
 - **Waluty** zmieniaj tylko przez `Economy.add()` / `Economy.spend()`; zmianę ogłasza sygnał `currency_changed`.
+- **Reklamy nagradzane:** każde miejsce ma własny `placement` (np. `double_reward`); ekran
+  reaguje tylko na sygnały ze swoim placementem.
 
 ### Sterowanie wyścigu
 
@@ -300,8 +339,9 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
 - Symulowane wejście: `Input.parse_input_event`. Dotyk podaje się w pikselach okna:
   `root.get_final_transform() * pozycja_w_grze`.
 - Skrypt testów (`-s tests/test_core.gd`) kompiluje się przed autoloadami: klasy, do których
-  odwołuje się bezpośrednio (`CarPhysics`, `CarDB`, `RivalDriver`, `Dashboard`), nie mogą używać
-  nazw autoloadów. Deska dostaje jednostki od `race.gd` (`set_units`).
+  odwołuje się bezpośrednio (`CarPhysics`, `CarDB`, `RivalDriver`, `RaceRewards`, `Dashboard`),
+  nie mogą używać nazw autoloadów. Deska dostaje jednostki od `race.gd` (`set_units`).
+  Do węzłów korzystających z autoloadów (np. `ResultScreen`) testy sięgają bez typu (`Node`).
 
 ### Git
 
