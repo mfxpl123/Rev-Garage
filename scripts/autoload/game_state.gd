@@ -12,6 +12,8 @@ signal progress_reset
 signal setting_changed(key: String, value: Variant)
 
 const SAVE_VERSION := 2
+## Gotówka na start nowej gry (pierwsza część po 2–3 wygranych, patrz tools/balance_sim.gd).
+const START_CASH := 0
 
 ## Zmiany identyfikatorów aut między wersjami zapisu (stary -> nowy).
 ## Wersja 2: nowe fikcyjne nazwy (Hayate Kei, Hayate R, Kagero RS, Raiden GT-S).
@@ -29,6 +31,11 @@ var data: Dictionary = {}
 
 ## Stan między ekranami, którego nie zapisujemy (np. garaż otwarty przyciskiem WYŚCIG).
 var highlight_modes := false
+## Dokąd wracają sklep części i hamownia (ścieżka sceny; pusta = menu główne).
+var shop_back_scene := ""
+var dyno_back_scene := ""
+## Część zaznaczona w sklepie (żeby po powrocie z hamowni była ta sama).
+var shop_selected_part := ""
 
 var _save_pending := false
 
@@ -40,12 +47,15 @@ func _ready() -> void:
 func default_data() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
-		"currencies": {"cash": 5000, "diamonds": 10, "crates": 1},
+		"currencies": {"cash": START_CASH, "diamonds": 10, "crates": 1},
 		"garage": {
 			"owned": ["hayate_kei"],
 			"current": "hayate_kei",
 			"paint": {"hayate_kei": "czerwony"},
+			# upgrades: {id_auta: {id_części: poziom}} (patrz PartsDB).
 			"upgrades": {},
+			# dyno: ulepszenia auta przy ostatnim pomiarze na hamowni (porównanie krzywych).
+			"dyno": {},
 		},
 		# best_times: najlepszy czas 1/4 mili (od zielonego światła) dla każdego auta.
 		"progress": {"races": 0, "wins": 0, "rival_level": 1, "best_times": {}},
@@ -128,7 +138,7 @@ func _migrate(d: Dictionary) -> void:
 			owned.append(id)
 	garage["owned"] = owned
 	garage["current"] = RENAMED_CARS.get(str(garage["current"]), str(garage["current"]))
-	for branch: Dictionary in [garage["paint"], garage["upgrades"], d["progress"]["best_times"]]:
+	for branch: Dictionary in [garage["paint"], garage["upgrades"], garage["dyno"], d["progress"]["best_times"]]:
 		for old_id in RENAMED_CARS:
 			if branch.has(old_id):
 				branch[RENAMED_CARS[old_id]] = branch[old_id]
@@ -178,6 +188,41 @@ func set_current_car(car_id: String) -> void:
 	if car_id in data["garage"]["owned"]:
 		data["garage"]["current"] = car_id
 		request_save()
+
+
+# --- Części (etap 5) ----------------------------------------------------------
+
+## Ulepszenia auta {id_części: poziom} (kopia).
+func upgrades_of(car_id: String) -> Dictionary:
+	var all: Dictionary = data["garage"]["upgrades"]
+	var out := {}
+	if all.get(car_id) is Dictionary:
+		for part in all[car_id]:
+			out[str(part)] = int(all[car_id][part])
+	return out
+
+
+func set_part_level(car_id: String, part: String, lvl: int) -> void:
+	var all: Dictionary = data["garage"]["upgrades"]
+	if not all.get(car_id) is Dictionary:
+		all[car_id] = {}
+	all[car_id][part] = lvl
+	request_save()
+
+
+## Ulepszenia przy ostatnim pomiarze na hamowni; brak pomiaru = auto seryjne.
+func dyno_snapshot(car_id: String) -> Dictionary:
+	var snap: Variant = data["garage"]["dyno"].get(car_id)
+	var out := {}
+	if snap is Dictionary:
+		for part in snap:
+			out[str(part)] = int(snap[part])
+	return out
+
+
+func set_dyno_snapshot(car_id: String, upgrades: Dictionary) -> void:
+	data["garage"]["dyno"][car_id] = upgrades.duplicate()
+	request_save()
 
 
 # --- Postęp -----------------------------------------------------------------

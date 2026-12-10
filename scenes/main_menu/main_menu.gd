@@ -31,6 +31,9 @@ func _open(screen: String) -> void:
 	AudioManager.play_ui(&"click")
 	# Z przycisku WYŚCIG garaż od razu podświetla wybór trybu.
 	GameState.highlight_modes = screen == "race"
+	# Sklep części otwarty z menu wraca do menu (także przez hamownię).
+	GameState.shop_back_scene = ""
+	GameState.dyno_back_scene = ""
 	var path: String = SCREENS[screen]
 	if ResourceLoader.exists(path):
 		get_tree().change_scene_to_file(path)

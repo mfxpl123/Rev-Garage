@@ -15,6 +15,8 @@ Auta i marki są fikcyjne (Hayate Kei, Hayate R, Kagero RS, Raiden GT-S).
 | ![Garaż](docs/zrzut_garaz.png) | ![Choinka startowa](docs/zrzut_wyscig_start.png) |
 | **Wyścig** | **Wynik** |
 | ![Wyścig drag](docs/zrzut_wyscig.png) | ![Wynik wyścigu](docs/zrzut_wynik.png) |
+| **Sklep części** | **Hamownia** |
+| ![Sklep części](docs/zrzut_sklep.png) | ![Hamownia](docs/zrzut_hamownia.png) |
 
 Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
 
@@ -26,7 +28,7 @@ Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
 | 2 | Garaż | ✅ gotowe |
 | 3 | Wyścig z fizyką i deską rozdzielczą | ✅ gotowe |
 | 4 | Ekran wyniku i ekonomia | ✅ gotowe |
-| 5 | Hamownia i sklep części | ⏳ |
+| 5 | Hamownia i sklep części | ✅ gotowe |
 | 6 | Salon i zapis gry | ⏳ |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ |
 
@@ -47,6 +49,18 @@ i pobity rekord auta. Przycisk **„Podwój nagrodę (reklama)”** dopisuje dru
 (na razie atrapa reklamy). Gotówka zapisuje się od razu na mecie.
 
 Tryb **ULICA** jest na razie nieaktywny (WKRÓTCE).
+
+### Tuning
+
+**Sklep części** (z menu, z garażu albo z ekranu wyniku po przegranej): turbo, wtrysk, ECU,
+wydech, opony, skrzynia i redukcja masy, każda część po 5 poziomów. Sklep pokazuje, co zmieni
+następny poziom (moc, moment, masa, przyczepność, szacowany czas 1/4 mili), a złotą nazwą
+wyróżnia część, która daje najwięcej za swoją cenę. Po zakupie auto jedzie na **hamownię**:
+wykres mocy i momentu, stara krzywa przerywana, nowa ciągła, przyrost np. „+18 KM”.
+Hamownię otworzysz też z garażu.
+
+Nowa gra zaczyna bez gotówki. Pierwszą część kupisz po 2–3 wygranych, a pełny tuning
+Hayate Kei to ok. 45–56 wyścigów. Po przegranej ekran wyniku podpowiada, co warto ulepszyć.
 
 ### Sterowanie
 
@@ -94,7 +108,8 @@ Skrypt jest deterministyczny i nadpisuje pliki w `assets/`:
 | `assets/sprites/track/` | trybuny, nawierzchnia toru, opony-bandy, linia startu/mety, tablica META, tablice 100/200/300 m |
 | `assets/sprites/fx/` | dym spod kół (4 klatki) |
 | `assets/hud/` | choinka startowa + lampki, obrotomierz, prędkościomierz (km/h i mph), wskazówki, LCD, diody, kontrolki, pedały, łopatki, paski |
-| `assets/ui/` | przyciski-klocki (9-patch), panel, żetony walut, ikony, logo REV GARAGE |
+| `assets/sprites/dyno/` | hamownia: ściana, podłoga, rolki (2 klatki), wentylator z łopatkami |
+| `assets/ui/` | przyciski-klocki (9-patch), panel, żetony walut, ikony, logo REV GARAGE; w `parts/` ikony części i kropki poziomów |
 | `assets/fonts/` | pikselowa czcionka **Rev Pixel** (`RevPixel-Regular.ttf`, budowana z `tools/pixel_font.py`) |
 
 Arkusz podglądu wszystkich grafik: `docs/podglad_grafik.png`, podgląd czcionki: `docs/podglad_czcionki.png`.
@@ -113,8 +128,21 @@ atrapę reklam, komplet tekstur aut, fizykę wyścigu (kolejność czasów aut, 
 startu, zimne opony, uślizg, odcięcie, burnout, skrzynię), rywali (każdy poziom dojeżdża
 do mety), nagrody (wzrost z poziomem, przegrana, falstart, premie), rekordy aut w zapisie,
 trafianie dotykiem w pedały oraz pełny wyścig sterowany jak przez gracza (falstart, burnout,
-start, zmiany biegów, meta, wypłata nagrody, podwojenie przez atrapę reklamy).
+start, zmiany biegów, meta, wypłata nagrody, podwojenie przez atrapę reklamy). Od etapu 5 także
+części (ceny, efekt każdej części, zysk czasu, polecana część), zapis ulepszeń i pomiaru,
+hamownię, przycisk zakupu w sklepie i podpowiedź po przegranej.
 Testy używają osobnego pliku zapisu.
+
+### Balans
+
+```bash
+godot --headless --path . -s tools/balance_sim.gd -- --quick      # ceny i przebieg kariery
+godot --headless --path . -s tools/balance_sim.gd                 # + rywale i szanse wygranej
+godot --headless --path . -s tools/balance_sim.gd -- --calibrate  # nowa tabela rywali
+```
+
+Symulacja rozgrywa karierę (gracz kupuje polecaną część, gdy go stać) i pokazuje, po ilu
+wyścigach przychodzi pierwszy zakup, wygrana z rywalem poziomu 8 i pełny tuning.
 
 ## Struktura projektu
 
@@ -123,15 +151,17 @@ project.godot            ustawienia (480x270, skalowanie całkowite, filtr Neare
 scenes/main_menu/        menu główne
 scenes/garage/           garaż: karta auta, lakier, wybór trybu
 scenes/race/             wyścig drag (fazy, start, meta, pauza, rozliczenie nagrody)
-scenes/result/           ekran wyniku: czasy, nagroda, podwojenie przez reklamę
-scripts/race/            fizyka auta, dane aut, rywale, nagrody, deska, sterowanie, widok toru, HUD
+scenes/result/           ekran wyniku: czasy, nagroda, podwojenie przez reklamę, podpowiedź ulepszenia
+scenes/parts_shop/       sklep części
+scenes/dyno/             hamownia z wykresem mocy i momentu
+scripts/race/            fizyka auta, dane aut, części, rywale (z tabelą), nagrody, deska, sterowanie, widok toru, HUD
 scenes/common/           tło nocnego miasta (wielokrotnego użytku)
 scenes/ui/               pasek górny, żeton waluty
 scripts/autoload/        GameState, Economy, AdManager, AudioManager
 scripts/car/car_view.gd  auto z obracającymi się kołami
-scripts/ui/              warstwa paralaksy, logika elementów UI
+scripts/ui/              warstwa paralaksy, wykres hamowni, logika elementów UI
 ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
-tools/                   generator grafik i czcionki (Python + Pillow + fontTools)
+tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu
 tests/                   testy logiki
 export_presets.cfg       preset eksportu Web
 .github/workflows/       budowanie wersji Web i publikacja na GitHub Pages

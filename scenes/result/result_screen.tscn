@@ -5,6 +5,19 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icon_cash.png" id="3_cash"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_ad.png" id="4_ad"]
 [ext_resource type="Texture2D" path="res://assets/ui/icon_garage.png" id="5_garage"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_parts.png" id="6_parts"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hint"]
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 3.0
+content_margin_bottom = 2.0
+bg_color = Color(0.12, 0.1, 0.04, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.6, 0.47, 0.16, 1)
 
 [node name="ResultScreen" type="Control"]
 layout_mode = 3
@@ -124,6 +137,44 @@ theme_type_variation = &"PrimaryButton"
 theme_override_font_sizes/font_size = 12
 text = "PODWÓJ NAGRODĘ (REKLAMA)"
 icon = ExtResource("4_ad")
+
+[node name="Hint" type="PanelContainer" parent="Panel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hint")
+
+[node name="HBox" type="HBoxContainer" parent="Panel/VBox/Hint"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Icon" type="TextureRect" parent="Panel/VBox/Hint/HBox"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+size_flags_vertical = 4
+stretch_mode = 3
+
+[node name="Text" type="VBoxContainer" parent="Panel/VBox/Hint/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Panel/VBox/Hint/HBox/Text"]
+modulate = Color(1, 0.84, 0.25, 1)
+layout_mode = 2
+text = "Liczę podpowiedź…"
+
+[node name="Detail" type="Label" parent="Panel/VBox/Hint/HBox/Text"]
+modulate = Color(0.78, 0.78, 0.9, 1)
+layout_mode = 2
+text = ""
+
+[node name="Shop" type="Button" parent="Panel/VBox/Hint/HBox"]
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+text = "SKLEP"
+icon = ExtResource("6_parts")
 
 [node name="Buttons" type="HBoxContainer" parent="Panel/VBox"]
 layout_mode = 2

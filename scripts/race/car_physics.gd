@@ -186,6 +186,13 @@ func slip_amount() -> float:
 	return maxf(0.0, wheel_speed - speed)
 
 
+## Obroty wynikające z prędkości kół na bieżącym biegu. Po zmianie biegu od razu
+## spadają, a obroty silnika jeszcze chwilę nie (sprzęgło łapie z opóźnieniem),
+## dlatego automaty zmieniają bieg według nich — inaczej wrzucałyby kilka biegów naraz.
+func drive_rpm() -> float:
+	return wheel_speed / wheel_radius * total_ratio() / RPM_TO_RAD
+
+
 ## Optymalne obroty zmiany biegu g -> g+1: tam, gdzie siła na kołach na wyższym
 ## biegu zaczyna przewyższać siłę na obecnym.
 func optimal_shift_rpm(g: int) -> float:
@@ -213,7 +220,7 @@ static func temp_grip(t: float) -> float:
 ## Siła przy buksowaniu w stosunku do granicy przyczepności: lekki uślizg prawie nic
 ## nie kosztuje, mocne buksowanie (różnica prędkości koła i auta w m/s) zabiera do 25%.
 static func kinetic_factor(slip_speed: float) -> float:
-	return 1.0 - 0.4 * clampf((slip_speed - 1.0) / 11.0, 0.0, 1.0)
+	return 1.0 - 0.25 * clampf((slip_speed - 1.0) / 11.0, 0.0, 1.0)
 
 
 # --- Sterowanie skrzynią ---------------------------------------------------
@@ -429,9 +436,61 @@ static func simulate_launch(car_spec: Dictionary, launch_rpm: float, temp: float
 	while car.distance < dist and t < 6.0:
 		car.step(dt)
 		t += dt
-		if car.gear == 1 and car.rpm >= shift_rpm:
+		if car.gear == 1 and car.drive_rpm() >= shift_rpm:
 			car.shift_up()
 	return t
+
+
+## Przejazd kierowcy-automatu od puszczenia sprzęgła: start z [param launch_rpm], pełny gaz,
+## zmiana biegu przy [param shift_rpms] (dla biegów 1, 2, …; brak = optymalne obroty).
+## Tuż przed metą automat nie zmienia już biegu (przerwa w napędzie kosztowałaby więcej,
+## niż daje wyższy bieg). Zwraca (czas [s], prędkość na mecie [m/s]); czas bez reakcji.
+static func simulate_run(car_spec: Dictionary, launch_rpm: float, temp: float,
+		shift_rpms: Array = [], dist: float = 402.0) -> Vector2:
+	var car := CarPhysics.new(car_spec)
+	car.substep = SUBSTEP_FAST
+	car.tire_temp = temp
+	car.rpm = launch_rpm
+	car.throttle = 1.0
+	var shifts: Array[float] = []
+	for g in range(1, car.gear_count()):
+		shifts.append(float(shift_rpms[g - 1]) if g - 1 < shift_rpms.size() else car.optimal_shift_rpm(g))
+	var dt := SUBSTEP_FAST
+	var t := 0.0
+	var prev := 0.0
+	while t < 40.0:
+		prev = car.distance
+		car.step(dt)
+		t += dt
+		if car.distance >= dist:
+			return Vector2(t - dt * (car.distance - dist) / maxf(car.distance - prev, 1e-6), car.speed)
+		var g := car.gear
+		if g >= 1 and g <= shifts.size() and car.drive_rpm() >= shifts[g - 1] \
+				and dist - car.distance > car.speed * (car.shift_time + 0.35):
+			car.shift_up()
+	return Vector2(t, car.speed)
+
+
+static var _ideal_cache := {}
+
+
+## Najlepszy przejazd 1/4 mili (402 m) bez reakcji: opony w optimum, zmiany biegów
+## w optymalnych obrotach, start z najlepszych obrotów (okno startu ± 250 obr./min,
+## liczone na całym dystansie). Wynik zapamiętany dla danych auta.
+## Używane na hamowni i w sklepie (szacowany czas) oraz do podpowiedzi ulepszeń.
+static func ideal_run(car_spec: Dictionary) -> Vector2:
+	var key := hash(car_spec)
+	if _ideal_cache.has(key):
+		return _ideal_cache[key]
+	var window := launch_window(car_spec)
+	var temp := (TEMP_OPT_MIN + TEMP_OPT_MAX) * 0.5
+	var best := Vector2(INF, 0.0)
+	for d in [-250.0, -125.0, 0.0, 125.0, 250.0]:
+		var r := simulate_run(car_spec, clampf(window.x + d, 1200.0, float(car_spec["limiter_rpm"]) - 300.0), temp)
+		if r.x < best.x:
+			best = r
+	_ideal_cache[key] = best
+	return best
 
 
 static var _window_cache := {}

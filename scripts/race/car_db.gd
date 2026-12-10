@@ -5,7 +5,7 @@ extends RefCounted
 ## Grafika i nazwy aut są w assets/sprites/cars/cars.json (z generatora), a tutaj
 ## tylko to, co potrzebne do jazdy. Krzywa momentu to punkty [obroty, Nm] mierzone
 ## „na kołach” (straty napędu są już w nich uwzględnione).
-## Etap 5 (części) będzie modyfikował wynik [method build_spec] przez ulepszenia.
+## Ulepszenia części (etap 5) nakłada [method build_spec] przez [method PartsDB.apply].
 
 const SPECS := {
 	"hayate_kei": {
@@ -89,19 +89,20 @@ static func has_model(model_id: String) -> bool:
 	return SPECS.has(model_id)
 
 
-## Kopia danych auta gotowa do użycia w [CarPhysics] (z ulepszeniami gracza w etapie 5).
-static func build_spec(model_id: String, _upgrades: Dictionary = {}) -> Dictionary:
+## Kopia danych auta gotowa do użycia w [CarPhysics], z ulepszeniami części
+## ({id_części: poziom}, patrz [PartsDB]).
+static func build_spec(model_id: String, upgrades: Dictionary = {}) -> Dictionary:
 	if not SPECS.has(model_id):
 		push_warning("Brak danych technicznych auta: %s" % model_id)
 		model_id = "hayate_kei"
 	var spec: Dictionary = SPECS[model_id].duplicate(true)
 	spec["model_id"] = model_id
-	return spec
+	return PartsDB.apply(spec, upgrades)
 
 
-## Dane auta rywala: model bazowy z mnożnikiem momentu (poziom trudności).
-static func build_rival_spec(model_id: String, torque_mult: float) -> Dictionary:
-	var spec := build_spec(model_id)
+## Dane auta rywala: model z ulepszeniami i mnożnikiem momentu (dostrojenie poziomu trudności).
+static func build_rival_spec(model_id: String, torque_mult: float, upgrades: Dictionary = {}) -> Dictionary:
+	var spec := build_spec(model_id, upgrades)
 	var curve: Array = []
 	for p in spec["torque_curve"]:
 		curve.append([p[0], float(p[1]) * torque_mult])
@@ -142,3 +143,18 @@ static func torque_at(spec: Dictionary, rpm: float) -> float:
 			return lerpf(float(a[1]), float(b[1]), t)
 	var last: Array = curve[curve.size() - 1]
 	return float(last[1])
+
+
+## Najważniejsze liczby auta (garaż, sklep, hamownia): moc [KM], moment [Nm] i jego obroty,
+## masa, przyczepność, odcięcie i najlepszy czas 1/4 mili (symulacja, bez reakcji).
+static func summary(spec: Dictionary) -> Dictionary:
+	var peak := peak_torque(spec)
+	return {
+		"hp": peak_power_hp(spec),
+		"torque": peak.y,
+		"torque_rpm": peak.x,
+		"mass": float(spec["mass"]),
+		"grip": float(spec["grip"]),
+		"limiter": float(spec["limiter_rpm"]),
+		"quarter": CarPhysics.ideal_run(spec).x,
+	}

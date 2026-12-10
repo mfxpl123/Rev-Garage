@@ -1,0 +1,190 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/dyno/dyno.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/top_bar.tscn" id="2_topbar"]
+[ext_resource type="Texture2D" path="res://assets/sprites/dyno/wall.png" id="3_wall"]
+[ext_resource type="Texture2D" path="res://assets/sprites/dyno/floor.png" id="4_floor"]
+[ext_resource type="Script" path="res://scripts/ui/dyno_chart.gd" id="5_chart"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_back.png" id="6_back"]
+[ext_resource type="Script" path="res://scripts/car/car_view.gd" id="7_car"]
+[ext_resource type="Texture2D" path="res://assets/sprites/dyno/fan.png" id="8_fan"]
+[ext_resource type="Texture2D" path="res://assets/sprites/dyno/fan_blades.png" id="9_blades"]
+
+[node name="Dyno" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="Wall" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_wall")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Floor" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -24.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("4_floor")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Stage" type="Node2D" parent="."]
+
+[node name="Rollers" type="Node2D" parent="Stage"]
+
+[node name="Car" type="Node2D" parent="Stage"]
+scale = Vector2(2, 2)
+script = ExtResource("7_car")
+
+[node name="Fan" type="Sprite2D" parent="Stage"]
+texture = ExtResource("8_fan")
+centered = false
+
+[node name="Blades" type="Sprite2D" parent="Stage/Fan"]
+position = Vector2(18, 16)
+texture = ExtResource("9_blades")
+
+[node name="ChartPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 24.0
+offset_right = -168.0
+offset_bottom = -92.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="ChartPanel"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Head" type="HBoxContainer" parent="ChartPanel/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="ChartPanel/VBox/Head"]
+modulate = Color(1, 0.84, 0.25, 1)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "POMIAR MOCY"
+
+[node name="Readout" type="Label" parent="ChartPanel/VBox/Head"]
+layout_mode = 2
+text = ""
+horizontal_alignment = 2
+
+[node name="Chart" type="Control" parent="ChartPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("5_chart")
+
+[node name="Legend" type="Label" parent="ChartPanel/VBox"]
+modulate = Color(0.7, 0.7, 0.8, 1)
+layout_mode = 2
+text = "linia ciągła: teraz   przerywana: poprzedni pomiar"
+
+[node name="Info" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -162.0
+offset_top = 24.0
+offset_right = -6.0
+offset_bottom = -40.0
+grow_horizontal = 0
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Info"]
+layout_mode = 2
+theme_override_constants/separation = 1
+
+[node name="Title" type="Label" parent="Info/VBox"]
+modulate = Color(1, 0.84, 0.25, 1)
+layout_mode = 2
+text = "WYNIK POMIARU"
+
+[node name="Deltas" type="HBoxContainer" parent="Info/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Power" type="Label" parent="Info/VBox/Deltas"]
+modulate = Color(1, 0.45, 0.22, 1)
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "+0 KM"
+
+[node name="Torque" type="Label" parent="Info/VBox/Deltas"]
+modulate = Color(0.35, 0.85, 1, 1)
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "+0 Nm"
+
+[node name="Status" type="Label" parent="Info/VBox"]
+modulate = Color(0.7, 0.7, 0.8, 1)
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "Pomiar w toku…"
+autowrap_mode = 3
+
+[node name="Line" type="ColorRect" parent="Info/VBox"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+color = Color(0.32, 0.32, 0.42, 1)
+
+[node name="Stats" type="GridContainer" parent="Info/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 0
+columns = 3
+
+[node name="Bottom" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -34.0
+offset_right = -6.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="Again" type="Button" parent="Bottom"]
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"PrimaryButton"
+text = "POMIAR"
+
+[node name="Back" type="Button" parent="Bottom"]
+layout_mode = 2
+focus_mode = 0
+text = "WRÓĆ"
+icon = ExtResource("6_back")
+
+[node name="TopBar" parent="." instance=ExtResource("2_topbar")]
+layout_mode = 1
+title = "HAMOWNIA"

@@ -3,9 +3,11 @@ extends RefCounted
 ## Kierowca-rywal: steruje swoim [CarPhysics] tak jak gracz (gaz, hamulec, sprzęgło,
 ## łopatki), tylko z błędami zależnymi od umiejętności.
 ##
-## Poziom rywala (GameState progress.rival_level) wyznacza auto, moc i umiejętności:
-## co 4 poziomy lepszy model, w obrębie modelu rośnie moc, a z każdym poziomem
-## krótszy czas reakcji, celniejsze obroty startu i zmiany biegów.
+## Poziom rywala (GameState progress.rival_level) wyznacza auto i umiejętności:
+## model, ulepszenia części i mnożnik momentu pochodzą z [RivalTable] (tabela
+## wygenerowana przez tools/balance_sim.gd tak, żeby mediana czasu rywala szła po
+## gładkiej krzywej), a z każdym poziomem rośnie umiejętność: krótszy czas reakcji,
+## celniejsze obroty startu i zmiany biegów.
 
 const MODELS: Array[String] = ["hayate_kei", "hayate_r", "kagero_rs", "raiden_gts"]
 const NICKS: Array[String] = [
@@ -30,28 +32,40 @@ var _shift_rpms: Array[float] = []
 var _rng: RandomNumberGenerator
 
 
+## Umiejętność rywala na poziomie (0..1).
+static func skill_for(lvl: int) -> float:
+	return clampf(0.25 + 0.07 * (maxi(1, lvl) - 1), 0.25, 0.95)
+
+
 ## Parametry rywala dla poziomu (bez losowania) — używane też w testach.
+## Powyżej ostatniego poziomu tabeli rywal już się nie wzmacnia.
 static func profile(lvl: int) -> Dictionary:
 	lvl = maxi(1, lvl)
-	var tier := mini((lvl - 1) / 4, MODELS.size() - 1)
-	var step := (lvl - 1) - tier * 4
-	var mult := 0.86 + 0.08 * step
-	if tier == 0:
-		mult = 0.86 + 0.06 * step
+	var row: Array = RivalTable.LEVELS[mini(lvl, RivalTable.LEVELS.size()) - 1]
 	return {
-		"model": MODELS[tier],
-		"torque_mult": mult,
-		"skill": clampf(0.25 + 0.07 * (lvl - 1), 0.25, 0.95),
+		"model": str(row[0]),
+		"points": int(row[1]),
+		"torque_mult": float(row[2]),
+		"skill": skill_for(lvl),
 	}
 
 
-func _init(lvl: int, rng: RandomNumberGenerator, avoid_paint: String = "") -> void:
+## Dane auta rywala na poziomie.
+static func spec_for(lvl: int) -> Dictionary:
+	var p := profile(lvl)
+	return CarDB.build_rival_spec(p["model"], p["torque_mult"], PartsDB.spread(p["points"]))
+
+
+## [param car_spec] i [param skill_override] pozwalają posadzić „kierowcę” w dowolnym
+## aucie (symulacja balansu jeździ tak autem gracza).
+func _init(lvl: int, rng: RandomNumberGenerator, avoid_paint: String = "",
+		car_spec: Dictionary = {}, skill_override: float = -1.0) -> void:
 	_rng = rng
 	level = maxi(1, lvl)
-	var p := profile(level)
-	model_id = p["model"]
-	skill = p["skill"]
-	car = CarPhysics.new(CarDB.build_rival_spec(model_id, p["torque_mult"]))
+	skill = skill_for(level) if skill_override < 0.0 else skill_override
+	var spec := car_spec if not car_spec.is_empty() else spec_for(level)
+	model_id = str(spec.get("model_id", MODELS[0]))
+	car = CarPhysics.new(spec)
 	nick = NICKS[_rng.randi() % NICKS.size()]
 	var paints := PAINTS.filter(func(c: String) -> bool: return c != avoid_paint)
 	paint_id = paints[_rng.randi() % paints.size()]
@@ -101,7 +115,7 @@ func drive_race() -> void:
 	if skill > 0.55 and car.slip_amount() > 4.0:
 		car.throttle = 0.8
 	var g := car.gear
-	if g >= 1 and g <= _shift_rpms.size() and car.rpm >= _shift_rpms[g - 1]:
+	if g >= 1 and g <= _shift_rpms.size() and car.drive_rpm() >= _shift_rpms[g - 1]:
 		car.shift_up()
 
 
@@ -109,3 +123,37 @@ func drive_finished() -> void:
 	car.throttle = 0.0
 	car.clutch_pedal = 1.0
 	car.brake = 0.6
+
+
+## Szybki przejazd bez sceny (symulacja balansu, testy): start z obrotów [member launch_rpm]
+## przy oponach w [member target_temp]. Zwraca czas od zielonego (z reakcją) i to, co
+## ekran wyniku liczy do premii: idealny start i liczbę idealnych zmian biegów.
+func simulate_quarter(dist: float = 402.0) -> Dictionary:
+	car.reset()
+	car.substep = CarPhysics.SUBSTEP_FAST
+	car.rpm = launch_rpm
+	car.tire_temp = target_temp
+	var window := CarPhysics.launch_window(car.spec)
+	var perfect_shifts := 0
+	var dt := 1.0 / 60.0
+	var t := 0.0
+	var prev := 0.0
+	while t < 40.0:
+		var g := car.gear
+		var rpm := car.rpm
+		drive_race()
+		if car.gear > g and rpm >= car.optimal_shift_rpm(g) - 400.0:
+			perfect_shifts += 1
+		prev = car.distance
+		car.step(dt)
+		t += dt
+		if car.distance >= dist:
+			t -= dt * (car.distance - dist) / maxf(car.distance - prev, 1e-6)
+			break
+	return {
+		"time": reaction + t,
+		"reaction": reaction,
+		"perfect_start": reaction < 0.25 and launch_rpm >= window.y and launch_rpm <= window.z,
+		"perfect_shifts": perfect_shifts,
+		"trap": car.speed,
+	}

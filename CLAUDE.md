@@ -104,8 +104,8 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 | 2 | Garaż | ✅ zrobione (razem z etapem 3) | `4aa4305` |
 | 3 | Wyścig z fizyką i deską rozdzielczą | ✅ zrobione (razem z etapem 2) | `4aa4305` |
 | 4 | Ekran wyniku i ekonomia | ✅ zrobione | `ee78eae` |
-| 5 | Hamownia i sklep części | ⏳ następny, czeka na decyzję | |
-| 6 | Salon i zapis gry | ⏳ | |
+| 5 | Hamownia i sklep części | ✅ zrobione | `STAGE5_HASH` |
+| 6 | Salon i zapis gry | ⏳ następny, czeka na decyzję | |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ | |
 
 Etap 1 obejmuje też grafiki potrzebne w późniejszych etapach:
@@ -173,11 +173,9 @@ Zrzut: `docs/zrzut_wynik.png`.
 - ta sama fizyka (`CarPhysics`), deska i sterowanie co w DRAG; do przemyślenia sygnał startu,
   bieg na starcie i nagrody.
 
-**Do decyzji użytkownika:**
-- balans rywali i nagród względem cen części (etap 5) i aut (etap 6): teraz co 4 poziomy
-  rywal ma lepsze auto, a Hayate Kei bez ulepszeń wygrywa mniej więcej do poziomu 4.
+Balans rywali względem cen części ustalono w etapie 5 (tabela rywali, niżej).
 
-### Zmiana nazw aut po etapie 4 (`fa016f8`, poprawka `RENAME_HASH`)
+### Zmiana nazw aut po etapie 4 (`fa016f8`, poprawka `745552c`)
 
 Na prośbę użytkownika; stare nazwy przypominały prawdziwe auta („Mirai” to model istniejącej
 marki, „S13” to kod nadwozia istniejącego coupé, „RZ” to oznaczenie wersji istniejącego modelu).
@@ -199,6 +197,100 @@ Torano GT na Raiden GT-S (najszybsze), a czwarte auto (dawny Raijin RZ) dostało
 - Zapis w wersji 2: `GameState._migrate()` przenosi stare id w `garage` (owned, current, paint,
   upgrades) i `progress.best_times`. Kolejne zmiany id dopisuj do `RENAMED_CARS`
   i podbijaj `SAVE_VERSION`.
+
+### Etap 5: hamownia i sklep części
+
+Zrzuty: `docs/zrzut_sklep.png`, `docs/zrzut_hamownia.png`, `docs/zrzut_wynik_podpowiedz.png`.
+
+- **Przepływ:**
+  - menu → SKLEP CZĘŚCI;
+  - garaż → CZĘŚCI albo HAMOWNIA (przyciski na karcie auta);
+  - ekran wyniku po przegranej → SKLEP.
+  - Każdy zakup otwiera hamownię. WRÓĆ z hamowni prowadzi do sklepu, a ze sklepu tam,
+    skąd przyszedł gracz (`GameState.shop_back_scene` / `dyno_back_scene`, nie zapisywane;
+    menu je zeruje).
+- **Części** (`scripts/race/parts_db.gd`, klasa `PartsDB`, bez autoloadów): 7 części × 5 poziomów.
+  Efekt jednego poziomu (sumuje się liniowo) razy skala klasy auta `CLASS_GAIN`
+  (Kei 0,7; Hayate R 0,35; Kagero RS 0,35; Raiden GT-S 0,5):
+
+  | Część | Efekt na poziom (przed skalą klasy) |
+  |-------|-------------------------------------|
+  | Turbo | +7,5% momentu, w pełni od 4200 obr./min (od 1800 narasta) |
+  | Wtrysk | +3% momentu w całym zakresie |
+  | ECU | +1,5% momentu, +120 obr./min odcięcia, krzywa rozciągnięta nad szczytem |
+  | Wydech | +2,5% momentu u góry (40% przy 2500, 100% od 5500) |
+  | Opony | +6% przyczepności |
+  | Skrzynia | przełożenie główne krótsze o 1%, przerwa przy zmianie biegu krótsza o 12% |
+  | Redukcja masy | −2,5% masy |
+
+  - `PartsDB.apply(spec, upgrades)` przelicza krzywą momentu co 250 obr./min; woła ją
+    `CarDB.build_spec(model, upgrades)`. `CarDB.summary(spec)` daje moc, moment, masę, grip
+    i szacowany czas 1/4 mili.
+  - Ceny: `BASE_PRICE` (1100–1500) × `LEVEL_MULT` (1,0 / 1,35 / 1,7 / 2,1 / 2,5) × `CLASS_MULT`
+    (Kei 1; Hayate R 2,4; Kagero RS 4; Raiden GT-S 6), zaokrąglone do 50.
+    Pełny tuning Hayate Kei: 74 300.
+  - `PartsDB.recommend()` wybiera część z najlepszym zyskiem czasu na 1/4 mili do ceny;
+    `recommend_async()` liczy po jednej części na klatkę (bez przycięcia ekranu).
+- **Sklep** (`scenes/parts_shop/`):
+  - lista 7 części z ikoną, poziomem (5 kropek) i ceną; polecana część ma złotą nazwę;
+  - szczegóły: opis, efekt następnego poziomu, tabela teraz → po zakupie (moc, moment, masa,
+    przyczepność, szacowany czas 1/4 mili), podgląd wykresu, przycisk KUP / BRAKUJE / MAKS. POZIOM;
+  - zakup: `Economy.spend()` → `GameState.set_part_level()` → hamownia.
+- **Hamownia** (`scenes/dyno/`, wykres `scripts/ui/dyno_chart.gd`, klasa `DynoChart`):
+  - auto na rolkach, wentylator, pomiar przemiata obroty od 1500 do odcięcia w 3,2 s
+    (dotknięcie pomija animację);
+  - wykres mocy (KM, pomarańczowy) i momentu (Nm, niebieski): poprzedni pomiar przerywany,
+    nowy ciągły;
+  - wynik: przyrost „+18 KM” / „+12 Nm” i tabela różnic względem poprzedniego pomiaru;
+  - poprzedni pomiar to poziomy części zapisane w `garage.dyno[id_auta]`
+    (pusty = auto seryjne); po pomiarze zapis się aktualizuje.
+- **Podpowiedź po przegranej** (ekran wyniku, nie przy falstarcie):
+  - „Warto ulepszyć: Turbo (poziom 2)”, zysk czasu i cena (albo ile brakuje), przycisk SKLEP;
+  - po pełnym tuningu: „To auto ma już pełny tuning.”
+- **Zapis:**
+  - `garage.upgrades[id_auta] = {część: poziom}` (pole było od etapu 1);
+  - nowe `garage.dyno[id_auta]` (stan części przy ostatnim pomiarze);
+  - metody `GameState.upgrades_of()`, `set_part_level()`, `dyno_snapshot()`, `set_dyno_snapshot()`;
+  - nowa gra zaczyna z 0 gotówki (`GameState.START_CASH`), istniejące zapisy zachowują gotówkę.
+- **Garaż:** przyciski CZĘŚCI i HAMOWNIA, wiersz „Części n/35 poziomów”; moc i moment z ulepszeniami.
+- **Rywale** (`scripts/race/rival_driver.gd` + tabela `scripts/race/rival_table.gd`, klasa `RivalTable`):
+  - każdy poziom ma docelowy czas 1/4 mili:
+    - poziomy 1–8: 17,8 − 0,35 na poziom;
+    - poziomy 9–16: −0,25 na poziom;
+    - od 17: −0,2 na poziom.
+  - `tools/balance_sim.gd --calibrate` dobiera do każdego z 30 poziomów auto, części i mnożnik
+    momentu tak, żeby mediana czasu rywala trafiła w cel (wyżej używany jest ostatni wiersz);
+  - auta: poziomy 1–15 Hayate Kei (od 7 z częściami), 16–24 Hayate R, 25–27 Kagero RS,
+    28–30 Raiden GT-S;
+  - umiejętność 0,25 + 0,07 na poziom (najwyżej 0,95).
+  - Po zmianie fizyki, części albo celów trzeba przeliczyć tabelę (`--calibrate`, ok. 80 s).
+- **Fizyka:** poprawki potrzebne do tego, żeby każde ulepszenie skracało czas:
+  - uślizg na pełnym gazie zabiera najwyżej 25% siły (wcześniej 40%; komentarz w kodzie mówił 25%);
+  - boty zmieniają bieg według obrotów wynikających z prędkości kół (`CarPhysics.drive_rpm()`),
+    a nie obrotów silnika, więc przy krótkiej przerwie nie wrzucają kilku biegów naraz;
+  - bot nie zmienia biegu tuż przed metą;
+  - `CarPhysics.ideal_run(spec)` to czas 1/4 mili idealnego kierowcy: najlepszy z 5 obrotów startu,
+    krok 1/120 s, z pamięcią podręczną. Używają go sklep, hamownia i balans.
+- **Wynik symulacji balansu** (`tools/balance_sim.gd`, gracz kupuje polecaną część, gdy go stać,
+  bez podwajania nagrody reklamą):
+
+  | | Dobry gracz (0,85) | Przeciętny gracz (0,65) |
+  |---|---|---|
+  | Pierwszy zakup (turbo, 1 500) | po 3 wygranych | po 3 wygranych |
+  | Pierwsza wygrana z poziomem 8 | 8. wyścig, 3–4 poziomy części | ok. 9. wyścig, ok. 4 poziomy |
+  | Pełny tuning Hayate Kei | ok. 45 wyścigów | ok. 56 wyścigów |
+  | Rywal po pełnym tuningu | poziom 16 (seryjny Hayate R) | poziom 16 |
+
+  - Seryjny Kei (dobry gracz, 15,9 s) wygrywa do poziomu 6.
+  - Z 5 poziomami części (15,1 s) wygrywa do poziomu 8.
+  - Po pełnym tuningu (13,45 s) wygrywa do poziomu 15; na dalsze poziomy potrzebne jest lepsze auto (etap 6).
+  - Kei po pełnym tuningu jest wolniejszy od seryjnego Hayate R (sprawdza to test).
+
+**Do decyzji użytkownika:**
+- Ceny aut w salonie (etap 6) trzeba dopasować do tego, że po pełnym tuningu Kei
+  (ok. 75 tys. zarobione) gracz utyka na poziomie ok. 16. Części droższych aut kosztują
+  2,4× / 4× / 6× więcej.
+- Podwajanie nagrody reklamą skraca wszystkie te czasy mniej więcej o połowę.
 
 ### Zadania dodatkowe (poza listą etapów)
 
@@ -238,7 +330,10 @@ Torano GT na Raiden GT-S (najszybsze), a czwarte auto (dawny Raijin RZ) dostało
 python3 tools/generate_sprites.py             # grafiki + czcionka (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 149 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 190 OK)
+godot --headless --path . -s tools/balance_sim.gd -- --quick      # balans: ceny i kariery (ok. 20 s)
+godot --headless --path . -s tools/balance_sim.gd                 # pełny raport balansu (ok. 2 min)
+godot --headless --path . -s tools/balance_sim.gd -- --calibrate  # przelicza scripts/race/rival_table.gd
 godot --headless --path . --export-release "Web" build/web/index.html
 ```
 
@@ -288,7 +383,8 @@ godot --headless --path . --export-release "Web" build/web/index.html
   - wyścig `res://scenes/race/race.tscn` otwiera się z garażu (tryb DRAG), a na końcu dodaje
     do siebie ekran wyniku `res://scenes/result/result_screen.tscn`;
   - `res://scenes/dealer/dealer.tscn`;
-  - `res://scenes/parts_shop/parts_shop.tscn`;
+  - `res://scenes/parts_shop/parts_shop.tscn` (sklep części; także z garażu i z ekranu wyniku);
+  - hamownia `res://scenes/dyno/dyno.tscn` otwiera się z garażu i po zakupie w sklepie;
   - `res://scenes/options/options.tscn`.
 
   Menu otwiera scenę, jeśli istnieje, a w przeciwnym razie pokazuje komunikat
@@ -297,7 +393,7 @@ godot --headless --path . --export-release "Web" build/web/index.html
 - **Górny pasek** z walutami: `scenes/ui/top_bar.tscn`.
 - **Zapis**
   - Wszystkie dane gracza są w `GameState.data`.
-  - Gałęzie: `currencies`, `garage` (owned, current, paint, upgrades),
+  - Gałęzie: `currencies`, `garage` (owned, current, paint, upgrades, dyno),
     `progress` (races, wins, rival_level, best_times), `settings`.
   - Po zmianie wołaj `GameState.request_save()`.
   - Nowe pola dodawaj w `default_data()`; stare zapisy uzupełnią się same.
@@ -335,7 +431,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   5. `RACING`: po zielonym; start = puszczenie sprzęgła.
   6. `FINISHED`: meta liczona z interpolacją w obrębie klatki; wynik po 1,6 s.
 - **Fizyka** (`scripts/race/car_physics.gd`, bez węzłów, testowalna):
-  - silnik ↔ sprzęgło i skrzynia ↔ koła napędzane ↔ opona ↔ nadwozie, podkroki 1/240 s;
+  - silnik ↔ sprzęgło i skrzynia ↔ koła napędzane ↔ opona ↔ nadwozie, podkroki 1/240 s
+    (symulacje bez gracza: 1/120 s);
   - przyczepność: grip auta × temperatura opon × obciążenie osi napędzanej (FR dociąża przy
     przyspieszaniu, FF odciąża, AWD ma całą masę); przy uślizgu siła spada z prędkością poślizgu;
   - opony: zimne 0,72 przyczepności, optimum 0,50–0,72 temperatury, przegrzane 0,86;
@@ -343,14 +440,16 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   - `hold` = auto stoi na linii (silnik na luzie albo burnout);
   - `launch_window(spec)`: najlepsze obroty startu liczone symulacją 18,3 m (60 stóp), z pamięcią podręczną;
     pokazywane jako zielona strefa na obrotomierzu;
-  - `optimal_shift_rpm(g)`: obroty, przy których wyższy bieg daje więcej siły; zapalają diody.
+  - `optimal_shift_rpm(g)`: obroty, przy których wyższy bieg daje więcej siły; zapalają diody;
+  - `drive_rpm()`: obroty wynikające z prędkości kół; według nich boty zmieniają biegi;
+  - `simulate_run()` / `ideal_run(spec)`: przejazd idealnego kierowcy (sklep, hamownia, balans).
 - **Dane aut** (`scripts/race/car_db.gd`): moment, masa, grip, napęd, biegi czterech modeli.
-  `CarDB.build_spec(model_id, upgrades)` to miejsce na ulepszenia części z etapu 5
-  (teraz zwraca kopię danych bazowych). Czasy 1/4 mili przy dobrej jeździe:
-  Hayate Kei ok. 15,6 s, Hayate R 12,6 s, Kagero RS 12,0 s, Raiden GT-S 11,3 s.
-- **Rywale** (`scripts/race/rival_driver.gd`): poziom wyznacza auto (co 4 poziomy lepsze), moc
-  (mnożnik momentu) i umiejętność (reakcja, celność obrotów startu i zmiany biegów, burnout).
-  Rywal steruje tym samym modelem fizyki co gracz.
+  `CarDB.build_spec(model_id, upgrades)` nakłada części (`PartsDB.apply`).
+  Czasy 1/4 mili idealnego kierowcy (`ideal_run`), seryjnie: Hayate Kei 15,6 s, Hayate R 12,6 s,
+  Kagero RS 11,9 s, Raiden GT-S 11,2 s; Hayate Kei po pełnym tuningu 13,1 s.
+- **Rywale** (`scripts/race/rival_driver.gd`): poziom wyznacza auto, części i mnożnik momentu
+  (z tabeli `RivalTable`, patrz etap 5) oraz umiejętność (reakcja, celność obrotów startu
+  i zmiany biegów, burnout). Rywal steruje tym samym modelem fizyki co gracz.
 - **Widok** (`scripts/race/track_view.gd`): bez Camera2D; `PPM` = 9 px na metr, kamera trzyma
   auto gracza w 0,3 szerokości ekranu, warstwy przesuwają się z mnożnikiem paralaksy.
   `CarView.front_offset(model)` wyrównuje nos każdego auta do linii startu.
@@ -363,8 +462,9 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
 - Symulowane wejście: `Input.parse_input_event`. Dotyk podaje się w pikselach okna:
   `root.get_final_transform() * pozycja_w_grze`.
 - Skrypt testów (`-s tests/test_core.gd`) kompiluje się przed autoloadami: klasy, do których
-  odwołuje się bezpośrednio (`CarPhysics`, `CarDB`, `RivalDriver`, `RaceRewards`, `Dashboard`),
-  nie mogą używać nazw autoloadów. Deska dostaje jednostki od `race.gd` (`set_units`).
+  odwołuje się bezpośrednio (`CarPhysics`, `CarDB`, `RivalDriver`, `RaceRewards`, `Dashboard`,
+  `PartsDB`, `RivalTable`), nie mogą używać nazw autoloadów. Po dodaniu nowej klasy z `class_name`
+  uruchom `--import`, żeby trafiła do globalnej listy klas. Deska dostaje jednostki od `race.gd` (`set_units`).
   Do węzłów korzystających z autoloadów (np. `ResultScreen`) testy sięgają bez typu (`Node`).
 
 ### Git

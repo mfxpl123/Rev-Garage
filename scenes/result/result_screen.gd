@@ -5,9 +5,12 @@ extends Control
 ## Gotówkę dopisuje race.gd już na mecie (Economy.add), więc zamknięcie ekranu nic nie
 ## zabiera. Tutaj dochodzi tylko podwojenie po obejrzeniu reklamy (AdManager, placement
 ## "double_reward"): drugi raz ta sama suma, najwyżej raz na wyścig.
+## Po przegranej (bez falstartu) podpowiedź: która część da najwięcej czasu za swoją cenę
+## ([method PartsDB.recommend_async]) i przycisk SKLEP.
 
 signal retry_pressed
 signal garage_pressed
+signal shop_pressed
 
 const AD_PLACEMENT := "double_reward"
 const WIN_COLOR := Color(1.0, 0.84, 0.25)
@@ -21,6 +24,7 @@ var reward_total := 0
 var doubled := false
 
 var _ad_pending := false
+var _hint_rec := {}
 var _shown_total := 0.0
 var _total_tween: Tween
 var _toast_tween: Tween
@@ -36,6 +40,10 @@ var _toast_tween: Tween
 @onready var _retry: Button = $Panel/VBox/Buttons/Retry
 @onready var _garage: Button = $Panel/VBox/Buttons/Garage
 @onready var _cash_chip: CurrencyChip = $TopBar/Chips/Cash
+@onready var _hint: PanelContainer = $Panel/VBox/Hint
+@onready var _hint_icon: TextureRect = $Panel/VBox/Hint/HBox/Icon
+@onready var _hint_title: Label = $Panel/VBox/Hint/HBox/Text/Title
+@onready var _hint_detail: Label = $Panel/VBox/Hint/HBox/Text/Detail
 @onready var _toast: PanelContainer = $Toast
 @onready var _toast_label: Label = $Toast/Label
 
@@ -44,6 +52,7 @@ func _ready() -> void:
 	_double.pressed.connect(_on_double_pressed)
 	_retry.pressed.connect(func() -> void: retry_pressed.emit())
 	_garage.pressed.connect(func() -> void: garage_pressed.emit())
+	$Panel/VBox/Hint/HBox/Shop.pressed.connect(func() -> void: shop_pressed.emit())
 	AdManager.reward_earned.connect(_on_reward_earned)
 	AdManager.rewarded_ad_closed.connect(_on_ad_closed)
 	AdManager.rewarded_ad_failed.connect(_on_ad_failed)
@@ -74,6 +83,9 @@ func show_result(result: Dictionary, reward: Dictionary) -> void:
 
 	_fill_times(result, rival, falstart)
 	_fill_reward(reward)
+	_hint.visible = not won and not falstart
+	if _hint.visible:
+		_find_upgrade_hint()
 	_layout()
 
 	# Wejście: przyciemnienie, wiersze nagrody po kolei, licznik sumy, pasek gotówki.
@@ -160,6 +172,40 @@ func _set_total(value: float) -> void:
 	_total.text = Economy.format_amount(roundi(value))
 
 
+# --- Podpowiedź po przegranej ----------------------------------------------------
+
+## Liczona w tle (jedna symulacja na klatkę). Gotówka już zawiera nagrodę za ten wyścig.
+func _find_upgrade_hint() -> void:
+	_hint_icon.texture = null
+	_hint_title.text = "Liczę, co warto ulepszyć…"
+	_hint_detail.text = ""
+	var car := GameState.current_car_id()
+	var rec: Dictionary = await PartsDB.recommend_async(get_tree(), car, GameState.upgrades_of(car))
+	if not is_inside_tree():
+		return
+	set_upgrade_hint(rec, Economy.get_amount(Economy.CASH))
+
+
+## Wypełnia podpowiedź (osobno, żeby dało się ją sprawdzić w testach).
+func set_upgrade_hint(rec: Dictionary, cash: int) -> void:
+	_hint_rec = rec
+	if rec.is_empty():
+		_hint_icon.texture = null
+		_hint_title.text = "To auto ma już pełny tuning."
+		_hint_detail.text = "Szybsze auto kupisz w salonie."
+		return
+	var part := str(rec["part"])
+	_hint_icon.texture = load("res://assets/ui/parts/part_%s.png" % part)
+	_hint_title.text = "Warto ulepszyć: %s (poziom %d)" % [PartsDB.part_name(part), int(rec["level"])]
+	var price := int(rec["price"])
+	var gain := float(rec["gain"])
+	var gain_text := ("ok. −%.2f s na 1/4 mili, " % gain).replace(".", ",") if gain >= 0.01 else ""
+	if price <= cash:
+		_hint_detail.text = "%scena %s" % [gain_text, Economy.format_amount(price)]
+	else:
+		_hint_detail.text = "%sbrakuje %s" % [gain_text, Economy.format_amount(price - cash)]
+
+
 # --- Podwojenie nagrody (reklama) -------------------------------------------
 
 func _on_double_pressed() -> void:
@@ -180,6 +226,8 @@ func _on_reward_earned(placement: String) -> void:
 	_double.disabled = true
 	_mult.modulate.a = 1.0
 	_count_total(float(reward_total * 2))
+	if _hint.visible and not _hint_rec.is_empty():
+		set_upgrade_hint(_hint_rec, Economy.get_amount(Economy.CASH))
 
 
 func _on_ad_closed(placement: String) -> void:

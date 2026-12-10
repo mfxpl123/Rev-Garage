@@ -95,7 +95,7 @@ func _run() -> void:
 	f.store_string("{to nie jest json")
 	f.close()
 	gs.load_game()
-	_check(int(gs.data["currencies"]["cash"]) == 5000, "uszkodzony zapis -> domyślne")
+	_check(int(gs.data["currencies"]["cash"]) == int(gs.START_CASH), "uszkodzony zapis -> domyślne")
 
 	# Metadane aut z generatora.
 	var meta: Dictionary = CarView.meta()
@@ -117,6 +117,7 @@ func _run() -> void:
 	_check(ads.is_rewarded_ready(), "reklama gotowa ponownie")
 
 	_test_physics()
+	await _test_parts(gs)
 	_test_rivals()
 	_test_rewards()
 	_test_records(gs)
@@ -226,10 +227,34 @@ func _test_physics() -> void:
 func _test_rivals() -> void:
 	var p1 := RivalDriver.profile(1)
 	var p4 := RivalDriver.profile(4)
-	var p5 := RivalDriver.profile(5)
-	_check(p1["model"] == "hayate_kei" and p5["model"] == "hayate_r", "rywale: zmiana auta co 4 poziomy")
+	_check(p1["model"] == "hayate_kei" and p1["points"] == 0, "rywal poz. 1: seryjne Hayate Kei")
 	_check(p4["torque_mult"] > p1["torque_mult"], "rywale: moc rośnie z poziomem")
 	_check(RivalDriver.profile(10)["skill"] > p1["skill"], "rywale: umiejętności rosną")
+	# Tabela rywali (tools/balance_sim.gd): gładka krzywa czasów, auta tylko coraz lepsze.
+	var n := RivalTable.LEVELS.size()
+	_check(n >= 20 and RivalTable.TARGETS.size() == n, "tabela rywali: %d poziomów" % n)
+	var tiers_ok := true
+	var targets_ok := true
+	for i in range(1, n):
+		var a := RivalDriver.MODELS.find(str(RivalTable.LEVELS[i - 1][0]))
+		var b := RivalDriver.MODELS.find(str(RivalTable.LEVELS[i][0]))
+		tiers_ok = tiers_ok and a >= 0 and b >= a
+		targets_ok = targets_ok and RivalTable.TARGETS[i] < RivalTable.TARGETS[i - 1]
+	_check(tiers_ok, "tabela rywali: auta nie cofają się do słabszych")
+	_check(targets_ok, "tabela rywali: docelowe czasy maleją")
+	_check(RivalDriver.profile(n + 5)["model"] == RivalTable.LEVELS[n - 1][0], "rywal ponad tabelą = ostatni poziom")
+	var medians := {}
+	for lvl in [1, 8, 16]:
+		var times: Array[float] = []
+		for i in 9:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 500 + i
+			times.append(RivalDriver.new(lvl, rng).simulate_quarter()["time"])
+		times.sort()
+		medians[lvl] = times[4]
+		_check(absf(times[4] - RivalTable.TARGETS[lvl - 1]) < 0.35,
+			"rywal poz. %d: mediana %.2f s blisko celu %.2f s" % [lvl, times[4], RivalTable.TARGETS[lvl - 1]])
+	_check(medians[1] > medians[8] and medians[8] > medians[16], "rywale: coraz szybsi")
 	# Rywal każdego poziomu dojeżdża do mety (nie utknie na odcięciu).
 	for lvl in [1, 2, 4, 6, 9, 13, 20]:
 		var rng := RandomNumberGenerator.new()
@@ -344,7 +369,8 @@ func _test_race_flow(gs: Node) -> void:
 	var ads: Node = root.get_node("AdManager")
 	var total: int = race._reward["total"]
 	_check(total > 0, "nagroda za ukończony wyścig (%d)" % total)
-	_check(eco.get_amount(&"cash") == 5000 + total, "nagroda dopisana do gotówki na mecie")
+	var start_cash := int(gs.START_CASH)
+	_check(eco.get_amount(&"cash") == start_cash + total, "nagroda dopisana do gotówki na mecie")
 	_check(absf(gs.best_time(gs.current_car_id()) - et) < 0.002, "rekord auta zapisany")
 	_check(bool(race._result["won"]) == race._player_won(), "wynik: wygrana/przegrana")
 	race._show_result()
@@ -356,12 +382,111 @@ func _test_race_flow(gs: Node) -> void:
 	_check(not ads.is_rewarded_ready(), "podwojenie: reklama wyświetlona")
 	await ads.rewarded_ad_closed
 	await process_frame
-	_check(screen.doubled and eco.get_amount(&"cash") == 5000 + 2 * total, "nagroda podwojona po reklamie")
+	_check(screen.doubled and eco.get_amount(&"cash") == start_cash + 2 * total, "nagroda podwojona po reklamie")
 	screen._on_double_pressed()
-	_check(ads.is_rewarded_ready() and eco.get_amount(&"cash") == 5000 + 2 * total,
+	_check(ads.is_rewarded_ready() and eco.get_amount(&"cash") == start_cash + 2 * total,
 		"drugie podwojenie niemożliwe")
+	# Podpowiedź po przegranej: polecana część, cena albo brakująca kwota.
+	screen.set_upgrade_hint({"part": "turbo", "level": 2, "price": 2050, "gain": 0.21}, 1000)
+	_check(screen._hint_title.text.contains("Turbo") and screen._hint_detail.text.contains("brakuje 1 050")
+		and screen._hint_detail.text.contains("0,21"), "podpowiedź: brakująca kwota")
+	screen.set_upgrade_hint({"part": "opony", "level": 1, "price": 1100, "gain": 0.04}, 5000)
+	_check(screen._hint_detail.text.contains("cena 1 100"), "podpowiedź: cena, gdy stać gracza")
+	screen.set_upgrade_hint({}, 0)
+	_check(screen._hint_title.text.contains("pełny tuning"), "podpowiedź: pełny tuning")
 	race.queue_free()
 	await process_frame
+
+
+# --- Części i hamownia (etap 5) ------------------------------------------------
+
+func _test_parts(gs: Node) -> void:
+	_check(PartsDB.PARTS.size() == 7, "7 części")
+	var prices_ok := true
+	for part in PartsDB.PARTS:
+		for lvl in range(2, PartsDB.MAX_LEVEL + 1):
+			prices_ok = prices_ok and PartsDB.price("hayate_kei", part, lvl) > PartsDB.price("hayate_kei", part, lvl - 1)
+		prices_ok = prices_ok and PartsDB.price("raiden_gts", part, 1) > PartsDB.price("hayate_kei", part, 1)
+	_check(prices_ok, "ceny rosną z poziomem i klasą auta")
+	_check(PartsDB.price("hayate_kei", "turbo", 6) == 0 and PartsDB.price("hayate_kei", "turbo", 0) == 0,
+		"brak ceny poza poziomami 1–5")
+
+	# Efekty części.
+	var base := CarDB.build_spec("hayate_kei")
+	_check(CarDB.build_spec("hayate_kei", {}) == base and PartsDB.apply(base, {}) == base, "bez części: dane seryjne")
+	var turbo := CarDB.build_spec("hayate_kei", {"turbo": 5})
+	_check(CarDB.torque_at(turbo, 5000.0) > CarDB.torque_at(base, 5000.0) * 1.2
+		and CarDB.torque_at(turbo, 1200.0) < CarDB.torque_at(base, 1200.0) * 1.05, "turbo: moment od średnich obrotów")
+	var ecu := CarDB.build_spec("hayate_kei", {"ecu": 3})
+	_check(float(ecu["limiter_rpm"]) > float(base["limiter_rpm"]), "ECU: wyższe odcięcie")
+	_check(float(CarDB.build_spec("hayate_kei", {"opony": 2})["grip"]) > float(base["grip"]), "opony: przyczepność")
+	_check(float(CarDB.build_spec("hayate_kei", {"masa": 2})["mass"]) < float(base["mass"]), "redukcja masy")
+	var box := CarDB.build_spec("hayate_kei", {"skrzynia": 2})
+	_check(float(box["shift_time"]) < float(base["shift_time"]), "skrzynia: krótsza zmiana biegu")
+	_check(str(PartsDB.effect_text("hayate_kei", "turbo")).contains("%"), "opis efektu części")
+
+	# Każda część przyspiesza auto, a pełny tuning zostaje wolniejszy od seryjnego auta wyższej klasy.
+	var t0 := CarPhysics.ideal_run(base).x
+	for part in PartsDB.PARTS:
+		var t := CarPhysics.ideal_run(CarDB.build_spec("hayate_kei", {part: 3})).x
+		_check(t < t0 - 0.02, "%s 3: szybciej (%.2f -> %.2f s)" % [part, t0, t])
+	var full := {}
+	for part in PartsDB.PARTS:
+		full[part] = PartsDB.MAX_LEVEL
+	var t_full := CarPhysics.ideal_run(CarDB.build_spec("hayate_kei", full)).x
+	var t_next := CarPhysics.ideal_run(CarDB.build_spec("hayate_r")).x
+	_check(t_full < t0 - 1.5 and t_full > t_next, "pełny tuning Kei %.2f s: szybciej, ale wolniej od Hayate R (%.2f s)"
+		% [t_full, t_next])
+
+	# Podpowiedź na start i założenia balansu (szczegóły: tools/balance_sim.gd).
+	var rec := PartsDB.recommend("hayate_kei", {})
+	_check(rec.get("part", "") == "turbo" and float(rec["gain"]) > 0.1, "podpowiedź na start: turbo (%s)" % rec)
+	var cheapest := 1000000
+	for part in PartsDB.PARTS:
+		cheapest = mini(cheapest, PartsDB.price("hayate_kei", part, 1))
+	var one_win := RaceRewards.win_reward(1) * 1.5   # z premiami za start, zmiany i rekord
+	var three_wins := RaceRewards.win_reward(1) + RaceRewards.win_reward(2) + RaceRewards.win_reward(3)
+	_check(cheapest > one_win and int(rec["price"]) <= three_wins * 1.3,
+		"pierwsza część po 2–3 wygranych (najtańsza %d, polecana %d)" % [cheapest, rec["price"]])
+	_check(PartsDB.full_tune_price("hayate_kei") > 50000 and PartsDB.full_tune_price("hayate_kei") < 100000,
+		"pełny tuning Kei: %d" % PartsDB.full_tune_price("hayate_kei"))
+	_check(PartsDB.spread(9) == {"turbo": 2, "wtrysk": 2, "ecu": 1, "wydech": 1, "opony": 1, "skrzynia": 1, "masa": 1},
+		"punkty ulepszeń rywala rozdane po kolei")
+
+	# Zapis ulepszeń i pomiaru hamowni.
+	gs.data = gs.default_data()
+	_check(gs.upgrades_of("hayate_kei").is_empty() and gs.dyno_snapshot("hayate_kei").is_empty(), "nowa gra: bez części")
+	gs.set_part_level("hayate_kei", "turbo", 2)
+	gs.set_dyno_snapshot("hayate_kei", {"turbo": 1})
+	gs.save_game()
+	gs.load_game()
+	_check(gs.upgrades_of("hayate_kei") == {"turbo": 2}, "ulepszenia po odczycie")
+	_check(gs.dyno_snapshot("hayate_kei") == {"turbo": 1}, "pomiar hamowni po odczycie")
+
+	# Hamownia: pomiar porównuje z poprzednim i zapisuje nowy punkt odniesienia.
+	var dyno: Node = load("res://scenes/dyno/dyno.tscn").instantiate()
+	root.add_child(dyno)
+	await process_frame
+	_check(dyno._changed and not dyno._old_spec.is_empty(), "hamownia: jest zmiana od poprzedniego pomiaru")
+	dyno._finish_run()
+	_check(dyno._power_delta.text.begins_with("+") and dyno._power_delta.text.ends_with("KM"),
+		"hamownia: przyrost mocy (%s)" % dyno._power_delta.text)
+	_check(gs.dyno_snapshot("hayate_kei") == {"turbo": 2}, "hamownia: nowy pomiar zapisany")
+	dyno.queue_free()
+
+	# Sklep: zakup części za gotówkę (bez przejścia na hamownię).
+	var shop: Node = load("res://scenes/parts_shop/parts_shop.tscn").instantiate()
+	root.add_child(shop)
+	await process_frame
+	var eco: Node = root.get_node("Economy")
+	gs.data["currencies"]["cash"] = 0
+	shop._select("wtrysk")
+	_check(shop._buy.disabled and shop._buy.text.begins_with("BRAKUJE"), "sklep: brak gotówki blokuje zakup")
+	eco.add(&"cash", 5000)
+	_check(not shop._buy.disabled and shop._buy.text.begins_with("KUP"), "sklep: przycisk KUP")
+	shop.queue_free()
+	await process_frame
+	gs.data = gs.default_data()
 
 
 # --- Nagrody i rekordy ---------------------------------------------------------

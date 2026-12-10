@@ -6,6 +6,9 @@ extends Control
 
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 const RACE_SCENE := "res://scenes/race/race.tscn"
+const GARAGE_SCENE := "res://scenes/garage/garage.tscn"
+const SHOP_SCENE := "res://scenes/parts_shop/parts_shop.tscn"
+const DYNO_SCENE := "res://scenes/dyno/dyno.tscn"
 const SWATCH := preload("res://assets/ui/swatch.png")
 const SWATCH_SELECTED := preload("res://assets/ui/swatch_selected.png")
 
@@ -26,6 +29,8 @@ func _ready() -> void:
 	_drag.pressed.connect(_start_drag)
 	$Modes/Story.pressed.connect(_show_toast.bind("FABUŁA jest jeszcze zablokowana."))
 	$Back.pressed.connect(_back)
+	$Card/VBox/Tune/Parts.pressed.connect(_open_tuning.bind(SHOP_SCENE))
+	$Card/VBox/Tune/Dyno.pressed.connect(_open_tuning.bind(DYNO_SCENE))
 	_toast.modulate.a = 0.0
 	_build_swatches()
 	_refresh()
@@ -42,7 +47,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	var car_id := GameState.current_car_id()
-	var spec := CarDB.build_spec(car_id, GameState.data["garage"]["upgrades"].get(car_id, {}))
+	var upgrades := GameState.upgrades_of(car_id)
+	var spec := CarDB.build_spec(car_id, upgrades)
 	_name.text = CarView.model_name(car_id).to_upper()
 	for c in _stats.get_children():
 		c.queue_free()
@@ -52,6 +58,8 @@ func _refresh() -> void:
 	_add_stat("Masa", "%d kg" % roundi(float(spec["mass"])))
 	_add_stat("Napęd", "%s, %d biegów" % [CarDB.DRIVE_NAMES.get(str(spec["drive"]), "?"),
 		(spec["gears"] as Array).size()])
+	_add_stat("Części", "%d/%d poziomów" % [PartsDB.total_levels(upgrades),
+		PartsDB.PARTS.size() * PartsDB.MAX_LEVEL])
 	var paint := GameState.current_paint_id()
 	for id in _swatches:
 		_swatches[id]["frame"].visible = id == paint
@@ -105,6 +113,14 @@ func _set_paint(paint_id: String) -> void:
 func _start_drag() -> void:
 	AudioManager.play_ui(&"click")
 	get_tree().change_scene_to_file(RACE_SCENE)
+
+
+## Sklep części i hamownia wracają potem do garażu.
+func _open_tuning(scene: String) -> void:
+	AudioManager.play_ui(&"click")
+	GameState.shop_back_scene = GARAGE_SCENE
+	GameState.dyno_back_scene = GARAGE_SCENE
+	get_tree().change_scene_to_file(scene)
 
 
 func _back() -> void:

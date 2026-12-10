@@ -16,6 +16,7 @@ extends Control
 enum Phase { PREP, STAGING, STAGED, COUNTDOWN, RACING, FINISHED }
 
 const GARAGE_SCENE := "res://scenes/garage/garage.tscn"
+const SHOP_SCENE := "res://scenes/parts_shop/parts_shop.tscn"
 const RESULT_SCENE := preload("res://scenes/result/result_screen.tscn")
 const RACE_DISTANCE := 402.0
 const SIXTY_FEET := 18.288
@@ -403,6 +404,7 @@ func _show_result() -> void:
 	add_child(result_screen)
 	result_screen.retry_pressed.connect(_retry)
 	result_screen.garage_pressed.connect(_to_garage)
+	result_screen.shop_pressed.connect(_to_shop)
 	result_screen.show_result(_result, _reward)
 
 
@@ -473,6 +475,15 @@ func _to_garage() -> void:
 	get_tree().paused = false
 	AudioManager.engine_stop()
 	get_tree().change_scene_to_file(GARAGE_SCENE)
+
+
+## Z podpowiedzi po przegranej: sklep części, z którego wraca się do garażu.
+func _to_shop() -> void:
+	get_tree().paused = false
+	AudioManager.engine_stop()
+	GameState.shop_back_scene = GARAGE_SCENE
+	GameState.dyno_back_scene = GARAGE_SCENE
+	get_tree().change_scene_to_file(SHOP_SCENE)
 
 
 func _notification(what: int) -> void:

@@ -619,6 +619,268 @@ def gen_icons():
 
 
 # ---------------------------------------------------------------------------
+# Części tuningowe (etap 5): ikony 16x16, kropki poziomu, ikona hamowni
+# ---------------------------------------------------------------------------
+METAL = [(92, 96, 116), (150, 156, 176), (206, 210, 226), (246, 248, 255)]
+
+
+def disc(img, cx, cy, r, c):
+    """Wypełnione koło o środku w rogu piksela (cx, cy)."""
+    for y in range(img.height):
+        for x in range(img.width):
+            if circle_px(cx, cy, x, y) <= r:
+                put(img, x, y, c)
+
+
+def ring(img, cx, cy, r0, r1, c):
+    for y in range(img.height):
+        for x in range(img.width):
+            if r0 <= circle_px(cx, cy, x, y) <= r1:
+                put(img, x, y, c)
+
+
+def part_icon_turbo():
+    img = new(16, 16)
+    rect(img, 8, 2, 14, 6, METAL[1])                     # wylot sprężarki
+    hline(img, 8, 14, 2, METAL[3])
+    hline(img, 8, 14, 6, METAL[0])
+    rect(img, 13, 1, 14, 7, METAL[2])                    # kołnierz
+    disc(img, 7, 9, 5.6, METAL[1])                       # obudowa (ślimak)
+    ring(img, 7, 9, 4.4, 5.6, METAL[2])
+    for y in range(16):
+        for x in range(16):
+            if circle_px(7, 9, x, y) <= 5.6 and x + y < 12:
+                put(img, x, y, METAL[3])
+    disc(img, 7, 9, 3.0, G1)                             # wirnik
+    for (x, y) in [(6, 7), (8, 8), (6, 9), (7, 10), (5, 8)]:
+        put(img, x, y, G4)
+    rect(img, 6, 8, 7, 9, METAL[2])                      # piasta
+    put(img, 6, 8, WHITE)
+    return outline(img)
+
+
+def part_icon_injector():
+    img = new(16, 16)
+    rect(img, 6, 1, 9, 2, G2)                            # złącze
+    rect(img, 5, 3, 10, 8, METAL[1])                     # korpus
+    vline(img, 5, 3, 8, METAL[3])
+    vline(img, 10, 3, 8, METAL[0])
+    rect(img, 5, 5, 10, 6, RED)                          # pierścień
+    hline(img, 5, 10, 5, (255, 110, 100))
+    rect(img, 6, 9, 9, 10, METAL[0])                     # szyjka
+    rect(img, 7, 11, 8, 11, METAL[2])                    # dysza
+    for (x, y) in [(7, 13), (8, 13), (5, 14), (10, 14), (6, 15), (9, 15), (3, 15), (12, 15), (7, 15)]:
+        put(img, x, y, CYAN)
+    img = outline(img)
+    for (x, y) in [(5, 14), (10, 14), (3, 15), (12, 15)]:
+        put(img, x, y, (170, 240, 255))
+    return img
+
+
+def part_icon_ecu():
+    img = new(16, 16)
+    for i in range(4, 12, 2):                            # nóżki
+        vline(img, i, 1, 2, METAL[2])
+        vline(img, i, 13, 14, METAL[2])
+        hline(img, 1, 2, i, METAL[2])
+        hline(img, 13, 14, i, METAL[2])
+    img = outline(img)
+    rect(img, 3, 3, 12, 12, G1)                          # układ
+    rect(img, 4, 4, 11, 11, G2)
+    hline(img, 4, 11, 4, G3)
+    rect(img, 6, 6, 9, 9, G0)
+    rect(img, 7, 7, 8, 8, GREEN)
+    put(img, 7, 7, (190, 255, 200))
+    put(img, 10, 10, YELLOW)
+    hline(img, 3, 12, 3, OUT)
+    hline(img, 3, 12, 12, OUT)
+    vline(img, 3, 3, 12, OUT)
+    vline(img, 12, 3, 12, OUT)
+    return img
+
+
+def part_icon_exhaust():
+    img = new(16, 16)
+    rect(img, 1, 8, 10, 12, METAL[1])                    # rura
+    hline(img, 1, 10, 8, METAL[3])
+    hline(img, 1, 10, 9, METAL[2])
+    hline(img, 1, 10, 12, METAL[0])
+    rect(img, 11, 6, 14, 14, METAL[2])                   # końcówka
+    vline(img, 11, 6, 14, METAL[3])
+    rect(img, 13, 8, 14, 12, G0)
+    vline(img, 12, 7, 13, METAL[1])
+    img = outline(img)
+    for (cx, cy, r) in [(5, 4, 2.2), (10, 2.5, 1.6)]:    # dymek
+        layer = new(16, 16)
+        disc(layer, cx, cy, r, (150, 150, 170))
+        disc(layer, cx - 0.6, cy - 0.6, r * 0.55, (205, 205, 220))
+        img = Image.alpha_composite(img, layer)
+    return img
+
+
+def part_icon_tire():
+    img = new(16, 16)
+    disc(img, 8, 8, 7.0, G1)                             # opona
+    ring(img, 8, 8, 5.9, 7.0, G0)
+    for a in range(0, 360, 30):                          # bieżnik
+        x = 8 + 6.4 * math.cos(math.radians(a))
+        y = 8 + 6.4 * math.sin(math.radians(a))
+        put(img, int(x), int(y), G3)
+    disc(img, 8, 8, 4.0, METAL[1])                       # felga
+    ring(img, 8, 8, 3.2, 4.0, METAL[2])
+    for (x, y) in [(6, 6), (9, 6), (6, 9), (9, 9)]:
+        put(img, x, y, G2)
+    rect(img, 7, 7, 8, 8, METAL[3])
+    put(img, 5, 4, WHITE)
+    return outline(img)
+
+
+def part_icon_gearbox():
+    img = new(16, 16)
+    for a in range(0, 360, 45):                          # zęby koła
+        for d in (5.6, 6.5):
+            x = 8 + d * math.cos(math.radians(a))
+            y = 8 + d * math.sin(math.radians(a))
+            rect(img, int(x) - 1 + (1 if x - int(x) > 0.5 else 0), int(y) - 1 + (1 if y - int(y) > 0.5 else 0),
+                 int(x) + (1 if x - int(x) > 0.5 else 0), int(y) + (1 if y - int(y) > 0.5 else 0), METAL[1])
+    disc(img, 8, 8, 5.2, METAL[1])
+    for y in range(16):
+        for x in range(16):
+            if circle_px(8, 8, x, y) <= 5.2 and x + y < 13:
+                put(img, x, y, METAL[2])
+    disc(img, 8, 8, 2.2, G0)
+    ring(img, 8, 8, 2.2, 3.0, METAL[3])
+    return outline(img)
+
+
+def part_icon_weight():
+    img = new(16, 16)
+    for y in range(5, 15):                               # odważnik (trapez)
+        inset = (14 - y) // 3
+        hline(img, 1 + inset, 11 - inset, y, G2)
+        put(img, 1 + inset, y, G4)
+        put(img, 11 - inset, y, G1)
+    hline(img, 4, 8, 5, G4)
+    rect(img, 5, 2, 7, 4, G3)                            # uchwyt
+    rect(img, 5, 3, 7, 3, G1)
+    img = outline(img)
+    rect(img, 5, 3, 7, 3, OUT)
+    tiny_text(img, 4, 8, "K", YELLOW)
+    for i, (x0, x1) in enumerate([(13, 14), (13, 14), (13, 14), (12, 15), (13, 14)]):
+        hline(img, x0, x1, 5 + i, GREEN)                 # strzałka w dół
+    put(img, 13, 10, GREEN)
+    put(img, 14, 10, GREEN)
+    return img
+
+
+def gen_parts():
+    icons = {
+        "turbo": part_icon_turbo(), "wtrysk": part_icon_injector(), "ecu": part_icon_ecu(),
+        "wydech": part_icon_exhaust(), "opony": part_icon_tire(), "skrzynia": part_icon_gearbox(),
+        "masa": part_icon_weight(),
+    }
+    for pid, img in icons.items():
+        save(img, f"ui/parts/part_{pid}.png")
+    # Kropki poziomu 6x6: zapalona, zgaszona, następny poziom (do kupienia).
+    for name, (fill, hi) in {"on": (YELLOW, (255, 246, 190)), "off": (G1, G2),
+                             "next": ((40, 120, 60), (64, 176, 80))}.items():
+        pip = new(6, 6)
+        rect(pip, 0, 0, 5, 5, OUT)
+        rect(pip, 1, 1, 4, 4, fill)
+        hline(pip, 1, 3, 1, hi)
+        save(pip, f"ui/parts/pip_{name}.png")
+    # Ikona hamowni 12x12 (wykres) w stylu pozostałych ikon przycisków.
+    dy = from_map([
+        "kkkkkkkkkkkk",
+        "kGGGGGGGGGGk",
+        "kGGGGGGGGRGk",
+        "kGGGGGGRRGGk",
+        "kGGGGGRGGGGk",
+        "kGGGGRGGGcGk",
+        "kGGRRGGGcGGk",
+        "kGRGGGccGGGk",
+        "kGGGcccGGGGk",
+        "kGccGGGGGGGk",
+        "kMMMMMMMMMMk",
+        "kkkkkkkkkkkk",
+    ], ICON_PAL)
+    save(dy, "ui/icon_dyno.png")
+
+
+# ---------------------------------------------------------------------------
+# Hamownia: ściana warsztatu, podłoga, rolki, wentylator
+# ---------------------------------------------------------------------------
+def gen_dyno():
+    # Ściana z blachy falistej (kafel 32x32, powtarzalny).
+    wall = new(32, 32)
+    for y in range(32):
+        for x in range(32):
+            k = (x % 8)
+            c = [(30, 32, 44), (36, 38, 52), (42, 44, 60), (36, 38, 52), (30, 32, 44), (26, 28, 38),
+                 (24, 26, 36), (26, 28, 38)][k]
+            put(wall, x, y, c)
+    hline(wall, 0, 31, 31, (20, 20, 28))
+    for x in (3, 19):
+        put(wall, x, 2, (60, 62, 80))
+    save(wall, "sprites/dyno/wall.png")
+
+    # Podłoga: beton z żółto-czarną krawędzią (kafel 32x24).
+    floor = new(32, 24)
+    rnd = random.Random(55)
+    for y in range(24):
+        for x in range(32):
+            base = (58, 58, 66) if y > 3 else (34, 34, 40)
+            if y > 3 and rnd.random() < 0.08:
+                base = (66, 66, 76)
+            put(floor, x, y, base)
+    for x in range(32):
+        stripe = ((x // 4) % 2 == 0)
+        for y in (0, 1, 2):
+            put(floor, x, y, YELLOW if stripe else (24, 22, 28))
+    hline(floor, 0, 31, 3, OUT)
+    save(floor, "sprites/dyno/floor.png")
+
+    # Rolka hamowni (widać górną część walca w szczelinie podłogi): 2 klatki obrotu.
+    for frame in range(2):
+        rl = new(22, 8)
+        rect(rl, 0, 0, 21, 7, OUT)
+        rect(rl, 1, 1, 20, 6, (22, 20, 28))
+        rect(rl, 3, 1, 18, 5, METAL[1])
+        hline(rl, 3, 18, 1, METAL[3])
+        hline(rl, 3, 18, 5, METAL[0])
+        for x in range(3 + frame * 2, 19, 4):
+            vline(rl, x, 2, 4, METAL[0])
+        save(rl, f"sprites/dyno/roller_{frame}.png")
+
+    # Wentylator chłodzący na stojaku (obudowa) i łopatki (osobno, do obracania).
+    fan = new(36, 44)
+    disc(fan, 18, 16, 15.5, G2)
+    ring(fan, 18, 16, 13.5, 15.5, G4)
+    disc(fan, 18, 16, 13.4, (18, 18, 24))
+    rect(fan, 16, 31, 19, 39, G3)
+    rect(fan, 8, 39, 27, 42, G2)
+    hline(fan, 8, 27, 39, G4)
+    fan = outline(fan)
+    for a in range(0, 360, 30):                          # kratka
+        for d in range(4, 14):
+            x = 18 + d * math.cos(math.radians(a)) - 0.5
+            y = 16 + d * math.sin(math.radians(a)) - 0.5
+            if d % 3 == 0:
+                put(fan, int(round(x)), int(round(y)), G3)
+    save(fan, "sprites/dyno/fan.png")
+    bl = new(24, 24)
+    for k in range(3):
+        a0 = k * 120
+        for t in range(0, 50, 2):
+            for d in range(3, 11):
+                a = math.radians(a0 + t * (1.0 if d > 6 else 0.8))
+                put(bl, int(12 + d * math.cos(a)), int(12 + d * math.sin(a)), G4 if d < 9 else G5)
+    disc(bl, 12, 12, 2.6, G5)
+    put(bl, 11, 11, WHITE)
+    save(bl, "sprites/dyno/fan_blades.png")
+
+
+# ---------------------------------------------------------------------------
 # Logo "REV GARAGE"
 # ---------------------------------------------------------------------------
 def skew_mask(mask, step=3):
@@ -1776,12 +2038,14 @@ def main():
     gen_font()
     gen_ui()
     gen_icons()
+    gen_parts()
     gen_logo()
     gen_cars()
     gen_sky()
     gen_city()
     gen_track()
     gen_track_signs()
+    gen_dyno()
     gen_fx()
     gen_tree()
     gen_hud()
