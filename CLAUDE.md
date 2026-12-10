@@ -105,7 +105,7 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 | 3 | Wyścig z fizyką i deską rozdzielczą | ✅ zrobione (razem z etapem 2) | `4aa4305` |
 | 4 | Ekran wyniku i ekonomia | ✅ zrobione | `ee78eae` |
 | 5 | Hamownia i sklep części | ✅ zrobione | `46a6d90` |
-| 6 | Salon i zapis gry | ✅ zrobione | (uzupełnić) |
+| 6 | Salon i zapis gry | ✅ zrobione | `74cf0c6` |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ następny, czeka na decyzję | |
 
 Etap 1 obejmuje też grafiki potrzebne w późniejszych etapach:
