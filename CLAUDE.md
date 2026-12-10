@@ -484,7 +484,7 @@ na prawdziwych autach, ale nazwy są fikcyjne; prawdziwych marek i modeli nie pi
 - **Układ:** szersza kolumna przycisków (mieści „SKLEP CZĘŚCI” w 2×); księżyc i komunikat
   nie nachodzą na przyciski.
 
-### Poprawka układu przy innych proporcjach ekranu i bezpieczne strefy telefonu
+### Poprawka układu przy innych proporcjach ekranu i bezpieczne strefy telefonu (`e4fabad`)
 
 Zgłoszenie: po pauzie panel PAUZA / WZNÓW był częściowo poza prawą krawędzią, pedał GAZ ucięty.
 Zrzuty: `docs/zrzut_wyscig_4x3.png`, `docs/zrzut_pauza_4x3.png`, `docs/zrzut_wyscig_20x9.png`,
