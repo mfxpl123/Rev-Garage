@@ -2,8 +2,9 @@ extends Control
 ## Menu główne: logo, przyciski ekranów, pasek walut, jadące auto na tle miasta.
 
 ## Ekrany dochodzą w kolejnych etapach — przycisk otwiera scenę, jeśli już istnieje.
+## WYŚCIG prowadzi do garażu, gdzie wybiera się tryb (Drag uruchamia wyścig).
 const SCREENS := {
-	"race": "res://scenes/race/race.tscn",
+	"race": "res://scenes/garage/garage.tscn",
 	"garage": "res://scenes/garage/garage.tscn",
 	"dealer": "res://scenes/dealer/dealer.tscn",
 	"parts": "res://scenes/parts_shop/parts_shop.tscn",
@@ -28,6 +29,8 @@ func _ready() -> void:
 
 func _open(screen: String) -> void:
 	AudioManager.play_ui(&"click")
+	# Z przycisku WYŚCIG garaż od razu podświetla wybór trybu.
+	GameState.highlight_modes = screen == "race"
 	var path: String = SCREENS[screen]
 	if ResourceLoader.exists(path):
 		get_tree().change_scene_to_file(path)

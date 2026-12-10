@@ -1,0 +1,128 @@
+extends Control
+## Garaż: auto gracza na tle nocnego miasta, dane techniczne, lakier i wybór trybu.
+##
+## Tryby: DRAG (wyścig 1/4 mili), ULICA (wkrótce), FABUŁA (zablokowana, z kłódką).
+## Z menu otwiera go zarówno GARAŻ, jak i WYŚCIG (wtedy podświetla wybór trybu).
+
+const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
+const RACE_SCENE := "res://scenes/race/race.tscn"
+const SWATCH := preload("res://assets/ui/swatch.png")
+const SWATCH_SELECTED := preload("res://assets/ui/swatch_selected.png")
+
+var _toast_tween: Tween
+var _swatches := {}
+
+@onready var _city: CityBackground = $CityBackground
+@onready var _name: Label = $Card/VBox/Name
+@onready var _stats: GridContainer = $Card/VBox/Stats
+@onready var _swatch_row: HBoxContainer = $Card/VBox/Paint/Swatches
+@onready var _info: Label = $Modes/Info/Label
+@onready var _drag: Button = $Modes/Drag
+@onready var _toast: PanelContainer = $Toast
+@onready var _toast_label: Label = $Toast/Label
+
+
+func _ready() -> void:
+	_drag.pressed.connect(_start_drag)
+	$Modes/Street.pressed.connect(_show_toast.bind("Tryb ULICA pojawi się wkrótce."))
+	$Modes/Story.pressed.connect(_show_toast.bind("FABUŁA jest jeszcze zablokowana."))
+	$Back.pressed.connect(_back)
+	_toast.modulate.a = 0.0
+	_build_swatches()
+	_refresh()
+	if GameState.highlight_modes:
+		GameState.highlight_modes = false
+		_highlight_modes()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		_back()
+		get_viewport().set_input_as_handled()
+
+
+func _refresh() -> void:
+	var car_id := GameState.current_car_id()
+	var spec := CarDB.build_spec(car_id, GameState.data["garage"]["upgrades"].get(car_id, {}))
+	_name.text = CarView.model_name(car_id).to_upper()
+	for c in _stats.get_children():
+		c.queue_free()
+	var peak := CarDB.peak_torque(spec)
+	_add_stat("Moc", "%d KM" % roundi(CarDB.peak_power_hp(spec)))
+	_add_stat("Moment", "%d Nm" % roundi(peak.y))
+	_add_stat("Masa", "%d kg" % roundi(float(spec["mass"])))
+	_add_stat("Napęd", "%s, %d biegów" % [CarDB.DRIVE_NAMES.get(str(spec["drive"]), "?"),
+		(spec["gears"] as Array).size()])
+	var paint := GameState.current_paint_id()
+	for id in _swatches:
+		_swatches[id]["frame"].visible = id == paint
+	var prog: Dictionary = GameState.data["progress"]
+	_info.text = "1/4 mili (402 m) na torze.\nRywal: poziom %d\nWyścigi: %d, wygrane: %d" % [
+		int(prog.get("rival_level", 1)), int(prog.get("races", 0)), int(prog.get("wins", 0))]
+	_city.refresh_car()
+
+
+func _add_stat(label: String, value: String) -> void:
+	var a := Label.new()
+	a.text = label
+	a.modulate = Color(0.7, 0.7, 0.8)
+	_stats.add_child(a)
+	var b := Label.new()
+	b.text = value
+	_stats.add_child(b)
+
+
+func _build_swatches() -> void:
+	var paints: Dictionary = CarView.meta()["paints"]
+	for id in paints:
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(20, 20)
+		var frame := TextureRect.new()
+		frame.texture = SWATCH_SELECTED
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(frame)
+		var b := TextureButton.new()
+		b.texture_normal = SWATCH
+		b.position = Vector2(2, 2)
+		b.self_modulate = Color(str(paints[id]["color"]))
+		b.tooltip_text = str(paints[id]["name"])
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_set_paint.bind(id))
+		holder.add_child(b)
+		_swatch_row.add_child(holder)
+		_swatches[id] = {"frame": frame, "button": b}
+
+
+func _set_paint(paint_id: String) -> void:
+	AudioManager.play_ui(&"click")
+	GameState.set_current_paint(paint_id)
+	_refresh()
+
+
+func _start_drag() -> void:
+	AudioManager.play_ui(&"click")
+	get_tree().change_scene_to_file(RACE_SCENE)
+
+
+func _back() -> void:
+	AudioManager.play_ui(&"click")
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+## Krótkie mignięcie kolumny trybów po wejściu przyciskiem WYŚCIG.
+func _highlight_modes() -> void:
+	var t := create_tween()
+	for i in 2:
+		t.tween_property(_drag, "modulate", Color(1.6, 1.4, 0.8), 0.15)
+		t.tween_property(_drag, "modulate", Color.WHITE, 0.2)
+
+
+func _show_toast(text: String) -> void:
+	AudioManager.play_ui(&"click")
+	_toast_label.text = text
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(_toast, "modulate:a", 1.0, 0.12)
+	_toast_tween.tween_interval(1.6)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.3)

@@ -1,7 +1,7 @@
 class_name CityBackground
 extends Control
 ## Nocne miasto z paralaksą i (opcjonalnie) autem gracza na ulicy.
-## Używane w menu głównym, a później w garażu.
+## Używane w menu głównym i w garażu.
 
 ## Prędkość "jazdy" w px/s (0 = postój). Warstwy przesuwają się z własnym mnożnikiem.
 @export var drive_speed: float = 0.0
@@ -12,6 +12,8 @@ extends Control
 @export_range(0.0, 1.0) var car_x_ratio := 0.3
 ## Odległość ziemi pod autem od dołu ekranu (px).
 @export var car_ground_from_bottom := 22
+## Powiększenie auta (całkowite, np. 2 w garażu — auto „bliżej kamery”).
+@export_range(1, 3) var car_scale := 1
 ## Pozioma pozycja środka księżyca jako ułamek szerokości ekranu.
 @export_range(0.0, 1.0) var moon_x_ratio := 0.63
 
@@ -38,5 +40,12 @@ func _process(delta: float) -> void:
 
 func _layout() -> void:
 	car.visible = show_car
+	car.scale = Vector2(car_scale, car_scale)
 	car.position = Vector2(floorf(size.x * car_x_ratio), size.y - car_ground_from_bottom)
 	_moon.position = Vector2(floorf(size.x * moon_x_ratio) - 17.0, floorf(maxf(24.0, size.y - 240.0)))
+
+
+## Odświeża auto po zmianie modelu albo lakieru w zapisie gracza.
+func refresh_car() -> void:
+	car.model_id = car_model if car_model != "" else GameState.current_car_id()
+	car.paint_id = GameState.current_paint_id()

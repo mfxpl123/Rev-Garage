@@ -10,6 +10,12 @@ Auta i marki są fikcyjne (Mirai Kei, Kazu S13R, Torano GT, Raijin RZ).
 
 ![Menu główne](docs/zrzut_menu.png)
 
+| Garaż | Start |
+|-------|-------|
+| ![Garaż](docs/zrzut_garaz.png) | ![Choinka startowa](docs/zrzut_wyscig_start.png) |
+| **Wyścig** | **Wynik** |
+| ![Wyścig drag](docs/zrzut_wyscig.png) | ![Wynik wyścigu](docs/zrzut_wynik.png) |
+
 Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
 
 ## Stan prac
@@ -17,12 +23,34 @@ Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png)
 | Etap | Zakres | Status |
 |------|--------|--------|
 | 1 | Szkielet projektu, generator grafik, menu główne | ✅ gotowe |
-| 2 | Garaż | ⏳ |
-| 3 | Wyścig z fizyką i deską rozdzielczą | ⏳ |
+| 2 | Garaż | ✅ gotowe |
+| 3 | Wyścig z fizyką i deską rozdzielczą | ✅ gotowe |
 | 4 | Ekran wyniku i ekonomia | ⏳ |
 | 5 | Hamownia i sklep części | ⏳ |
 | 6 | Salon i zapis gry | ⏳ |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ |
+
+## Jak grać
+
+Menu → **WYŚCIG** → w garażu tryb **DRAG** (1/4 mili, 402 m).
+
+1. **Burnout:** gaz + hamulec nagrzewa opony; pasek OPONY powinien dojść do zielonego pola.
+2. **Podjazd:** wciśnij i trzymaj **sprzęgło**; auta podjadą do linii, po chwili ruszy choinka.
+3. **Start:** gazem trzymaj obroty w zielonej strefie obrotomierza i puść sprzęgło na **zielonym**.
+   Puszczenie przed zielonym to falstart; za dużo obrotów = uślizg kół, za mało = auto się dusi.
+4. **Biegi:** zmieniaj łopatką **+**, gdy zapalą się diody nad wskaźnikiem biegu.
+
+### Sterowanie
+
+| Akcja | Telefon (dotyk) | Mysz | Klawiatura |
+|-------|-----------------|------|------------|
+| Gaz | prawy pedał | klik na pedale | ↑ lub W |
+| Hamulec | pedał HAMULEC | klik na pedale | ↓ lub S |
+| Sprzęgło | pedał SPRZĘGŁO | klik na pedale albo prawy przycisk | spacja lub C |
+| Bieg + / − | łopatki „+” / „−” | klik na łopatce albo kółko | → / ← (także D, E / A, Q) |
+| Pauza | przycisk w rogu | klik | Esc lub P |
+
+Dotyk obsługuje wiele palców naraz (np. gaz i łopatka).
 
 ## Wymagania
 
@@ -55,7 +83,8 @@ Skrypt jest deterministyczny i nadpisuje pliki w `assets/`:
 |--------|-----------|
 | `assets/sprites/cars/` | 4 modele aut × 6 lakierów (96×32), osobne koła, cień, `cars.json` z pozycjami kół |
 | `assets/sprites/bg/` | niebo, księżyc, 3 warstwy miasta do paralaksy, ulica (kafelki 480 px) |
-| `assets/sprites/track/` | trybuny, nawierzchnia toru, opony-bandy, linia startu/mety, tablica META |
+| `assets/sprites/track/` | trybuny, nawierzchnia toru, opony-bandy, linia startu/mety, tablica META, tablice 100/200/300 m |
+| `assets/sprites/fx/` | dym spod kół (4 klatki) |
 | `assets/hud/` | choinka startowa + lampki, obrotomierz, prędkościomierz (km/h i mph), wskazówki, LCD, diody, kontrolki, pedały, łopatki, paski |
 | `assets/ui/` | przyciski-klocki (9-patch), panel, żetony walut, ikony, logo REV GARAGE |
 | `assets/fonts/` | pikselowa czcionka **Rev Pixel** (`RevPixel-Regular.ttf`, budowana z `tools/pixel_font.py`) |
@@ -72,13 +101,19 @@ godot --headless --path . -s tests/test_core.gd
 ```
 
 Sprawdza waluty, formatowanie kwot, zapis/odczyt (także uszkodzony i stary zapis),
-atrapę reklam i komplet tekstur aut. Testy używają osobnego pliku zapisu.
+atrapę reklam, komplet tekstur aut, fizykę wyścigu (kolejność czasów aut, okno obrotów
+startu, zimne opony, uślizg, odcięcie, burnout, skrzynię), rywali (każdy poziom dojeżdża
+do mety), trafianie dotykiem w pedały oraz pełny wyścig sterowany jak przez gracza
+(falstart, burnout, start, zmiany biegów, meta). Testy używają osobnego pliku zapisu.
 
 ## Struktura projektu
 
 ```
 project.godot            ustawienia (480x270, skalowanie całkowite, filtr Nearest, autoloady)
 scenes/main_menu/        menu główne
+scenes/garage/           garaż: karta auta, lakier, wybór trybu
+scenes/race/             wyścig drag (fazy, start, meta, pauza, wynik)
+scripts/race/            fizyka auta, dane aut, rywale, deska, sterowanie, widok toru, HUD
 scenes/common/           tło nocnego miasta (wielokrotnego użytku)
 scenes/ui/               pasek górny, żeton waluty
 scripts/autoload/        GameState, Economy, AdManager, AudioManager
@@ -134,8 +169,7 @@ Preset eksportu **Web** (`export_presets.cfg`):
 - renderer **Compatibility** (WebGL 2 — działa w Safari na iOS 15+),
 - eksport **jednowątkowy** (`variant/thread_support=false`) — nie wymaga `SharedArrayBuffer`
   ani nagłówków COOP/COEP, więc działa na zwykłym hostingu, w tym GitHub Pages,
-- sterowanie **dotykiem** (dotyk zamieniany na kliknięcia interfejsu; obsługa wielu palców
-  do pedałów i łopatek dojdzie w etapie 3),
+- sterowanie **dotykiem** z obsługą wielu palców (pedały i łopatki),
 - dodatki dla iPhone'a w `html/head_include`: blokada zoomu i przewijania strony, tryb
   pełnoekranowy po *Udostępnij → Do ekranu początkowego*, plansza „Obróć telefon poziomo”
   w pionie (przeglądarka nie pozwala zablokować orientacji).

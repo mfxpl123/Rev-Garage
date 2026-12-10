@@ -19,10 +19,15 @@ const META_PATH := CARS_DIR + "cars.json"
 		_rebuild()
 ## Prędkość liniowa auta w px/s — z niej liczony jest obrót kół.
 @export var speed_px: float = 0.0
+## Napędzane koła: "rear", "front" albo "all" (dla [member drive_speed_px]).
+@export var driven := "rear"
+## Prędkość obwodowa kół napędzanych w px/s (buksowanie, burnout); NAN = jak [member speed_px].
+var drive_speed_px := NAN
 ## Drganie nadwozia na pracującym silniku (1 px, jak w starych grach).
 @export var engine_running: bool = true
 
 static var _meta: Dictionary = {}
+static var _front_cache := {}
 
 var _body: Sprite2D
 var _wheels: Array[Sprite2D] = []
@@ -43,6 +48,16 @@ static func model_name(id: String) -> String:
 
 static func body_texture(model: String, paint: String) -> Texture2D:
 	return load("%s%s_%s.png" % [CARS_DIR, model, paint])
+
+
+## Odległość przedniego zderzaka od punktu zaczepienia (px) — sylwetki mają
+## różną długość w kadrze 96 px, a na torze liczy się przód auta.
+static func front_offset(model: String) -> float:
+	if not _front_cache.has(model):
+		var img := body_texture(model, "czerwony").get_image()
+		var half_w := int(meta()["body_size"][0]) >> 1
+		_front_cache[model] = float(img.get_used_rect().end.x - half_w)
+	return _front_cache[model]
 
 
 func _ready() -> void:
@@ -92,13 +107,35 @@ func _process(delta: float) -> void:
 	if _body == null:
 		return
 	_time += delta
-	if speed_px != 0.0:
-		var spin := speed_px / _wheel_radius * delta
-		for w in _wheels:
-			w.rotation = wrapf(w.rotation + spin, -PI, PI)
+	for i in _wheels.size():
+		var spd := speed_px
+		if not is_nan(drive_speed_px) and _is_driven(i):
+			spd = drive_speed_px
+		if spd != 0.0:
+			var w := _wheels[i]
+			w.rotation = wrapf(w.rotation + spd / _wheel_radius * delta, -PI, PI)
 	if engine_running:
 		# Postój: szybkie drganie; jazda: rzadsze podbicie.
 		var rate := 16.0 if absf(speed_px) < 1.0 else 6.0
 		_body.position.y = -1.0 if int(_time * rate) % 2 == 0 else 0.0
 	else:
 		_body.position.y = 0.0
+
+
+## Koło 0 to tylne, 1 przednie (kolejność z cars.json).
+func _is_driven(index: int) -> bool:
+	match driven:
+		"front":
+			return index == _wheels.size() - 1
+		"all":
+			return true
+		_:
+			return index == 0
+
+
+## Położenie środka koła względem punktu zaczepienia auta.
+func wheel_offsets() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for w in _wheels:
+		out.append(w.position)
+	return out

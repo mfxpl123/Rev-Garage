@@ -101,9 +101,9 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 | Etap | Zakres | Status | Commit |
 |------|--------|--------|--------|
 | 1 | Szkielet projektu, generator grafik, menu główne | ✅ zrobione | `be70a35` |
-| 2 | Garaż | ⏳ następny, czeka na decyzję | |
-| 3 | Wyścig z fizyką i deską rozdzielczą | ⏳ | |
-| 4 | Ekran wyniku i ekonomia | ⏳ | |
+| 2 | Garaż | ✅ zrobione (razem z etapem 3) | patrz niżej |
+| 3 | Wyścig z fizyką i deską rozdzielczą | ✅ zrobione (razem z etapem 2) | patrz niżej |
+| 4 | Ekran wyniku i ekonomia | ⏳ następny, czeka na decyzję | |
 | 5 | Hamownia i sklep części | ⏳ | |
 | 6 | Salon i zapis gry | ⏳ | |
 | 7 | Dźwięk, dopieszczenie, eksport Android | ⏳ | |
@@ -111,6 +111,36 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
 Etap 1 obejmuje też grafiki potrzebne w późniejszych etapach:
 - auta, koła, tor, trybuny, choinkę, zegary, LCD, pedały, łopatki, paski, kontrolki;
 - autoloady w wersji podstawowej: GameState z zapisem, Economy, atrapa AdManager, szkielet AudioManager.
+
+### Etapy 2 i 3: garaż i wyścig drag
+
+Zrobione razem, na prośbę użytkownika („wyścig to serce gry”).
+Zrzuty: `docs/zrzut_garaz.png`, `docs/zrzut_wyscig_start.png`, `docs/zrzut_wyscig.png`, `docs/zrzut_wynik.png`.
+
+- **Przepływ:** menu → WYŚCIG → garaż (przycisk DRAG miga) → DRAG → wyścig.
+  Przycisk GARAŻ w menu też otwiera garaż, ale bez migania.
+- **Garaż** (`scenes/garage/`):
+  - auto gracza w skali 2 na tle nocnego miasta;
+  - karta auta: moc, moment, masa, napęd i liczba biegów (z `CarDB`), wybór lakieru (6 próbek, zapis w `garage.paint`);
+  - kolumna trybów: DRAG, ULICA („pojawi się wkrótce”), FABUŁA (zablokowana, kłódka);
+  - panel: dystans, poziom rywala, liczba wyścigów i wygranych; przycisk MENU (i Esc/wstecz).
+- **Wyścig** (`scenes/race/`):
+  - dwa pasy (rywal na górnym, dalszym), paralaksa: niebo, miasto, trybuny, tablice 100/200/300 m, meta, ściana z opon;
+  - górny pas: paski postępu, nazwy, stoper LCD, tryb, pauza;
+  - choinka startowa, komunikaty (IDEALNY START, IDEALNA ZMIANA, FALSTART…), pasek temperatury opon;
+  - deska: sprzęgło, hamulec, łopatki „−” i „+”, obrotomierz z czerwonym polem i zieloną strefą startu,
+    5 diod zmiany biegu, LCD biegu i prędkości, prędkościomierz (km/h albo mph), kontrolki, pedał gazu;
+  - dym spod kół przy burnoucie i uślizgu, każde koło auta kręci się osobno (napędzane szybciej przy uślizgu);
+  - pauza (przycisk, Esc, utrata fokusu): WZNÓW, OD NOWA, GARAŻ.
+- **Wynik w etapie 3 jest uproszczony:** okno z czasami, reakcją, prędkością na mecie i poziomem
+  następnego rywala, przyciski JESZCZE RAZ i GARAŻ. Bez nagród. Pełny ekran wyniku z nagrodą
+  i „Podwój nagrodę (reklama)” to etap 4.
+- **Postęp:** każdy ukończony wyścig zwiększa `progress.races`; wygrana zwiększa `progress.wins`
+  i `progress.rival_level`.
+
+**Do decyzji użytkownika:**
+- czym ma być tryb ULICA (na razie tylko komunikat „wkrótce”);
+- balans rywali i nagród (etapy 4–6): teraz co 4 poziomy rywal ma lepsze auto.
 
 ### Zadania dodatkowe (poza listą etapów)
 
@@ -150,7 +180,7 @@ Etap 1 obejmuje też grafiki potrzebne w późniejszych etapach:
 python3 tools/generate_sprites.py             # grafiki + czcionka (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 47 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 112 OK)
 godot --headless --path . --export-release "Web" build/web/index.html
 ```
 
@@ -169,7 +199,9 @@ godot --headless --path . --export-release "Web" build/web/index.html
     - wiersze 10–11: opadające elementy i ogonki.
 - **Press Start 2P:** tylko cyfry na wyświetlaczach (wariant `DigitLabel`, rozmiar 8).
 - **Import czcionek:** bez wygładzania, hintingu i subpixel; `allow_system_fallback=false`.
-- **Motyw** `ui/theme.tres` ma warianty: `PrimaryButton`, `TitleLabel`, `DigitLabel`, `ChipPanel`.
+- **Motyw** `ui/theme.tres` ma warianty: `PrimaryButton`, `TitleLabel`, `DigitLabel`, `ChipPanel`,
+  `LockedButton` (wygląda na wyłączony, ale da się go kliknąć i pokazać komunikat),
+  `SmallButton` (czcionka 12, np. pauza).
 - **Obracane sprite'y** (koła, wskazówki) mają parzyste rozmiary, żeby oś obrotu leżała na rogu piksela.
 
 ### Ekran
@@ -192,9 +224,10 @@ godot --headless --path . --export-release "Web" build/web/index.html
 
 ### Sceny i dane
 
-- **Ścieżki przyszłych ekranów** są w `SCREENS` w `scenes/main_menu/main_menu.gd`:
-  - `res://scenes/garage/garage.tscn`;
-  - `res://scenes/race/race.tscn`;
+- **Ścieżki ekranów** są w `SCREENS` w `scenes/main_menu/main_menu.gd`:
+  - `res://scenes/garage/garage.tscn` (przyciski WYŚCIG i GARAŻ; WYŚCIG ustawia
+    `GameState.highlight_modes`, więc w garażu miga DRAG);
+  - wyścig `res://scenes/race/race.tscn` otwiera się z garażu (tryb DRAG);
   - `res://scenes/dealer/dealer.tscn`;
   - `res://scenes/parts_shop/parts_shop.tscn`;
   - `res://scenes/options/options.tscn`.
@@ -208,7 +241,67 @@ godot --headless --path . --export-release "Web" build/web/index.html
   - Gałęzie: `currencies`, `garage` (owned, current, paint, upgrades), `progress`, `settings`.
   - Po zmianie wołaj `GameState.request_save()`.
   - Nowe pola dodawaj w `default_data()`; stare zapisy uzupełnią się same.
+  - Auto i lakier zmieniaj przez `GameState.set_current_car()` / `set_current_paint()`.
 - **Waluty** zmieniaj tylko przez `Economy.add()` / `Economy.spend()`; zmianę ogłasza sygnał `currency_changed`.
+
+### Sterowanie wyścigu
+
+Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
+
+| Akcja | Dotyk | Mysz | Klawiatura |
+|-------|-------|------|------------|
+| Gaz | prawy pedał | lewy przycisk na pedale | ↑ / W |
+| Hamulec | lewy pedał HAMULEC | lewy przycisk na pedale | ↓ / S |
+| Sprzęgło | lewy pedał SPRZĘGŁO | lewy przycisk na pedale albo prawy przycisk w dowolnym miejscu | spacja / C |
+| Bieg w górę / w dół | łopatka „+” / „−” | kliknięcie łopatki albo kółko | → D E / ← A Q |
+| Pauza | przycisk w prawym górnym rogu | to samo | Esc / P |
+
+- Dotyk: każdy palec jest przypisany do pedału, na którym go położono, więc działa multitouch
+  (gaz + łopatka, sprzęgło + gaz). Przesunięty palec przejmuje pedał, na który wjechał.
+- Projekt ma `pointing/emulate_touch_from_mouse=true`: lewy przycisk myszy przychodzi jako dotyk.
+- Obszary dotyku gazu i łopatki „+” sięgają nad deskę (`Dashboard.pad_at`), żeby łatwo było trafić kciukiem.
+- Akcje `race_*` są w sekcji `[input]` w `project.godot`.
+
+### Wyścig: fazy i model
+
+- **Fazy** (`race.gd`, `enum Phase`):
+  1. `PREP`: auto w strefie burnoutu (7 m przed linią); gaz + hamulec = burnout nagrzewa opony.
+  2. `STAGING`: wciśnięcie sprzęgła; oba auta toczą się do linii (1,3 s).
+  3. `STAGED`: trzymanie sprzęgła przez losowe 0,6–1,4 s uruchamia choinkę.
+  4. `COUNTDOWN`: trzy żółte co 0,5 s; puszczenie sprzęgła teraz = falstart.
+  5. `RACING`: po zielonym; start = puszczenie sprzęgła.
+  6. `FINISHED`: meta liczona z interpolacją w obrębie klatki; wynik po 1,6 s.
+- **Fizyka** (`scripts/race/car_physics.gd`, bez węzłów, testowalna):
+  - silnik ↔ sprzęgło i skrzynia ↔ koła napędzane ↔ opona ↔ nadwozie, podkroki 1/240 s;
+  - przyczepność: grip auta × temperatura opon × obciążenie osi napędzanej (FR dociąża przy
+    przyspieszaniu, FF odciąża, AWD ma całą masę); przy uślizgu siła spada z prędkością poślizgu;
+  - opony: zimne 0,72 przyczepności, optimum 0,50–0,72 temperatury, przegrzane 0,86;
+  - odcięcie zapłonu z histerezą, przerwa przy zmianie biegu (sprzęgło rozłączone, gaz odcięty);
+  - `hold` = auto stoi na linii (silnik na luzie albo burnout);
+  - `launch_window(spec)`: najlepsze obroty startu liczone symulacją 18,3 m (60 stóp), z pamięcią podręczną;
+    pokazywane jako zielona strefa na obrotomierzu;
+  - `optimal_shift_rpm(g)`: obroty, przy których wyższy bieg daje więcej siły; zapalają diody.
+- **Dane aut** (`scripts/race/car_db.gd`): moment, masa, grip, napęd, biegi czterech modeli.
+  `CarDB.build_spec(model_id, upgrades)` to miejsce na ulepszenia części z etapu 5
+  (teraz zwraca kopię danych bazowych). Czasy 1/4 mili przy dobrej jeździe:
+  Mirai Kei ok. 15,6 s, Kazu S13R 12,6 s, Torano GT 12,0 s, Raijin RZ 11,3 s.
+- **Rywale** (`scripts/race/rival_driver.gd`): poziom wyznacza auto (co 4 poziomy lepsze), moc
+  (mnożnik momentu) i umiejętność (reakcja, celność obrotów startu i zmiany biegów, burnout).
+  Rywal steruje tym samym modelem fizyki co gracz.
+- **Widok** (`scripts/race/track_view.gd`): bez Camera2D; `PPM` = 9 px na metr, kamera trzyma
+  auto gracza w 0,3 szerokości ekranu, warstwy przesuwają się z mnożnikiem paralaksy.
+  `CarView.front_offset(model)` wyrównuje nos każdego auta do linii startu.
+
+### Zrzuty ekranu i testy sterowania
+
+- Zrzuty: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1440x810 -s <skrypt>`,
+  w skrypcie `root.get_texture().get_image().save_png(...)` po `RenderingServer.frame_post_draw`.
+  Proporcje iPhone'a: `--resolution 2250x1026` (widok 750x342).
+- Symulowane wejście: `Input.parse_input_event`. Dotyk podaje się w pikselach okna:
+  `root.get_final_transform() * pozycja_w_grze`.
+- Skrypt testów (`-s tests/test_core.gd`) kompiluje się przed autoloadami: klasy, do których
+  odwołuje się bezpośrednio (`CarPhysics`, `CarDB`, `RivalDriver`, `Dashboard`), nie mogą używać
+  nazw autoloadów. Deska dostaje jednostki od `race.gd` (`set_units`).
 
 ### Git
 

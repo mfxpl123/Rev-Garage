@@ -18,6 +18,9 @@ var save_path := "user://save.json"
 
 var data: Dictionary = {}
 
+## Stan między ekranami, którego nie zapisujemy (np. garaż otwarty przyciskiem WYŚCIG).
+var highlight_modes := false
+
 var _save_pending := false
 
 
@@ -134,3 +137,14 @@ func current_car_id() -> String:
 func current_paint_id() -> String:
 	var car := current_car_id()
 	return str(data["garage"]["paint"].get(car, "czerwony"))
+
+
+func set_current_paint(paint_id: String) -> void:
+	data["garage"]["paint"][current_car_id()] = paint_id
+	request_save()
+
+
+func set_current_car(car_id: String) -> void:
+	if car_id in data["garage"]["owned"]:
+		data["garage"]["current"] = car_id
+		request_save()

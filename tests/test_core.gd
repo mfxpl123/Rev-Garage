@@ -93,6 +93,11 @@ func _run() -> void:
 	_check(rewards == ["test"], "sygnał nagrody po reklamie")
 	_check(ads.is_rewarded_ready(), "reklama gotowa ponownie")
 
+	_test_physics()
+	_test_rivals()
+	await _test_dashboard_touch()
+	await _test_race_flow(gs)
+
 	# Sprzątanie.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	gs.save_path = real_path
@@ -100,3 +105,213 @@ func _run() -> void:
 
 	print("Testy: %d OK, %d błędów" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
+
+
+# --- Fizyka wyścigu ---------------------------------------------------------
+
+## Przejazd 1/4 mili: start z podanych obrotów, zmiana biegów przy optymalnych obrotach.
+func _quarter_mile(spec: Dictionary, launch_rpm: float, temp: float) -> Dictionary:
+	var car := CarPhysics.new(spec)
+	car.tire_temp = temp
+	car.rpm = launch_rpm
+	car.throttle = 1.0
+	var t := 0.0
+	var sixty := 0.0
+	while car.distance < 402.0 and t < 40.0:
+		if car.gear < car.gear_count() and car.rpm >= car.optimal_shift_rpm(car.gear):
+			car.shift_up()
+		car.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+		if sixty == 0.0 and car.distance >= 18.3:
+			sixty = t
+	return {"et": t, "sixty": sixty, "speed": car.speed}
+
+
+func _test_physics() -> void:
+	var ets := {}
+	for model in ["mirai_kei", "kazu_s13r", "torano_gt", "raijin_rz"]:
+		_check(CarDB.has_model(model), "dane techniczne: %s" % model)
+		var spec := CarDB.build_spec(model)
+		var car := CarPhysics.new(spec)
+		var shift := car.optimal_shift_rpm(1)
+		_check(shift >= car.peak_torque_rpm and shift < car.limiter_rpm,
+			"%s: obroty zmiany biegu w zakresie (%d)" % [model, shift])
+		var win := CarPhysics.launch_window(spec)
+		_check(win.y <= win.x and win.x <= win.z and win.y > car.idle_rpm and win.z < car.limiter_rpm,
+			"%s: okno obrotów startu %s" % [model, win])
+		var best: Dictionary = _quarter_mile(spec, win.x, 0.6)
+		ets[model] = best["et"]
+		var cold: Dictionary = _quarter_mile(spec, win.x, CarPhysics.TEMP_AMBIENT)
+		_check(cold["et"] > best["et"], "%s: zimne opony wolniej" % model)
+		var bog: Dictionary = _quarter_mile(spec, car.idle_rpm + 300.0, 0.6)
+		_check(bog["sixty"] > best["sixty"], "%s: za niskie obroty startu wolniej" % model)
+		var spin: Dictionary = _quarter_mile(spec, car.limiter_rpm - 100.0, 0.6)
+		_check(spin["sixty"] > best["sixty"], "%s: start z odcięcia wolniej (uślizg)" % model)
+	_check(ets["mirai_kei"] > 14.5 and ets["mirai_kei"] < 17.5, "Mirai Kei: czas 1/4 mili %.2f" % ets["mirai_kei"])
+	_check(ets["raijin_rz"] > 10.5 and ets["raijin_rz"] < 12.8, "Raijin RZ: czas 1/4 mili %.2f" % ets["raijin_rz"])
+	_check(ets["mirai_kei"] > ets["kazu_s13r"] and ets["kazu_s13r"] > ets["torano_gt"]
+		and ets["torano_gt"] > ets["raijin_rz"], "kolejność aut od najwolniejszego")
+
+	var car := CarPhysics.new(CarDB.build_spec("mirai_kei"))
+	# Wolne obroty na postoju.
+	car.hold = true
+	car.step(2.0)
+	_check(absf(car.rpm - car.idle_rpm) < 120.0, "wolne obroty (%d)" % car.rpm)
+	# Gaz na luzie: obroty dochodzą do odcięcia i go nie przekraczają.
+	car.throttle = 1.0
+	var max_rpm := 0.0
+	for i in 120:
+		car.step(1.0 / 60.0)
+		max_rpm = maxf(max_rpm, car.rpm)
+	_check(max_rpm >= car.limiter_rpm - 50.0 and max_rpm < car.limiter_rpm + 150.0,
+		"odcięcie zapłonu (%d)" % max_rpm)
+	# Burnout: gaz + hamulec na linii nagrzewa opony, auto stoi.
+	car.brake = 1.0
+	var temp0 := car.tire_temp
+	car.step(1.5)
+	_check(car.burnout and car.tire_temp > temp0 + 0.2, "burnout nagrzewa opony")
+	_check(car.distance == 0.0 and car.speed == 0.0, "burnout: auto stoi")
+	# Skrzynia.
+	car.reset()
+	_check(car.shift_up() and car.gear == 2, "zmiana biegu w górę")
+	_check(not car.shift_up(), "brak zmiany w trakcie przerwy na zmianę")
+	car.step(0.5)
+	_check(car.shift_down() and car.gear == 1, "redukcja")
+	car.step(0.5)
+	_check(car.shift_down() and car.gear == 0, "luz (N)")
+	# Na luzie auto nie rusza, a silnik wkręca się na obroty.
+	car.step(0.5)
+	car.speed = 0.0
+	car.wheel_speed = 0.0
+	car.distance = 0.0
+	car.throttle = 1.0
+	car.step(2.0)
+	_check(car.distance < 0.01, "na luzie auto stoi")
+	_check(car.rpm > car.redline_rpm * 0.8, "na luzie silnik się wkręca")
+	# Hamowanie do zatrzymania.
+	car.reset()
+	car.speed = 30.0
+	car.wheel_speed = 30.0
+	car.clutch_pedal = 1.0
+	car.brake = 1.0
+	car.step(5.0)
+	_check(car.speed == 0.0, "hamowanie do zera")
+
+
+func _test_rivals() -> void:
+	var p1 := RivalDriver.profile(1)
+	var p4 := RivalDriver.profile(4)
+	var p5 := RivalDriver.profile(5)
+	_check(p1["model"] == "mirai_kei" and p5["model"] == "kazu_s13r", "rywale: zmiana auta co 4 poziomy")
+	_check(p4["torque_mult"] > p1["torque_mult"], "rywale: moc rośnie z poziomem")
+	_check(RivalDriver.profile(10)["skill"] > p1["skill"], "rywale: umiejętności rosną")
+	# Rywal każdego poziomu dojeżdża do mety (nie utknie na odcięciu).
+	for lvl in [1, 2, 4, 6, 9, 13, 20]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1000 + lvl
+		var r := RivalDriver.new(lvl, rng)
+		var c := r.car
+		c.hold = true
+		for i in 120:
+			r.drive_staged()
+			c.step(1.0 / 60.0)
+		c.hold = false
+		var t := 0.0
+		while c.distance < 402.0 and t < 30.0:
+			r.drive_race()
+			c.step(1.0 / 60.0)
+			t += 1.0 / 60.0
+		_check(c.distance >= 402.0, "rywal poz. %d dojeżdża do mety (%.1f s)" % [lvl, t])
+
+
+# --- Deska i dotyk ------------------------------------------------------------
+
+func _test_dashboard_touch() -> void:
+	var dash := Dashboard.new()
+	root.add_child(dash)
+	dash.position = Vector2(0, 198)
+	dash.size = Vector2(480, 72)
+	await process_frame
+	for pad in Dashboard.PAD_NAMES:
+		var r: Control = dash.pads[pad]
+		_check(dash.pad_at(r.get_global_rect().get_center()) == pad, "dotyk trafia w: %s" % pad)
+	_check(dash.pad_at(dash.tacho.get_global_rect().get_center()) == "", "obrotomierz nie jest przyciskiem")
+	_check(dash.pad_at(Vector2(470, 160)) == "gas", "gaz: obszar dotyku nad deską")
+	_check(dash.pad_at(Vector2(170, 150)) == "up", "łopatka +: obszar dotyku nad deską")
+	dash.queue_free()
+
+
+# --- Przebieg wyścigu (sterowanie jak gracz) ---------------------------------
+
+func _race_step(race: Node, n: int = 1) -> void:
+	for i in n:
+		race._physics_process(1.0 / 60.0)
+
+
+func _start_race(gs: Node) -> Node:
+	gs.data = gs.default_data()
+	var race: Node = load("res://scenes/race/race.tscn").instantiate()
+	root.add_child(race)
+	await process_frame
+	return race
+
+
+func _release_all() -> void:
+	for a in ["race_gas", "race_brake", "race_clutch"]:
+		Input.action_release(a)
+
+
+func _test_race_flow(gs: Node) -> void:
+	# Falstart: sprzęgło puszczone przy żółtym świetle.
+	var race: Node = await _start_race(gs)
+	Input.action_press("race_clutch")
+	_race_step(race, 2)
+	_check(race.phase == race.Phase.STAGING, "sprzęgło: podjazd do startu")
+	var guard := 0
+	while race.phase != race.Phase.COUNTDOWN and guard < 600:
+		_race_step(race)
+		guard += 1
+	_check(race.phase == race.Phase.COUNTDOWN, "choinka rusza przy trzymanym sprzęgle")
+	_race_step(race, 20)
+	Input.action_release("race_clutch")
+	_race_step(race)
+	_check(race._falstart, "falstart przy puszczeniu sprzęgła przed zielonym")
+	race.queue_free()
+	_release_all()
+	await process_frame
+
+	# Pełny wyścig: burnout, start na zielonym, zmiany biegów, meta.
+	race = await _start_race(gs)
+	Input.action_press("race_brake")
+	Input.action_press("race_gas")
+	_race_step(race, 150)
+	_check(race.player.tire_temp > CarPhysics.TEMP_OPT_MIN - 0.05, "burnout w wyścigu nagrzał opony")
+	_check(race.player.distance == race.PREP_DISTANCE, "burnout: auto w strefie burnoutu")
+	_release_all()
+	_race_step(race)
+	Input.action_press("race_clutch")
+	guard = 0
+	while race._clock < race._green_at + 0.15 and guard < 1200:
+		if race.player.rpm < race._launch_window.x:
+			Input.action_press("race_gas")
+		else:
+			Input.action_release("race_gas")
+		_race_step(race)
+		guard += 1
+	Input.action_release("race_clutch")
+	Input.action_press("race_gas")
+	guard = 0
+	while race.phase != race.Phase.FINISHED and guard < 3600:
+		var p: CarPhysics = race.player
+		if p.gear < p.gear_count() and p.rpm >= p.optimal_shift_rpm(p.gear) - 50.0:
+			race._on_shift_up()
+		_race_step(race)
+		guard += 1
+	_release_all()
+	_check(not race._falstart, "start po zielonym bez falstartu")
+	_check(race.phase == race.Phase.FINISHED, "gracz dojechał do mety")
+	var et: float = race._player_finish - race._green_at
+	_check(et > 14.5 and et < 17.5, "czas wyścigu gracza %.3f s" % et)
+	_check(int(gs.data["progress"]["races"]) == 1, "licznik wyścigów")
+	race.queue_free()
+	await process_frame

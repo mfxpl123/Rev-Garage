@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/race/race.gd" id="1_race"]
+[ext_resource type="Script" path="res://scripts/race/track_view.gd" id="2_track"]
+[ext_resource type="Script" path="res://scripts/race/dashboard.gd" id="3_dash"]
+[ext_resource type="Script" path="res://scripts/race/race_hud.gd" id="4_hud"]
+[ext_resource type="Script" path="res://scripts/race/race_input.gd" id="5_input"]
+
+[node name="Race" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_race")
+
+[node name="TrackView" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_track")
+
+[node name="Dashboard" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -72.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("3_dash")
+
+[node name="Hud" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_hud")
+
+[node name="RaceInput" type="Node" parent="."]
+script = ExtResource("5_input")

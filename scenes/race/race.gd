@@ -1,0 +1,446 @@
+extends Control
+## Wyścig drag na 1/4 mili (402 m).
+##
+## Przebieg:
+##   1. PREP      — auta w strefie burnoutu; gaz + hamulec nagrzewa opony.
+##   2. STAGING   — po wciśnięciu sprzęgła auta podjeżdżają do linii startu.
+##   3. STAGED    — gracz trzyma sprzęgło; po chwili rusza choinka.
+##   4. COUNTDOWN — trzy żółte światła co 0,5 s, potem zielone. Puszczenie sprzęgła
+##                  przed zielonym to falstart (czerwone światło, przegrana).
+##   5. RACING    — jazda: gaz, łopatki zmiany biegów; rywal jedzie sam.
+##   6. FINISHED  — gracz na mecie: auto hamuje, potem okno wyniku.
+##
+## Fizyka obu aut: [CarPhysics], rywal: [RivalDriver], sterowanie: [RaceInput].
+
+enum Phase { PREP, STAGING, STAGED, COUNTDOWN, RACING, FINISHED }
+
+const GARAGE_SCENE := "res://scenes/garage/garage.tscn"
+const RACE_DISTANCE := 402.0
+const PREP_DISTANCE := -7.0
+const STAGE_ROLL_TIME := 1.3
+const AMBER_STEP := 0.5
+const RESULT_DELAY := 1.6
+const RED := Color(1.0, 0.3, 0.25)
+const ORANGE := Color(1.0, 0.6, 0.2)
+const GREEN := Color(0.45, 1.0, 0.5)
+const YELLOW := Color(1.0, 0.84, 0.25)
+
+@onready var track: TrackView = $TrackView
+@onready var hud: RaceHud = $Hud
+@onready var dash: Dashboard = $Dashboard
+@onready var controls: RaceInput = $RaceInput
+
+var player: CarPhysics
+var rival: RivalDriver
+var phase := Phase.PREP
+
+var _rng := RandomNumberGenerator.new()
+var _clock := 0.0          ## czas od początku wyścigu (s)
+var _phase_time := 0.0     ## czas w bieżącej fazie
+var _stage_wait := 0.0
+var _stage_delay := 1.0
+var _tree_start := INF
+var _green_at := INF
+var _player_launch := INF
+var _player_finish := INF
+var _rival_finish := INF
+var _falstart := false
+var _launch_window := Vector3()
+var _launch_rpm := 0.0
+var _launch_checked := false
+var _spin_time := 0.0
+var _limiter_time := 0.0
+var _trap_speed := 0.0
+var _clutch_was := false
+var _result_shown := false
+var _units := "kmh"
+
+
+func _ready() -> void:
+	_rng.randomize()
+	controls.dashboard = dash
+	controls.shift_up.connect(_on_shift_up)
+	controls.shift_down.connect(_on_shift_down)
+	controls.pause_requested.connect(_toggle_pause)
+	hud.pause_pressed.connect(_toggle_pause)
+	hud.resume_pressed.connect(_resume)
+	hud.retry_pressed.connect(_retry)
+	hud.garage_pressed.connect(_to_garage)
+	_units = str(GameState.get_setting("units", "kmh"))
+	dash.set_units(_units)
+	_setup_race()
+
+
+func _setup_race() -> void:
+	var car_id := GameState.current_car_id()
+	var paint := GameState.current_paint_id()
+	var upgrades: Dictionary = GameState.data["garage"]["upgrades"].get(car_id, {})
+	var spec := CarDB.build_spec(car_id, upgrades)
+	player = CarPhysics.new(spec)
+	player.distance = PREP_DISTANCE
+	player.hold = true
+	var level := int(GameState.data["progress"].get("rival_level", 1))
+	rival = RivalDriver.new(level, _rng, paint)
+	rival.car.distance = PREP_DISTANCE
+	rival.car.hold = true
+
+	track.race_distance = RACE_DISTANCE
+	track.setup_cars(car_id, paint, rival.model_id, rival.paint_id,
+		str(spec["drive"]), str(rival.car.spec["drive"]))
+	_launch_window = CarPhysics.launch_window(spec)
+	dash.set_tacho_zones(player.redline_rpm, Vector2(_launch_window.y, _launch_window.z))
+	dash.falstart = false
+	hud.setup(rival.nick, level, "DRAG 1/4 MILI")
+	hud.show_hint(_prep_hint())
+	hud.set_tree_visible(false)
+	phase = Phase.PREP
+	_phase_time = 0.0
+	AudioManager.engine_start()
+	_update_view(0.0)
+
+
+func _prep_hint() -> String:
+	var lines := [
+		"1. GAZ + HAMULEC: burnout, nagrzej opony (pasek OPONY na zielono)",
+		"2. Wciśnij i trzymaj SPRZĘGŁO: podjazd do startu",
+		"3. Trzymaj obroty w zielonym polu i puść SPRZĘGŁO na zielonym",
+		"4. Zmieniaj bieg łopatką + przy zapalonych diodach",
+	]
+	if not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")):
+		lines.append("Klawiatura: ↑ gaz, ↓ hamulec, spacja sprzęgło, → ← biegi, Esc pauza")
+		lines.append("Mysz: klikaj pedały; prawy przycisk = sprzęgło, kółko = biegi")
+	return "\n".join(lines)
+
+
+# --- Pętla wyścigu ------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	_clock += delta
+	_phase_time += delta
+	var gas := controls.is_held("gas")
+	var brake := controls.is_held("brake")
+	var clutch := controls.is_held("clutch")
+	var clutch_pressed := clutch and not _clutch_was
+	_clutch_was = clutch
+
+	if phase != Phase.FINISHED:
+		player.throttle = 1.0 if gas else 0.0
+		player.brake = 1.0 if brake else 0.0
+		player.clutch_pedal = 1.0 if clutch else 0.0
+
+	match phase:
+		Phase.PREP:
+			if clutch_pressed:
+				_begin_staging()
+		Phase.STAGING:
+			player.brake = 0.0
+		Phase.STAGED:
+			player.brake = 0.0
+			_wait_for_tree(clutch, delta)
+		Phase.COUNTDOWN:
+			player.brake = 0.0
+			if not clutch and player.hold:
+				_launch_player()
+			if _clock >= _green_at:
+				_set_phase(Phase.RACING)
+		Phase.RACING:
+			if player.hold:
+				player.brake = 0.0
+				if not clutch:
+					_launch_player()
+				elif _clock - _green_at > 1.2:
+					hud.set_sub("PUŚĆ SPRZĘGŁO!", YELLOW, true)
+		Phase.FINISHED:
+			player.throttle = 0.0
+			player.clutch_pedal = 1.0
+			player.brake = 0.6
+
+	_drive_rival()
+	var p_prev := player.distance
+	var r_prev := rival.car.distance
+	player.step(delta)
+	rival.car.step(delta)
+	if phase == Phase.STAGING:
+		_roll_to_line()
+	_check_finish(p_prev, r_prev, delta)
+	_track_driving_stats(delta)
+	AudioManager.set_engine_rpm(player.rpm, player.throttle)
+
+
+func _process(delta: float) -> void:
+	_update_view(delta)
+	if _result_shown == false and phase == Phase.FINISHED and _phase_time >= RESULT_DELAY:
+		if _rival_finish < INF or _phase_time >= RESULT_DELAY + 3.0:
+			_show_result()
+
+
+func _set_phase(p: Phase) -> void:
+	phase = p
+	_phase_time = 0.0
+
+
+func _begin_staging() -> void:
+	_set_phase(Phase.STAGING)
+	hud.show_hint("")
+	hud.set_sub("")
+
+
+## Oba auta toczą się powoli ze strefy burnoutu do linii startu.
+func _roll_to_line() -> void:
+	var t := clampf(_phase_time / STAGE_ROLL_TIME, 0.0, 1.0)
+	var eased := 1.0 - (1.0 - t) * (1.0 - t)
+	var d := lerpf(PREP_DISTANCE, 0.0, eased)
+	var v := -PREP_DISTANCE * 2.0 * (1.0 - t) / STAGE_ROLL_TIME
+	for car in [player, rival.car]:
+		car.distance = d
+		car.speed = v
+		car.wheel_speed = v
+	if t >= 1.0:
+		for car in [player, rival.car]:
+			car.distance = 0.0
+			car.speed = 0.0
+			car.wheel_speed = 0.0
+		_set_phase(Phase.STAGED)
+		_stage_wait = 0.0
+		_stage_delay = _rng.randf_range(0.6, 1.4)
+
+
+## Choinka rusza, gdy gracz trzyma sprzęgło przez chwilę.
+func _wait_for_tree(clutch: bool, delta: float) -> void:
+	if clutch:
+		_stage_wait += delta
+		hud.set_sub("Puść SPRZĘGŁO na ZIELONYM!", Color.WHITE)
+		if _stage_wait >= _stage_delay:
+			_tree_start = _clock
+			_green_at = _clock + AMBER_STEP * 3.0
+			_set_phase(Phase.COUNTDOWN)
+	else:
+		_stage_wait = 0.0
+		hud.set_sub("TRZYMAJ SPRZĘGŁO", YELLOW, true)
+
+
+func _launch_player() -> void:
+	player.hold = false
+	_player_launch = _clock
+	_launch_rpm = player.rpm
+	_spin_time = 0.0
+	if _clock < _green_at:
+		_falstart = true
+		dash.falstart = true
+		hud.show_message("FALSTART!", RED, 2.0)
+		hud.set_sub("Sprzęgło puszczone przed zielonym", RED, false, 3.0)
+		_vibrate(250)
+	else:
+		hud.set_sub("Reakcja %.3f s" % (_clock - _green_at), Color.WHITE, false, 2.5)
+		_vibrate(40)
+
+
+func _drive_rival() -> void:
+	var c := rival.car
+	match phase:
+		Phase.PREP:
+			rival.drive_prep()
+		Phase.STAGING, Phase.STAGED:
+			rival.drive_staged()
+		_:
+			if _rival_finish < INF:
+				rival.drive_finished()
+			elif c.hold:
+				rival.drive_staged()
+				if _green_at < INF and rival.wants_launch(_clock - _green_at):
+					c.hold = false
+					rival.launched = true
+			else:
+				rival.drive_race()
+
+
+func _check_finish(p_prev: float, r_prev: float, delta: float) -> void:
+	var t0 := _clock - delta
+	if _player_finish == INF and player.distance >= RACE_DISTANCE:
+		var f := (RACE_DISTANCE - p_prev) / maxf(player.distance - p_prev, 1e-6)
+		_player_finish = t0 + delta * f
+		_trap_speed = player.speed
+		_on_player_finish()
+	if _rival_finish == INF and rival.car.distance >= RACE_DISTANCE:
+		var f := (RACE_DISTANCE - r_prev) / maxf(rival.car.distance - r_prev, 1e-6)
+		_rival_finish = t0 + delta * f
+		if _player_finish == INF:
+			hud.set_sub("Rywal już na mecie!", RED, false, 3.0)
+
+
+func _track_driving_stats(delta: float) -> void:
+	if phase != Phase.RACING or player.hold:
+		return
+	if player.limiter_cut:
+		_limiter_time += delta
+	if _clock - _player_launch < 1.2 and player.is_wheelspin():
+		_spin_time += delta
+	if not _launch_checked and _clock - _player_launch >= 0.9:
+		_launch_checked = true
+		_rate_launch()
+
+
+func _rate_launch() -> void:
+	if _falstart:
+		return
+	if _spin_time > 0.55:
+		hud.show_message("UŚLIZG KÓŁ!", ORANGE)
+	elif _launch_rpm < _launch_window.y:
+		hud.show_message("ZA MAŁO OBROTÓW", ORANGE)
+	elif _launch_rpm > _launch_window.z:
+		hud.show_message("ZA DUŻO OBROTÓW", ORANGE)
+	elif _player_launch - _green_at < 0.25:
+		hud.show_message("IDEALNY START!", GREEN)
+	else:
+		hud.show_message("DOBRY START", Color.WHITE)
+
+
+func _on_shift_up() -> void:
+	if phase == Phase.FINISHED or get_tree().paused:
+		return
+	var rpm := player.rpm
+	var g := player.gear
+	if not player.shift_up():
+		return
+	_vibrate(20)
+	if player.hold or g == 0:
+		return
+	var opt := player.optimal_shift_rpm(g)
+	if _limiter_time > 0.3:
+		hud.show_message("ZA PÓŹNO", ORANGE, 0.8)
+	elif rpm >= opt - 400.0:
+		hud.show_message("IDEALNA ZMIANA!", GREEN, 0.8)
+	elif rpm >= opt - 1300.0:
+		hud.show_message("DOBRA ZMIANA", Color.WHITE, 0.8)
+	else:
+		hud.show_message("ZA WCZEŚNIE", ORANGE, 0.8)
+	_limiter_time = 0.0
+
+
+func _on_shift_down() -> void:
+	if phase == Phase.FINISHED or get_tree().paused:
+		return
+	if player.shift_down():
+		_vibrate(20)
+		_limiter_time = 0.0
+
+
+func _on_player_finish() -> void:
+	_set_phase(Phase.FINISHED)
+	controls.enabled = false
+	var won := _player_won()
+	if _falstart:
+		hud.show_message("FALSTART", RED, 2.5)
+	elif won:
+		hud.show_message("WYGRANA!", YELLOW, 2.5)
+	else:
+		hud.show_message("PRZEGRANA", RED, 2.5)
+	hud.set_sub("")
+	_vibrate(120 if won else 60)
+	var prog: Dictionary = GameState.data["progress"]
+	prog["races"] = int(prog.get("races", 0)) + 1
+	if won:
+		prog["wins"] = int(prog.get("wins", 0)) + 1
+		prog["rival_level"] = int(prog.get("rival_level", 1)) + 1
+	GameState.request_save()
+
+
+func _player_won() -> bool:
+	return not _falstart and _player_finish < _rival_finish
+
+
+func _show_result() -> void:
+	_result_shown = true
+	var won := _player_won()
+	var title := "WYGRANA!" if won else ("FALSTART" if _falstart else "PRZEGRANA")
+	var unit := "mph" if _units == "mph" else "km/h"
+	var speed := _trap_speed * (2.23694 if _units == "mph" else 3.6)
+	var rows := [
+		["Twój czas", "%.3f s" % (_player_finish - _green_at)],
+		["%s" % rival.nick, ("%.3f s" % (_rival_finish - _green_at)) if _rival_finish < INF else "—"],
+		["Reakcja", "%.3f s" % (_player_launch - _green_at)],
+		["Prędkość na mecie", "%d %s" % [roundi(speed), unit]],
+	]
+	if won:
+		rows.append(["Następny rywal", "poziom %d" % int(GameState.data["progress"]["rival_level"])])
+	hud.show_result(title, YELLOW if won else RED, rows)
+
+
+# --- Widok ----------------------------------------------------------------------
+
+func _update_view(delta: float) -> void:
+	track.update_view(player, rival.car, delta)
+	dash.update_car(player, player.optimal_shift_rpm(player.gear), delta)
+	hud.set_progress(player.distance / RACE_DISTANCE, rival.car.distance / RACE_DISTANCE)
+	hud.set_temp(player.tire_temp)
+	if _player_finish < INF:
+		hud.set_timer(_player_finish - _green_at)
+	elif _green_at < INF:
+		hud.set_timer(_clock - _green_at)
+	else:
+		hud.set_timer(0.0)
+	_update_tree()
+
+
+func _update_tree() -> void:
+	var visible_tree := phase != Phase.PREP and (_green_at == INF or _clock < _green_at + 2.5)
+	hud.set_tree_visible(visible_tree)
+	if not visible_tree:
+		return
+	var pre := phase >= Phase.STAGING
+	var staged := phase >= Phase.STAGED
+	var amber := -1
+	if _clock >= _tree_start and _clock < _green_at:
+		amber = mini(2, int((_clock - _tree_start) / AMBER_STEP))
+	var green := _clock >= _green_at
+	hud.tree.set_column(0, pre, staged, amber, green and not _falstart, _falstart)
+	hud.tree.set_column(1, pre, staged, amber, green, false)
+
+
+# --- Pauza i nawigacja -----------------------------------------------------
+
+func _toggle_pause() -> void:
+	if _result_shown:
+		return
+	if get_tree().paused:
+		_resume()
+	else:
+		get_tree().paused = true
+		controls.release_all()
+		hud.set_pause_visible(true)
+
+
+func _resume() -> void:
+	get_tree().paused = false
+	hud.set_pause_visible(false)
+	controls.release_all()
+	_clutch_was = false
+	# Pauza w trakcie odliczania: choinka startuje od nowa (palec mógł zejść ze sprzęgła).
+	if phase == Phase.COUNTDOWN and player.hold:
+		_tree_start = INF
+		_green_at = INF
+		_set_phase(Phase.STAGED)
+		_stage_wait = 0.0
+
+
+func _retry() -> void:
+	get_tree().paused = false
+	AudioManager.engine_stop()
+	get_tree().reload_current_scene()
+
+
+func _to_garage() -> void:
+	get_tree().paused = false
+	AudioManager.engine_stop()
+	get_tree().change_scene_to_file(GARAGE_SCENE)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_inside_tree() and not get_tree().paused and not _result_shown and phase != Phase.FINISHED:
+			_toggle_pause()
+
+
+func _vibrate(ms: int) -> void:
+	if bool(GameState.get_setting("vibration", true)):
+		Input.vibrate_handheld(ms)

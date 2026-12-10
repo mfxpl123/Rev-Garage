@@ -458,6 +458,62 @@ ICONS = {
         "..k.kmmk.k..",
         ".....kk.....",
     ],
+    "icon_pause": [
+        "............",
+        ".kkkk..kkkk.",
+        ".kWWk..kWWk.",
+        ".kWWk..kWWk.",
+        ".kWWk..kWWk.",
+        ".kWWk..kWWk.",
+        ".kWWk..kWWk.",
+        ".kWWk..kWWk.",
+        ".kWWk..kWWk.",
+        ".kMMk..kMMk.",
+        ".kkkk..kkkk.",
+        "............",
+    ],
+    "icon_back": [
+        "............",
+        "....k.......",
+        "...kWk......",
+        "..kWWkkkkkk.",
+        ".kWWWWWWWWWk",
+        "kWWWWWWWWWWk",
+        "kMMMMMMMMMMk",
+        ".kMMMMMMMMMk",
+        "..kMMkkkkkk.",
+        "...kMk......",
+        "....k.......",
+        "............",
+    ],
+    "icon_street": [
+        "...kkkkkk...",
+        "..kGGGGGGk..",
+        "..kGkRRkGk..",
+        "..kGkrrkGk..",
+        "..kGGGGGGk..",
+        "..kGkYYkGk..",
+        "..kGkyykGk..",
+        "..kGGGGGGk..",
+        "..kGkqqkGk..",
+        "..kGkggkGk..",
+        "..kkkkkkkk..",
+        "....kmmk....",
+    ],
+    "icon_story": [
+        "............",
+        ".kkkk..kkkk.",
+        "kWWWWkkWWWWk",
+        "kWmmWkkWmmWk",
+        "kWWWWkkWWWWk",
+        "kWmmmkkmmmWk",
+        "kWWWWkkWWWWk",
+        "kWmmWkkWmmWk",
+        "kWWWWkkWWWWk",
+        "kkkkkRRkkkkk",
+        "....kRRk....",
+        ".....kk.....",
+    ],
 }
 
 # Kontrolki deski rozdzielczej (białe — w grze barwione przez modulate).
@@ -527,6 +583,25 @@ def gen_icons():
         save(from_map(rows, ICON_PAL), f"ui/{name}.png")
     for name, rows in INDICATORS.items():
         save(from_map(rows, IND_PAL), f"hud/{name}.png")
+
+    # Próbka lakieru 16x16 (biała, w grze barwiona kolorem lakieru) i ramka wyboru 20x20.
+    sw = new(16, 16)
+    rect(sw, 0, 1, 15, 14, OUT)
+    rect(sw, 1, 0, 14, 15, OUT)
+    rect(sw, 1, 1, 14, 14, (236, 236, 236))
+    hline(sw, 2, 13, 1, WHITE)
+    vline(sw, 1, 2, 13, WHITE)
+    hline(sw, 2, 13, 13, (190, 190, 190))
+    hline(sw, 1, 14, 14, (150, 150, 150))
+    rect(sw, 3, 3, 5, 4, WHITE)
+    save(sw, "ui/swatch.png")
+    sel = new(20, 20)
+    rect(sel, 0, 1, 19, 18, OUT)
+    rect(sel, 1, 0, 18, 19, OUT)
+    rect(sel, 1, 1, 18, 18, YELLOW)
+    rect(sel, 2, 2, 17, 17, (190, 130, 20))
+    rect(sel, 3, 3, 16, 16, T)
+    save(sel, "ui/swatch_selected.png")
 
 
 # ---------------------------------------------------------------------------
@@ -1289,6 +1364,43 @@ def gen_track():
     save(sg, "sprites/track/sign_meta.png")
 
 
+def gen_fx():
+    """Dym spod kół: pasek 4 klatek 16x16 (kłąb rośnie i rzednie)."""
+    strip = new(64, 16)
+    light = (238, 238, 246)
+    mid = (196, 196, 210)
+    dark = (150, 150, 168)
+    for f, rad in enumerate((3.0, 4.6, 6.0, 7.2)):
+        for y in range(16):
+            for x in range(16):
+                d = circle_px(8, 8, x, y)
+                if d > rad:
+                    continue
+                # Rzednięcie w późniejszych klatkach: szachownica dziur.
+                if f == 2 and x % 2 == 0 and y % 2 == 0:
+                    continue
+                if f == 3 and (x + y) % 2 == 0:
+                    continue
+                shade = (x - 8) + (y - 8)
+                c = light if shade < -rad * 0.4 else (mid if shade < rad * 0.6 else dark)
+                strip.putpixel((f * 16 + x, y), rgba(c, 235 - f * 25))
+    save(strip, "sprites/fx/smoke.png")
+
+
+def gen_track_signs():
+    """Tablice odległości 100/200/300 m na słupkach (32x34)."""
+    for dist in (100, 200, 300):
+        img = new(32, 34)
+        rect(img, 15, 14, 16, 33, (110, 110, 126))
+        vline(img, 15, 14, 33, (150, 150, 166))
+        rect(img, 0, 0, 31, 14, OUT)
+        rect(img, 1, 1, 30, 13, (236, 236, 244))
+        hline(img, 1, 30, 1, WHITE)
+        hline(img, 1, 30, 13, (176, 176, 190))
+        pf.draw(img, 16, 1, f"{dist} M", (24, 22, 34), center=True)
+        save(img, f"sprites/track/dist_{dist}.png")
+
+
 # ---------------------------------------------------------------------------
 # Choinka startowa (HUD) + lampki
 # ---------------------------------------------------------------------------
@@ -1448,9 +1560,9 @@ def gen_hud():
         img.putpixel((w - 1, h - 1), T)
         return img
 
-    save(lcd(56, 22), "hud/lcd_speed.png")
+    save(lcd(60, 24), "hud/lcd_speed.png")
     save(lcd(24, 26), "hud/lcd_gear.png")
-    save(lcd(64, 14), "hud/lcd_timer.png")
+    save(lcd(72, 16), "hud/lcd_timer.png")
 
     # Diody zmiany biegu 6x6.
     for name, col in (("off", (52, 52, 62)), ("green", (60, 240, 90)), ("yellow", (255, 220, 60)),
@@ -1634,7 +1746,7 @@ def gen_font():
     """Czcionka Rev Pixel: plik TTF dla Godota + arkusz podglądu."""
     pf.build_ttf(ASSETS / "fonts" / "RevPixel-Regular.ttf")
     lines = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ  0123456789", "ĄĆĘŁŃÓŚŹŻ  ąćęłńóśźż",
-             "abcdefghijklmnopqrstuvwxyz  .,:;!?-+%/()$×→•…°",
+             "abcdefghijklmnopqrstuvwxyz  .,:;!?-+%/()$×→←↑↓◀▶•…°",
              "Zażółć gęślą jaźń. MENU GŁÓWNE • WYŚCIG • GARAŻ • SKLEP CZĘŚCI"]
     img = Image.new("RGBA", (360, 14 * len(lines) + 34), (24, 22, 36, 255))
     y = 2
@@ -1655,6 +1767,8 @@ def main():
     gen_sky()
     gen_city()
     gen_track()
+    gen_track_signs()
+    gen_fx()
     gen_tree()
     gen_hud()
     gen_app_icon()
