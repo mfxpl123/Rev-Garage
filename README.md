@@ -84,6 +84,8 @@ scripts/ui/              warstwa paralaksy, logika elementów UI
 ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
 tools/                   generator grafik (Python + Pillow)
 tests/                   testy logiki
+export_presets.cfg       preset eksportu Web
+.github/workflows/       budowanie wersji Web i publikacja na GitHub Pages
 ```
 
 ### Autoloady
@@ -94,13 +96,16 @@ tests/                   testy logiki
 - **AdManager** — atrapa reklam nagradzanych (`show_rewarded()` → sygnał `reward_earned`),
   przygotowana pod podpięcie pluginu AdMob.
 - **AudioManager** — włączanie dźwięku i interfejs silnika (`set_engine_rpm`); pełny dźwięk w etapie 7.
+- **PixelScaler** — dobiera rozmiar widoku do ekranu, żeby skalowanie całkowite nie zostawiało
+  szerokich czarnych pasów (patrz niżej).
 
 ## Ekran i skalowanie
 
 Rozdzielczość bazowa to **480×270** (poziomo). Obraz skalowany jest tylko o całkowitą
-wielokrotność (np. ×4 na telefonie 1080p), więc piksele zostają ostre. Tryb *expand* poszerza
-widok na wydłużonych ekranach (np. 20:9 → 600×270) zamiast dodawać czarne pasy, a interfejs
-jest zakotwiczony do krawędzi.
+wielokrotność, więc piksele zostają ostre. Autoload `PixelScaler` wybiera największą skalę,
+przy której widok ma co najmniej 480×270, i poszerza widok do rozmiaru ekranu — np. telefon
+2400×1080 → skala 4, widok 600×270; iPhone 13 w Safari (2250×1026) → skala 3, widok 750×342.
+Czarne pasy mają najwyżej kilka pikseli urządzenia, a interfejs jest zakotwiczony do krawędzi.
 
 ## Czcionki i licencje
 
@@ -108,6 +113,38 @@ jest zakotwiczony do krawędzi.
 - [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) — SIL Open Font License 1.1 (`assets/fonts/OFL-PressStart2P.txt`)
 
 Obie mają polskie znaki (ą ć ę ł ń ó ś ź ż). Czcionki importowane są bez wygładzania.
+
+## Wersja Web (testy na iPhonie)
+
+Preset eksportu **Web** (`export_presets.cfg`):
+
+- renderer **Compatibility** (WebGL 2 — działa w Safari na iOS 15+),
+- eksport **jednowątkowy** (`variant/thread_support=false`) — nie wymaga `SharedArrayBuffer`
+  ani nagłówków COOP/COEP, więc działa na zwykłym hostingu, w tym GitHub Pages,
+- sterowanie **dotykiem** (dotyk zamieniany na kliknięcia interfejsu; obsługa wielu palców
+  do pedałów i łopatek dojdzie w etapie 3),
+- dodatki dla iPhone'a w `html/head_include`: blokada zoomu i przewijania strony, tryb
+  pełnoekranowy po *Udostępnij → Do ekranu początkowego*, plansza „Obróć telefon poziomo”
+  w pionie (przeglądarka nie pozwala zablokować orientacji).
+
+Budowanie lokalne (potrzebne szablony eksportu Godota 4.7.2, w edytorze:
+*Editor → Manage Export Templates*):
+
+```bash
+mkdir -p build/web
+godot --headless --path . --export-release "Web" build/web/index.html
+python3 -m http.server 8000 --directory build/web    # http://localhost:8000
+```
+
+### GitHub Pages (automatycznie)
+
+Workflow `.github/workflows/web.yml` po **każdym pushu** (na dowolną gałąź): pobiera
+Godota 4.7.2 i jednowątkowy szablon Web (z pamięcią podręczną), importuje zasoby, uruchamia
+testy logiki i eksportuje grę. Wersja z gałęzi **main** trafia na GitHub Pages:
+`https://<login>.github.io/rev-garage/`.
+
+Jednorazowo w repozytorium: *Settings → Pages → Build and deployment → Source:*
+**GitHub Actions**. Na darmowym koncie GitHub Pages wymaga repozytorium publicznego.
 
 ## Budowanie APK
 

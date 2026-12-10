@@ -25,6 +25,7 @@ GameState="*res://scripts/autoload/game_state.gd"
 Economy="*res://scripts/autoload/economy.gd"
 AdManager="*res://scripts/autoload/ad_manager.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
+PixelScaler="*res://scripts/autoload/pixel_scaler.gd"
 
 [display]
 
