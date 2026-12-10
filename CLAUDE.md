@@ -177,7 +177,7 @@ Zrzut: `docs/zrzut_wynik.png`.
 - balans rywali i nagród względem cen części (etap 5) i aut (etap 6): teraz co 4 poziomy
   rywal ma lepsze auto, a Hayate Kei bez ulepszeń wygrywa mniej więcej do poziomu 4.
 
-### Zmiana nazw aut (po etapie 4)
+### Zmiana nazw aut po etapie 4 (`fa016f8`)
 
 Na prośbę użytkownika; stare nazwy przypominały prawdziwe auta („Mirai” to model istniejącej
 marki, „S13” to kod nadwozia istniejącego coupé, „RZ” to oznaczenie wersji istniejącego modelu).
