@@ -550,6 +550,7 @@ Ograniczenia darmowego konta:
 - Godot tworzy projekt Xcode w `build/ios/` (opcja „Export Project Only”), a podpisuje
   i instaluje go Xcode;
 - identyfikator `com.revgarage.game`, iPhone i iPad, iOS 15 lub nowszy;
+- podpis automatyczny certyfikatem **Apple Development** (jedyny dostępny na darmowym koncie);
 - orientacja pozioma w obie strony (ustawienie projektu: obraca się razem z telefonem);
 - ikona z generatora grafik: `platform/ios/app_icon_1024.png`; ekran główny iPhone'a dostaje
   ostre wersje 180 i 120 px (`app_icon_180.png`, `app_icon_120.png`).
@@ -673,6 +674,7 @@ gra działa kolejne 7 dni, z zachowanym postępem.
 | Godot: „No export template found” | zainstaluj szablony eksportu (krok 3) |
 | Xcode: „Failed Registering Bundle Identifier” | zmień Bundle Identifier na własny (krok 6) |
 | Xcode: „Developer Mode disabled” | włącz Tryb dewelopera (krok 5) |
+| Xcode: „conflicting provisioning settings” / „Apple Distribution” | w Xcode: **Build Settings**, wyszukaj „Code Signing Identity” i ustaw **Apple Development** (preset już to ustawia, więc nie powinno się zdarzyć) |
 | Xcode: „…has reached the maximum number of apps” / limit 3 aplikacji | usuń z iPhone'a inną aplikację zainstalowaną z Xcode |
 | iPhone: „Niezaufany deweloper” | zaufaj certyfikatowi (krok 7) |
 | Xcode nie widzi iPhone'a | odblokuj telefon, stuknij **Zaufaj**, spróbuj innego kabla |

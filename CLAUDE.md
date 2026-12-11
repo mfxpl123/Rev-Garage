@@ -934,7 +934,7 @@ podpisów pod paskiem OPONY) i `zrzut_wyscig_instrukcja.png` (panel podpowiedzi 
   Androidzie 20:9, Androidzie 16:9 i iPadzie (zrzuty wszystkich kroków obejrzane); test
   w przeglądarkach: 9 scenariuszy bez uwag.
 
-### Eksport iOS na własnego iPhone'a (darmowe Apple ID) (`265f619`)
+### Eksport iOS na własnego iPhone'a (darmowe Apple ID) (`265f619`, poprawka `<hash>`)
 
 Zgłoszenie: eksport iOS do testów na iPhonie użytkownika, bez App Store, z darmowym Apple ID
 (Personal Team); poziomo; ikona; instrukcja krok po kroku dla Maca. Instrukcja jest w README
@@ -958,6 +958,7 @@ Kroki dla użytkownika:
   | `application/export_project_only` | `true`: Godot tworzy projekt Xcode, a podpisuje i instaluje Xcode (pewniejsze z Personal Team niż budowanie .ipa przez Godota) |
   | ścieżka | `build/ios/RevGarage.ipa` → `build/ios/RevGarage.xcodeproj`, `build/ios/RevGarage/`, `RevGarage.pck` |
   | `export_method_debug` / `_release` | `1` (Development) |
+  | `code_sign_identity_release` | `Apple Development` (domyślnie Godot wpisuje „Apple Distribution”, której darmowe konto nie ma; ▶ w Xcode po eksporcie bez debugowania buduje konfigurację Release, więc Xcode zgłaszał konflikt podpisu) |
   | `bundle_identifier` | `com.revgarage.game`; gdy zajęty, użytkownik dopisuje własną końcówkę |
   | `targeted_device_family` | `2` (iPhone i iPad) |
   | `min_ios_version` | `15.0` |
@@ -986,12 +987,22 @@ Kroki dla użytkownika:
   wcięcia sprawdzane co 0,5 s (`_check_insets`). Obrót o 180° przenosi wcięcie na drugą stronę
   bez zmiany rozmiaru okna, a system nie zgłasza wtedy `size_changed`. Na iPhonie wcięcia
   w poziomie są symetryczne, to zabezpieczenie głównie dla Androida.
-- **Sprawdzone tutaj:**
-  - `godot --headless --export-debug "iOS"` czyta preset i zgłasza tylko brak szablonu `ios.zip`;
-    szablonu iOS (ok. 200 MB) nie pobieraliśmy na prośbę użytkownika, więc projekt Xcode,
-    ikony w nim i budowanie w Xcode sprawdza użytkownik na Macu;
-  - eksport Web bez zmian (ikony iOS nie trafiają do `index.pck`);
-  - testy 374 OK.
+- **Sprawdzone tutaj** (szablon `ios.zip` pobrany z paczki szablonów 4.7.2 zapytaniami HTTP Range,
+  tylko ten plik; tymczasowy Team ID tylko na czas próby):
+  - `godot --headless --export-release "iOS" build/ios/RevGarage.ipa` tworzy projekt Xcode
+    („Project Files Only”); ostrzeżenia „.ipa can only be built on macOS” i „boot_splash/fullsize”
+    są nieszkodliwe;
+  - `Info.plist`: orientacje `LandscapeLeft` i `LandscapeRight` (iPhone i iPad), pełny ekran,
+    ukryty pasek stanu;
+  - `project.pbxproj`: `DEVELOPMENT_TEAM` = Team ID, `CODE_SIGN_STYLE` Automatic,
+    `CODE_SIGN_IDENTITY` „Apple Development” w obu konfiguracjach, `com.revgarage.game`, iOS 15.0,
+    rodzina urządzeń 1,2; schemat uruchamia konfigurację Release (eksport bez debugowania);
+  - ikony: `Icon-1024`, `Icon-180`, `Icon-120` to pliki z `platform/ios/`, pozostałe zmniejszone,
+    wszystkie bez kanału alfa; uprawnienia (entitlements) puste, więc pasują do Personal Team;
+  - foldery `libgodot_camera.visionos.*` w wyniku to nieużywane resztki szablonu (projekt się do nich
+    nie odwołuje);
+  - eksport Web bez zmian (ikony iOS nie trafiają do `index.pck`); testy 374 OK;
+  - budowania i instalacji w Xcode nie da się sprawdzić bez Maca: robi to użytkownik.
 
 ---
 
