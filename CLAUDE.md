@@ -777,6 +777,8 @@ z Godota `docs/zrzut_wyscig_start.png`, `docs/zrzut_wyscig.png`, `docs/zrzut_wys
     „?” w pasku górnym. „?” jest widoczny w fazie PREP i znika przy podjeździe do startu.
   - Gdy okno jest otwarte, sterowanie jest wyłączone; po OK stan sprzęgła czyta się od nowa
     (trzymane sprzęgło nie uruchamia od razu podjazdu).
+  - Od „Podpowiedzi przed startem” zamknięcie okna włącza też podpowiedzi krok po kroku
+    do końca wyścigu, a stare podpisy pod paskiem OPONY zniknęły.
 - **Testy:** `_test_dashboard_touch` dla nowych wymiarów (obszary ≥ 30 px sceny, pedały ≥ 42 px
   obszaru i obrazki 40 px, diody nad obrotomierzem, kolejność i granice przy szerokości 480 i 282
   z turbo), nowy `_test_race_help` (bez instrukcji po pierwszym wyścigu, „?” otwiera i zamyka,
@@ -870,6 +872,66 @@ mniejsze niż 480x270 px mają własny układ. Zrzuty z Godota (emulacja iPhone'
   (poza wynikiem, wyżej); test w przeglądarkach: 9 scenariuszy bez uwag (iPhone 15: skala 5,
   najniższy przycisk 50 px CSS; Chrome 1280x720: profil komputera).
 
+### Podpowiedzi przed startem (`<hash>`)
+
+Zgłoszenie: podpowiedzi przed startem mają iść po kolei według tego, co gracz już zrobił, duże,
+w jednym stałym miejscu nad torem; pedały, o których mowa, pulsują obwódką; po kilku wyścigach
+tylko po „?”. Zrzuty (`tools/screenshots.gd`, tryby `hints` i `cold`):
+`docs/zrzut_podpowiedz_{1,2,3,4,goraco,zimne}_iphone.png`, `zrzut_podpowiedz_{1,2}_ipad.png`,
+`zrzut_podpowiedz_{1,2}_20x9.png`; zmienione `docs/zrzut_wyscig_start.png` (bez starych
+podpisów pod paskiem OPONY) i `zrzut_wyscig_instrukcja.png` (panel podpowiedzi za oknem).
+
+- **Kolejność** (`race.gd`, `current_hint()`, teksty w `HINTS`, wołane co klatkę w `_process`):
+
+  | Stan | Podpowiedź (klucz) | Pulsuje |
+  |---|---|---|
+  | PREP, opony < `TEMP_OPT_MIN` | „Najpierw rozgrzej opony: trzymaj GAZ + HAMULEC (burnout)” (`heat`) | GAZ, HAMULEC |
+  | PREP, opony ≥ `TEMP_OPT_MIN` (także w trakcie podjazdu, STAGING) | „Opony gotowe! Trzymaj SPRZĘGŁO: podjazd do startu” (`ready`) | SPRZĘGŁO |
+  | PREP, opony > `TEMP_OPT_MAX` i wciśnięty gaz | „Za gorące! Puść gaz” (`hot`, czerwona ramka) | — |
+  | podjazd na oponach < `TEMP_OPT_MIN`, przez `COLD_WARN_TIME` = 2 s | „Zimne opony = gorszy start” (`cold`, niebieska ramka) | — |
+  | STAGED, COUNTDOWN, RACING przed puszczeniem sprzęgła | „Trzymaj obroty w zielonym polu i puść SPRZĘGŁO na zielonym świetle” (`line`) | — |
+  | po starcie do pierwszej zmiany biegu (`_first_shift_done` w `_on_shift_up`) | „Zmieniaj bieg (BIEG +), gdy migają diody” (`shift`) | BIEG +, tylko gdy migają diody (`_shift_leds_blinking()`) |
+
+  Puszczony gaz przy przegrzanych oponach wraca do `ready`. Podjazd na zimnych oponach jest
+  dozwolony (stan zapamiętuje `_begin_staging`).
+- **Kiedy:** same w pierwszych `HINT_RACES` = 3 wyścigach (`progress.races` < 3, `hints_on`);
+  później tylko po „?”: instrukcja jak dotąd, a zamknięcie jej (`_close_help`) włącza podpowiedzi
+  do końca tego wyścigu. Okno instrukcji przed pierwszym wyścigiem zostaje. Usunięte stare
+  podpisy pod paskiem OPONY („Gaz + hamulec: burnout…”, „Puść SPRZĘGŁO na ZIELONYM!”); zostały
+  komunikaty zwrotne (TRZYMAJ SPRZĘGŁO, PUŚĆ SPRZĘGŁO!, reakcja, FALSTART, uślizg…).
+- **Panel** (`race_hud.gd`, `set_hint(tekst, rodzaj, opony)`, `hint_shown()`): `PanelContainer`
+  „Hint” zawsze w (2, `TOP_H` + 1), ciemne tło z ramką w kolorze rodzaju (`HINT_COLORS`).
+  - Tekst to `RichTextLabel` z BBCode: w `HINTS` `*…*` = żółty (pedały i przyciski), `~…~` =
+    zielony, `^` = spacja bez łamania, `|` = preferowany podział wiersza (`HINT_MARKS`,
+    `hint_bbcode`, `wrap_hint`: cały wiersz → podział w „|” → zawijanie słowami).
+  - Czcionka 24, gdy tekst mieści się w najwyżej 2 wierszach i w `hint_max_height()` (do górnej
+    krawędzi toru, co najmniej 28 px, nigdy na przyciskach biegów), inaczej 12 (odstęp wierszy
+    1 px albo 0 na niskim ekranie). iPad i 4:3: 24; iPhone, Android 20:9, komputer 16:9: zwykle 12.
+  - W fazie PREP panel ma blok OPONY (napis, pasek, znaczniki pola 80x24) obok tekstu albo nad
+    nim (gdy dzięki temu mieści się czcionka 24); osobny wiersz OPONY jest wtedy schowany
+    (`set_temp_visible` zapamiętuje życzenie, `_update_temp_row`).
+  - Szerokość do prawej krawędzi, a gdy panel sięgałby choinki (sprawdzane po wysokości panelu),
+    do choinki. Duży i mały komunikat leżą pod panelem (`_layout_texts_below_hint`; duży czcionką
+    12, gdy 24 sięgałaby przycisków biegów, i wtedy za przyciskami).
+  - `_fit_hint_box()`: po dopasowaniu wnętrze panelu (`BoxContainer`) dostaje rozmiar panelu
+    i jest układane od razu (`NOTIFICATION_SORT_CHILDREN`) oraz drugi raz pod koniec klatki.
+    Bez tego próby czcionki 24 zostawiały wnętrze wyższe od panelu i tekst rysował się pod ramką
+    (komputer 16:9, krok 4).
+- **Pulsujące obwódki** (`touch_pad.gd`): `TouchPad.glow` włącza węzeł „Glow”, który rysuje
+  żółte ramki (1 px na płycie, 1 px wokół i półprzezroczysta zewnętrzna) wokół `plate_rect`;
+  jasność `TouchPad.glow_alpha(t)` = 0,3–0,9 z częstotliwością `GLOW_HZ` = 1,2. Płyta pedału
+  (`plate` w `assets/hud/dash.json`, z generatora) bez ramienia; przyciski biegów: cały obrazek.
+  `Dashboard.set_glow(nazwy)` / `glowing()`.
+- **Testy** (`_test_race_hints`; razem 374 OK): kolejność kroków i obwódki (zimne, gotowe,
+  za gorące z gazem i bez, podjazd na zimnych, linia, start, BIEG + przy migających diodach,
+  znikanie po zmianie biegu), brak podpowiedzi od 3. wyścigu i włączenie po „?”; panel przy
+  282x135, 307x172, 334x160, 320x180, 360x270 i 398x278 dla każdej podpowiedzi z choinką i bez:
+  w nakładce pod paskiem górnym, nie wyższy niż `hint_max_height()`, nie na przyciskach biegów
+  ani choince, tekst w ramce (od razu i po klatce), tekst jak w `HINTS`; 398x278 tylko czcionką 24.
+- **Sprawdzone:** `tools/screenshots.gd all` bez uwag przy 16:9, 4:3, iPhonie 15, iPhonie SE,
+  Androidzie 20:9, Androidzie 16:9 i iPadzie (zrzuty wszystkich kroków obejrzane); test
+  w przeglądarkach: 9 scenariuszy bez uwag.
+
 ---
 
 ## Ustalenia techniczne
@@ -880,7 +942,7 @@ mniejsze niż 480x270 px mają własny układ. Zrzuty z Godota (emulacja iPhone'
 python3 tools/generate_sprites.py             # grafiki, czcionka, podglądy w docs/ (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 341 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 374 OK)
 godot --headless --path . -s tools/balance_sim.gd -- --quick      # balans: ceny i kariery wszystkich aut (ok. 20 min)
 godot --headless --path . -s tools/balance_sim.gd -- --quick --sell   # to samo, gracz sprzedaje stare auto
 godot --headless --path . -s tools/balance_sim.gd                 # pełny raport: + rywale i szanse wygranej
@@ -912,8 +974,9 @@ godot --headless --path . --export-release "Web" build/web/index.html
   „Czytelne ikony i przyciski na telefonie”); w scenach ustawiaj rozmiar dla komputera.
 - **Obracane sprite'y** (koła, wskazówki) mają parzyste rozmiary, żeby oś obrotu leżała na rogu piksela.
 - **Deska rozdzielcza:** położenia wewnątrz grafik (okienka LCD, osie wskazówek, strefa obrotomierza,
-  diody, kulisa lewarka) zapisuje generator w `assets/hud/dash.json`; czytają je `Dashboard`
-  i `Gauge`, więc po zmianie grafik deski nie poprawia się liczb w kodzie.
+  diody, kulisa lewarka, płyta pedału `plate` pod pulsującą obwódkę) zapisuje generator
+  w `assets/hud/dash.json`; czytają je `Dashboard` i `Gauge`, więc po zmianie grafik deski
+  nie poprawia się liczb w kodzie.
 
 ### Kupione grafiki (`assets/licensed/`)
 
@@ -1055,6 +1118,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   (`Dashboard.pad_at`; przy nakładaniu wygrywa bliższy obrazek). Gaz sięga `GAS_REACH` (30 px
   sceny) nad deskę, ▲/▼ leżą nad deską nad sprzęgłem i hamulcem; układ w „Wyścig pod telefon”.
 - Okno instrukcji („?”) wyłącza sterowanie (`RaceInput.enabled = false`) do OK.
+- Podpowiedzi przed startem (pierwsze 3 wyścigi albo po „?”): panel w lewym górnym rogu
+  i pulsujące obwódki pedałów (`Dashboard.set_glow`); zasady w „Podpowiedzi przed startem”.
 - Akcje `race_*` są w sekcji `[input]` w `project.godot`.
 
 ### Wyścig: fazy i model
@@ -1108,8 +1173,9 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   filtrem Nearest (960x540).
 - Wszystkie zrzuty z `docs/` robi `tools/screenshots.gd` (osobny plik zapisu, prawdziwy postęp
   nietknięty): `... -s tools/screenshots.gd -- docs <tryby> [sufiks]`, tryby po przecinku albo `all`:
-  `menu migration dealer garage shop dyno race help pause loss options` (`help`: okno instrukcji
-  przed pierwszym wyścigiem). Sufiks (np. `_4x3`) trafia
+  `menu migration dealer garage shop dyno race help hints cold pause loss options` (`help`: okno
+  instrukcji przed pierwszym wyścigiem; `hints`: podpowiedzi krok po kroku `zrzut_podpowiedz_1…4`
+  i `_goraco`, z obwódkami w najjaśniejszej chwili; `cold`: podjazd na zimnych oponach). Sufiks (np. `_4x3`) trafia
   do nazw plików. Przy każdym zrzucie skrypt sprawdza układ i wypisuje `UKŁAD:` dla elementów
   poza ekranem, przycisków i pedałów poza bezpieczną strefą i nachodzących na siebie przycisków.
   Proporcje do sprawdzania: 1920x1080, 1440x1080, 1680x1050,

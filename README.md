@@ -67,6 +67,37 @@ Tryb **ULICA** jest na razie nieaktywny (WKRÓTCE).
 Przed pierwszym wyścigiem otwiera się okno **INSTRUKCJA** z tymi krokami; później otworzysz je
 przyciskiem **„?”** obok pauzy (przed startem). Na komputerze okno opisuje też klawiaturę i mysz.
 
+### Podpowiedzi przed startem
+
+W pierwszych 3 wyścigach nad torem, zawsze w tym samym miejscu (lewy górny róg, pod paskiem
+górnym), pojawiają się duże podpowiedzi. Idą po kolei i zależą od tego, co gracz już zrobił:
+
+1. Zimne opony: „Najpierw rozgrzej opony: trzymaj GAZ + HAMULEC (burnout)”; pedały **GAZ**
+   i **HAMULEC** pulsują żółtą obwódką. Pasek OPONY jest wtedy w panelu podpowiedzi.
+2. Pasek OPONY zielony: „Opony gotowe! Trzymaj SPRZĘGŁO: podjazd do startu”; pulsuje **SPRZĘGŁO**.
+3. Na linii startu: „Trzymaj obroty w zielonym polu i puść SPRZĘGŁO na zielonym świetle”.
+4. Po starcie: „Zmieniaj bieg (BIEG +), gdy migają diody”; **BIEG +** pulsuje, gdy migają diody.
+   Podpowiedź znika po pierwszej zmianie biegu.
+
+Przegrzane opony (czerwony pasek) przy wciśniętym gazie: „Za gorące! Puść gaz” (czerwona ramka).
+Podjazd na zimnych oponach jest dozwolony, ale przez 2 s widać „Zimne opony = gorszy start”
+(niebieska ramka). Nazwy pedałów i przycisków są żółte, „zielone” pola zielone. Na dużym ekranie
+podpowiedź ma dużą czcionkę, na małym telefonie mniejszą, żeby zmieściła się w dwóch wierszach
+nad torem. Od 4. wyścigu podpowiedzi pokazują się tylko po naciśnięciu **„?”**: otwiera się
+instrukcja, a po OK podpowiedzi działają do końca tego wyścigu.
+
+| iPhone 15: krok 1 (zimne opony) | iPhone 15: krok 2 (opony gotowe) |
+|---|---|
+| ![Podpowiedź 1 na iPhonie](docs/zrzut_podpowiedz_1_iphone.png) | ![Podpowiedź 2 na iPhonie](docs/zrzut_podpowiedz_2_iphone.png) |
+| **iPhone 15: krok 3 (linia startu)** | **iPhone 15: krok 4 (po starcie)** |
+| ![Podpowiedź 3 na iPhonie](docs/zrzut_podpowiedz_3_iphone.png) | ![Podpowiedź 4 na iPhonie](docs/zrzut_podpowiedz_4_iphone.png) |
+| **Za gorące opony** | **Podjazd na zimnych oponach** |
+| ![Za gorące opony](docs/zrzut_podpowiedz_goraco_iphone.png) | ![Zimne opony](docs/zrzut_podpowiedz_zimne_iphone.png) |
+| **iPad Pro 11: krok 1** | **iPad Pro 11: krok 2** |
+| ![Podpowiedź 1 na iPadzie](docs/zrzut_podpowiedz_1_ipad.png) | ![Podpowiedź 2 na iPadzie](docs/zrzut_podpowiedz_2_ipad.png) |
+| **Android 20:9: krok 1** | **Android 20:9: krok 2** |
+| ![Podpowiedź 1 na Androidzie](docs/zrzut_podpowiedz_1_20x9.png) | ![Podpowiedź 2 na Androidzie](docs/zrzut_podpowiedz_2_20x9.png) |
+
 ### Wyścig na telefonie
 
 Na telefonie scena wyścigu jest powiększona 2× (auta, tor, zegary, pedały i napisy), tor z autami
@@ -230,6 +261,10 @@ dane nowych aut (moc, moment, odcięcie, liczba biegów) i wpływ napędu na sta
 (przedni napęd łatwiej wpada w uślizg). Od skalowania według rozmiaru ekranu także skalę
 interfejsu na telefonie, tablecie i komputerze oraz to, że każdy ekran (menu, garaż, salon, sklep,
 hamownia, opcje, wynik) mieści się w najmniejszym obszarze telefonu bez nachodzących przycisków.
+Od podpowiedzi przed startem także ich kolejność (zimne opony, opony gotowe, za gorące, podjazd
+na zimnych oponach, linia startu, po starcie, znikanie po zmianie biegu), pulsujące pedały,
+włączanie przyciskiem „?” po kilku wyścigach i panel podpowiedzi na ekranach różnej wielkości
+(w jednym miejscu, tekst w ramce, nie na przyciskach biegów ani choince).
 Testy używają osobnego pliku zapisu.
 
 ### Balans

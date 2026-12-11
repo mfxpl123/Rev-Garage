@@ -180,6 +180,10 @@ func _add_pad(pad_name: String, tex: String) -> void:
 	p.name = "Pad_" + pad_name
 	p.texture_up = load("res://assets/hud/%s.png" % tex)
 	p.texture_down = load("res://assets/hud/%s_down.png" % tex)
+	var info: Variant = _layout_data.get(tex)
+	if info is Dictionary and (info as Dictionary).has("plate"):
+		var pr: Array = info["plate"]
+		p.plate_rect = Rect2(pr[0], pr[1], pr[2], pr[3])
 	add_child(p)
 	pads[pad_name] = p
 
@@ -391,6 +395,22 @@ func pad_at(global_pos: Vector2) -> String:
 func set_pad_down(pad_name: String, is_down: bool) -> void:
 	if pads.has(pad_name):
 		pads[pad_name].down = is_down
+
+
+## Pulsujące obwódki (podpowiedzi przed startem) na pedałach i przyciskach z [param names];
+## pozostałe gasną.
+func set_glow(names: Array) -> void:
+	for pad_name in PAD_NAMES:
+		(pads[pad_name] as TouchPad).glow = pad_name in names
+
+
+## Nazwy pedałów i przycisków, które teraz pulsują.
+func glowing() -> Array[String]:
+	var out: Array[String] = []
+	for pad_name in PAD_NAMES:
+		if (pads[pad_name] as TouchPad).glow:
+			out.append(pad_name)
+	return out
 
 
 ## Okno obrotów startu na obrotomierzu (zielone) i czerwone pole.

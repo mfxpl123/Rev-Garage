@@ -63,21 +63,39 @@
       40,
       40
     ],
-    "sink": 5
+    "sink": 5,
+    "plate": [
+      0,
+      4,
+      40,
+      36
+    ]
   },
   "pedal_brake": {
     "size": [
       40,
       40
     ],
-    "sink": 5
+    "sink": 5,
+    "plate": [
+      0,
+      4,
+      40,
+      36
+    ]
   },
   "pedal_gas": {
     "size": [
       40,
       40
     ],
-    "sink": 6
+    "sink": 6,
+    "plate": [
+      0,
+      0,
+      40,
+      40
+    ]
   },
   "shift_button": [
     44,

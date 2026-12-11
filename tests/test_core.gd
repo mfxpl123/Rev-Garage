@@ -138,6 +138,7 @@ func _run() -> void:
 	_test_records(gs)
 	await _test_dashboard_touch()
 	await _test_race_help(gs)
+	await _test_race_hints(gs)
 	await _test_race_flow(gs)
 	await _test_compact_layouts(gs)
 
@@ -748,6 +749,140 @@ func _test_race_help(gs: Node) -> void:
 		"po podjeździe do startu bez przycisku „?”")
 	race._open_help()
 	_check(not race.hud.is_help_visible(), "instrukcja tylko przed startem")
+	race.queue_free()
+	await process_frame
+
+
+# --- Podpowiedzi przed startem ----------------------------------------------------
+
+## Podpowiedź i pulsujące pedały w tej chwili (bez czekania na klatkę).
+func _hint_now(race: Node) -> Array:
+	race._update_hint()
+	var glow: Array = race.dash.glowing()
+	glow.sort()
+	return [race.hint_id, glow]
+
+
+## Bez typu RaceHud: nakładka używa autoloadów, a skrypt testów kompiluje się przed nimi.
+func _test_race_hints(gs: Node) -> void:
+	# Pierwsze wyścigi: podpowiedzi same, krok po kroku według tego, co zrobił gracz.
+	gs.data = gs.default_data()
+	gs.data["progress"]["races"] = 2
+	var race: Node = load("res://scenes/race/race.tscn").instantiate()
+	root.add_child(race)
+	await process_frame
+	_check(race.hints_on and not race.hud.is_help_visible(), "podpowiedzi same w pierwszych wyścigach")
+	race.player.tire_temp = 0.2
+	_check(_hint_now(race) == ["heat", ["brake", "gas"]], "1. zimne opony: GAZ + HAMULEC pulsują")
+	_check(race.hud.hint_shown().contains("rozgrzej opony") and race.hud._hint_tire.visible
+		and not race.hud._temp_box.visible, "1. podpowiedź z paskiem OPONY w panelu")
+	race.player.tire_temp = 0.6
+	_check(_hint_now(race) == ["ready", ["clutch"]], "2. opony gotowe: SPRZĘGŁO pulsuje")
+	_check(race.hud.hint_shown().contains("Opony gotowe!"), "2. tekst „Opony gotowe!”")
+	race.player.tire_temp = 0.8
+	Input.action_press("race_gas")
+	_check(_hint_now(race) == ["hot", []], "przegrzane opony przy gazie: „Za gorące! Puść gaz”")
+	_check(race.hud._hint_style.border_color == race.hud.HINT_COLORS["hot"][0], "„Za gorące” w czerwonej ramce")
+	Input.action_release("race_gas")
+	_check(_hint_now(race) == ["ready", ["clutch"]], "puszczony gaz: znów krok 2")
+	race.queue_free()
+	await process_frame
+
+	# Podjazd na zimnych oponach: dozwolony, z ostrzeżeniem; potem krok 3, start i krok 4.
+	race = await _start_race(gs)
+	_check(race.hints_on, "po zamknięciu instrukcji podpowiedzi włączone")
+	race.player.tire_temp = 0.2
+	Input.action_press("race_clutch")
+	_race_step(race, 2)
+	_check(race.phase == race.Phase.STAGING, "podjazd do startu na zimnych oponach")
+	_check(_hint_now(race) == ["cold", []] and race.hud.hint_shown().contains("Zimne opony"),
+		"ostrzeżenie „Zimne opony = gorszy start”")
+	_race_step(race, int(race.COLD_WARN_TIME * 60.0) + 2)
+	_check(race.phase != race.Phase.PREP and _hint_now(race) == ["line", []]
+		and not race.hud._hint_tire.visible, "3. na linii startu: obroty w zielonym polu")
+	var guard := 0
+	while race._clock < race._green_at + 0.15 and guard < 1200:
+		if race.player.rpm < race._launch_window.x:
+			Input.action_press("race_gas")
+		else:
+			Input.action_release("race_gas")
+		_race_step(race)
+		guard += 1
+	_check(_hint_now(race)[0] == "line", "3. do puszczenia sprzęgła")
+	Input.action_release("race_clutch")
+	Input.action_press("race_gas")
+	_race_step(race, 2)
+	var h: Array = _hint_now(race)
+	_check(race.phase == race.Phase.RACING and h[0] == "shift"
+		and h[1] == (["up"] if race._shift_leds_blinking() else []), "4. po starcie: BIEG +")
+	guard = 0
+	while not race._shift_leds_blinking() and guard < 600:
+		_race_step(race)
+		guard += 1
+	_check(_hint_now(race) == ["shift", ["up"]], "4. BIEG + pulsuje, gdy migają diody")
+	race._on_shift_up()
+	_check(_hint_now(race) == ["", []] and race.hud.hint_shown() == "", "4. podpowiedź znika po zmianie biegu")
+	_race_step(race, 30)
+	_check(_hint_now(race)[0] == "", "po pierwszej zmianie biegu bez podpowiedzi")
+	_release_all()
+	var hint_races: int = race.HINT_RACES
+	race.queue_free()
+	await process_frame
+
+	# Po kilku wyścigach: tylko po „?” (instrukcja, potem podpowiedzi w tym wyścigu).
+	gs.data = gs.default_data()
+	gs.data["progress"]["races"] = hint_races
+	race = load("res://scenes/race/race.tscn").instantiate()
+	root.add_child(race)
+	await process_frame
+	race.player.tire_temp = 0.2
+	_check(_hint_now(race) == ["", []] and race.hud._temp_box.visible and not race.hud._hint_panel.visible,
+		"po kilku wyścigach bez podpowiedzi (sam pasek OPONY)")
+	race._open_help()
+	race._close_help()
+	_check(_hint_now(race)[0] == "heat", "„?” włącza podpowiedzi")
+
+	# Panel w jednym miejscu: w nakładce, nie wyżej niż tor, nie na przyciskach biegów i choince;
+	# tekst w ramce (także po ułożeniu kontenerów pod koniec klatki).
+	race.set_process(false)
+	race.set_physics_process(false)
+	var hud: Control = race.hud
+	for area: Vector2 in [Vector2(282, 135), Vector2(307, 172), Vector2(334, 160), Vector2(320, 180),
+			Vector2(360, 270), Vector2(398, 278)]:
+		race.size = area * float(root.get_node("PixelScaler").zoom)
+		var bad := PackedStringArray()
+		var fonts := {}
+		for id: String in race.HINTS:
+			for tree_on: bool in [false, true]:
+				hud.set_tree_visible(tree_on)
+				hud.set_hint(race.HINTS[id], "step", id in ["heat", "ready", "hot"] and not tree_on)
+				var pr: Rect2 = hud._hint_panel.get_global_rect()
+				var what := "%s %s%s" % [hud.size, id, " (choinka)" if tree_on else ""]
+				if not hud.get_global_rect().encloses(pr) or pr.position.y < hud.global_position.y + hud.TOP_H:
+					bad.append(what + ": poza miejscem")
+				if pr.size.y > hud.hint_max_height() + 0.5:
+					bad.append(what + ": za wysoki")
+				for pad in ["up", "down"]:
+					if pr.intersects(race.dash.pads[pad].get_global_rect()):
+						bad.append(what + ": na przycisku biegu")
+				if tree_on and pr.intersects(hud.tree.get_global_rect()):
+					bad.append(what + ": na choince")
+				if not pr.grow(0.5).encloses(hud._hint_label.get_global_rect()):
+					bad.append(what + ": tekst poza ramką")
+				if hud.hint_shown().replace("\n", " ") != hud.hint_plain(race.HINTS[id]):
+					bad.append(what + ": tekst „%s”" % hud.hint_shown())
+				fonts[hud._hint_label.get_theme_font_size("normal_font_size")] = true
+		_check(bad.is_empty(), "panel podpowiedzi w %s: %s" % [hud.size, bad])
+		if hud.size.y >= 270.0:
+			_check(fonts.keys() == [24], "duży ekran: podpowiedzi czcionką 24")
+		# Krótsza podpowiedź po dłuższej: wnętrze panelu nie zostaje wyższe od ramki.
+		hud.set_tree_visible(true)
+		hud.set_hint(race.HINTS["line"])
+		hud.set_hint(race.HINTS["shift"])
+		await process_frame
+		await process_frame
+		_check(hud._hint_panel.get_global_rect().grow(0.5).encloses(hud._hint_label.get_global_rect())
+			and hud._hint_box.size.y <= hud._hint_panel.size.y, "%s: tekst w ramce po zmianie" % hud.size)
 	race.queue_free()
 	await process_frame
 

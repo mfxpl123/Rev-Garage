@@ -4,15 +4,16 @@ extends SceneTree
 ## Użycie:
 ##   xvfb-run -a -s "-screen 0 3000x2000x24" godot --path . --rendering-driver opengl3 \
 ##       --resolution 1440x810 -s tools/screenshots.gd -- docs <tryby> [sufiks]
-## Tryby (po przecinku albo „all”): menu migration dealer garage shop dyno race help pause loss
-## options.
+## Tryby (po przecinku albo „all”): menu migration dealer garage shop dyno race help hints cold
+## pause loss options (hints: podpowiedzi przed startem krok po kroku, cold: podjazd na zimnych
+## oponach).
 ## Sufiks trafia do nazw plików (np. „_4x3” → zrzut_menu_4x3.png). Przy każdym zrzucie skrypt
 ## sprawdza układ i wypisuje „UKŁAD:” dla elementów poza ekranem, poza bezpieczną strefą
 ## albo nachodzących na siebie, a na udawanym telefonie także za małych przycisków.
 ## Wcięcia telefonu: --safe-area=lewo,góra,prawo,dół (piksele okna); ekran dotykowy o gęstości
 ## x pikseli na punkt: --touch-dpr=x (np. 3 jak iPhone; przyciski min. 44 pt).
 const ALL_MODES := ["menu", "migration", "dealer", "garage", "shop", "dyno", "race", "help",
-	"pause", "loss", "options"]
+	"hints", "cold", "pause", "loss", "options"]
 
 var out_dir := ""
 var suffix := ""
@@ -169,6 +170,16 @@ func _mode(mode: String) -> void:
 			change_scene_to_file("res://scenes/race/race.tscn")
 			await _wait(1.0)
 			await _shot("zrzut_wyscig_instrukcja.png")
+		"hints", "cold":
+			# Pierwszy wyścig: podpowiedzi krok po kroku (okno instrukcji zamyka OK).
+			d["garage"]["current"] = "hayate_epr"
+			d["progress"]["races"] = 0
+			d["progress"]["wins"] = 0
+			d["progress"]["rival_level"] = 1
+			if mode == "hints":
+				await _hints()
+			else:
+				await _cold_staging()
 		"pause":
 			d["garage"]["current"] = "kessler_k140"
 			d["progress"]["rival_level"] = 35
@@ -189,6 +200,80 @@ func _mode(mode: String) -> void:
 			await _shot("zrzut_opcje_reset.png")
 		_:
 			push_error("Nieznany tryb zrzutów: " + mode)
+
+
+## Zrzut, gdy pulsujące obwódki pedałów są najjaśniejsze.
+func _glow_peak() -> void:
+	var t0 := Time.get_ticks_msec()
+	while TouchPad.glow_alpha(Time.get_ticks_msec() / 1000.0) < 0.86 and Time.get_ticks_msec() - t0 < 2000:
+		await process_frame
+
+
+func _open_first_race() -> Node:
+	change_scene_to_file("res://scenes/race/race.tscn")
+	await _wait(0.6)
+	var race := current_scene
+	race._close_help()
+	await _wait(0.3)
+	return race
+
+
+## Podpowiedzi po kolei: 1. zimne opony, 2. opony gotowe, za gorące, 3. na linii startu,
+## 4. po starcie, gdy migają diody (przed pierwszą zmianą biegu).
+func _hints() -> void:
+	var race := await _open_first_race()
+	await _glow_peak()
+	await _shot("zrzut_podpowiedz_1.png")
+	Input.action_press("race_gas")
+	Input.action_press("race_brake")
+	while race.player.tire_temp < 0.6:
+		await process_frame
+	Input.action_release("race_brake")
+	Input.action_release("race_gas")
+	await _wait(0.4)
+	await _glow_peak()
+	await _shot("zrzut_podpowiedz_2.png")
+	Input.action_press("race_gas")
+	Input.action_press("race_brake")
+	while race.player.tire_temp < CarPhysics.TEMP_OPT_MAX + 0.04:
+		await process_frame
+	await _shot("zrzut_podpowiedz_goraco.png")
+	Input.action_release("race_brake")
+	Input.action_release("race_gas")
+	await _wait(0.3)
+	var window: Vector3 = CarPhysics.launch_window(race.player.spec)
+	Input.action_press("race_clutch")
+	var shot3 := false
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000:
+		var p: CarPhysics = race.player
+		if p.hold:
+			if race.phase >= STAGED and p.rpm < window.x:
+				Input.action_press("race_gas")
+			elif race.phase >= STAGED:
+				Input.action_release("race_gas")
+			if not shot3 and race.phase == COUNTDOWN and race._clock >= race._tree_start + 0.7:
+				await _shot("zrzut_podpowiedz_3.png")
+				shot3 = true
+			if race._clock >= race._green_at + 0.18:
+				Input.action_release("race_clutch")
+				Input.action_press("race_gas")
+		elif race._shift_leds_blinking():
+			await _glow_peak()
+			await _shot("zrzut_podpowiedz_4.png")
+			break
+		await process_frame
+	Input.action_release("race_gas")
+	Input.action_release("race_clutch")
+
+
+## Podjazd do startu bez burnoutu: ostrzeżenie o zimnych oponach.
+func _cold_staging() -> void:
+	var race := await _open_first_race()
+	Input.action_press("race_clutch")
+	await _wait(0.8)
+	await _shot("zrzut_podpowiedz_zimne.png")
+	Input.action_release("race_clutch")
 
 
 ## Wyścig sterowany skryptem: burnout, start w zielonej strefie, zmiany biegów jak boty.

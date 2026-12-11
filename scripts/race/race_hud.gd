@@ -1,8 +1,14 @@
 class_name RaceHud
 extends Control
 ## Nakładka wyścigu: pasek postępu obu aut, stoper, choinka, komunikaty, temperatura opon,
-## odległość do rywala, okno instrukcji (przycisk „?”) i pauza. Ekran wyniku to osobna scena
-## (scenes/result/). Logika wyścigu jest w race.gd — tutaj tylko wyświetlanie i przyciski.
+## podpowiedzi przed startem, odległość do rywala, okno instrukcji (przycisk „?”) i pauza.
+## Ekran wyniku to osobna scena (scenes/result/). Logika wyścigu jest w race.gd — tutaj tylko
+## wyświetlanie i przyciski.
+##
+## Podpowiedź ([method set_hint]) ma jedno stałe miejsce: panel w lewym górnym rogu toru, tuż pod
+## paskiem górnym. Przed podjazdem do startu panel ma po lewej pasek OPONY (zamiast osobnego
+## wiersza OPONY). Czcionka 24, gdy tekst mieści się nad torem, inaczej 12; panel omija choinkę
+## i przyciski biegów, a komunikaty idą pod nim.
 ##
 ## Nakładka leży w powiększonej scenie wyścigu (na telefonie 2×), w bezpiecznym obszarze;
 ## wymiary są w pikselach sceny. Okno pauzy jest top_level: zawsze na cały ekran, z własnym
@@ -27,6 +33,19 @@ const HOT := Color(1.0, 0.4, 0.3)
 const YELLOW := Color(1.0, 0.84, 0.25)
 const RIVAL_AHEAD := Color(1.0, 0.5, 0.45)
 const BACK := Color(0.03, 0.02, 0.07, 0.78)
+## Panel podpowiedzi: szerokość bloku OPONY (pasek temperatury), odstęp od tekstu, margines.
+const HINT_TIRE_W := 80
+const HINT_GAP := 6
+const HINT_PAD := 3
+## Wyróżnienia w tekście podpowiedzi: *pedał lub przycisk* (żółty jak pulsująca obwódka),
+## ~zielone pole / światło~; „^” to spacja, przy której wiersz się nie łamie.
+const HINT_MARKS := {"*": "ffd640", "~": "73ff80"}
+## Ramka i kolor tekstu podpowiedzi: krok (żółta ramka), za gorące, zimne opony.
+const HINT_COLORS := {
+	"step": [YELLOW, Color.WHITE],
+	"hot": [HOT, Color(1.0, 0.72, 0.66)],
+	"cold": [COLD, Color(0.78, 0.88, 1.0)],
+}
 
 var tree: StartTree
 ## Wcięcia ekranu w pikselach sceny (tła sięgają pod nie). Ustawia scena wyścigu.
@@ -59,9 +78,19 @@ var _temp_box: Control
 var _temp_back: ColorRect
 var _temp_bar: TextureProgressBar
 var _temp_state: Label
+var _temp_wanted := true
 var _gap_box: PanelContainer
 var _gap_label: Label
 var _gap_on := false
+var _hint_panel: PanelContainer
+var _hint_style: StyleBoxFlat
+var _hint_box: BoxContainer
+var _hint_tire: Control
+var _hint_tire_label: Label
+var _hint_marks: Array[ColorRect] = []
+var _hint_bar: TextureProgressBar
+var _hint_label: RichTextLabel
+var _hint_text := ""
 var _help_layer: Control
 var _help_dim: ColorRect
 var _help_panel: PanelContainer
@@ -141,6 +170,7 @@ func _ready() -> void:
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	_build_temp_box()
+	_build_hint()
 	_build_gap()
 	_build_help()
 	_build_pause()
@@ -232,6 +262,85 @@ func _build_temp_box() -> void:
 	_temp_state.position = Vector2(bar_x + bw + 4.0, 0)
 	_temp_box.add_child(_temp_state)
 	_temp_box.size = Vector2(bar_x + bw, 12)
+
+
+## Panel podpowiedzi: [blok OPONY: napis i pasek temperatury] [tekst]. Blok OPONY tylko przed
+## podjazdem do startu (wtedy zastępuje osobny wiersz OPONY).
+func _build_hint() -> void:
+	_hint_panel = PanelContainer.new()
+	_hint_panel.name = "Hint"
+	_hint_style = StyleBoxFlat.new()
+	_hint_style.bg_color = Color(0.03, 0.02, 0.07, 0.9)
+	_hint_style.set_border_width_all(1)
+	_hint_style.content_margin_left = HINT_PAD
+	_hint_style.content_margin_right = HINT_PAD
+	_hint_style.content_margin_top = 0
+	_hint_style.content_margin_bottom = 0
+	_hint_panel.add_theme_stylebox_override("panel", _hint_style)
+	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_panel.visible = false
+	add_child(_hint_panel)
+	# Blok OPONY obok tekstu (napis nad paskiem) albo nad nim (napis obok paska),
+	# [method _arrange_hint].
+	_hint_box = BoxContainer.new()
+	_hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_panel.add_child(_hint_box)
+	var row := _hint_box
+	_hint_tire = Control.new()
+	_hint_tire.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_hint_tire.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint_tire.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_hint_tire)
+	_hint_tire_label = Label.new()
+	_hint_tire_label.text = "OPONY"
+	_hint_tire.add_child(_hint_tire_label)
+	_hint_bar = TextureProgressBar.new()
+	_hint_bar.texture_under = preload("res://assets/hud/temp_under.png")
+	_hint_bar.texture_progress = preload("res://assets/hud/bar_fill_temp.png")
+	_hint_bar.max_value = 1.0
+	_hint_bar.step = 0.0
+	_hint_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_tire.add_child(_hint_bar)
+	for i in 3:
+		var c := ColorRect.new()
+		c.color = GOOD
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hint_tire.add_child(c)
+		_hint_marks.append(c)
+	_arrange_hint(false)
+	# RichTextLabel: wyróżnione słowa w kolorach (podział wierszy liczy [method wrap_hint]).
+	_hint_label = RichTextLabel.new()
+	_hint_label.name = "HintText"
+	_hint_label.bbcode_enabled = true
+	_hint_label.fit_content = true
+	_hint_label.scroll_active = false
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_label.add_theme_color_override("font_shadow_color", Color(0.047, 0.039, 0.07))
+	_hint_label.add_theme_constant_override("shadow_offset_x", 1)
+	_hint_label.add_theme_constant_override("shadow_offset_y", 1)
+	row.add_child(_hint_label)
+
+
+## Blok OPONY obok tekstu: napis nad paskiem (80x24); nad tekstem: napis, pasek i znaczniki
+## w jednym wierszu (jak osobny wiersz OPONY).
+func _arrange_hint(tire_top: bool) -> void:
+	_hint_box.vertical = tire_top
+	_hint_box.add_theme_constant_override("separation", 1 if tire_top else HINT_GAP)
+	var bw := float(_hint_bar.texture_under.get_width())
+	var bar := Vector2(0, 15)
+	if tire_top:
+		bar = Vector2(ceilf(_hint_tire_label.get_minimum_size().x) + 3.0, 3)
+	_hint_bar.position = bar
+	_hint_tire.custom_minimum_size = Vector2(bar.x + bw, 12 if tire_top else 24)
+	var x0 := bar.x + roundf(bw * CarPhysics.TEMP_OPT_MIN)
+	var x1 := bar.x + roundf(bw * CarPhysics.TEMP_OPT_MAX)
+	var y := bar.y - 2.0
+	var rects := [Rect2(x0, y, x1 - x0, 1), Rect2(x0, y, 1, 2), Rect2(x1 - 1, y, 1, 2)]
+	for i in 3:
+		_hint_marks[i].position = rects[i].position
+		_hint_marks[i].size = rects[i].size
 
 
 ## Odległość do rywala przy prawej krawędzi toru, nad pasem gracza (prawa część jego pasa
@@ -414,6 +523,147 @@ func _layout() -> void:
 	_layout_help()
 
 
+## Najwyższy panel podpowiedzi: do górnej krawędzi toru (podpowiedź nad torem), ale co najmniej
+## dwa wiersze czcionki 12 (niski ekran telefonu: tor zaczyna się tuż pod paskiem górnym)
+## i nigdy na przyciskach biegów.
+func hint_max_height() -> float:
+	var top := TOP_H + 1.0
+	var road_top := size.y - Dashboard.HEIGHT - TrackView.ROAD_H
+	var shift_top := size.y - Dashboard.HEIGHT - Dashboard.SHIFT_SIZE.y - Dashboard.SHIFT_GAP
+	return minf(maxf(28.0, road_top - top - 1.0), shift_top - top - 1.0)
+
+
+## Tekst podpowiedzi bez znaczników (tak, jak go widać, w jednym wierszu).
+static func hint_plain(text: String) -> String:
+	var out := text.replace("|", " ").replace("^", " ")
+	for mark in HINT_MARKS:
+		out = out.replace(mark, "")
+	return out
+
+
+## Wiersze podpowiedzi o szerokości najwyżej [param max_w] px ([param text] bez znaczników
+## kolorów): cały tekst w jednym wierszu, jeśli się mieści; inaczej podział w miejscach „|”,
+## jeśli każda część się mieści; inaczej zawijanie słowami („^” nie łamie wiersza).
+static func wrap_hint(font: Font, text: String, max_w: float, font_size: int) -> PackedStringArray:
+	var whole := text.replace("|", " ")
+	if _text_w(font, whole, font_size) <= max_w:
+		return PackedStringArray([whole])
+	var parts := text.split("|")
+	if parts.size() > 1:
+		var fits := true
+		for part in parts:
+			fits = fits and _text_w(font, part, font_size) <= max_w
+		if fits:
+			return parts
+	var lines := PackedStringArray()
+	var cur := ""
+	for word in whole.split(" "):
+		var cand := word if cur == "" else cur + " " + word
+		if cur != "" and _text_w(font, cand, font_size) > max_w:
+			lines.append(cur)
+			cur = word
+		else:
+			cur = cand
+	if cur != "":
+		lines.append(cur)
+	return lines
+
+
+static func _text_w(font: Font, text: String, font_size: int) -> float:
+	return font.get_string_size(text.replace("^", " "), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+
+
+## BBCode podpowiedzi: wiersze z [method wrap_hint] i kolory ze znaczników [constant HINT_MARKS].
+static func hint_bbcode(font: Font, text: String, max_w: float, font_size: int) -> Array:
+	var chars := ""
+	var cols: Array[String] = []
+	var cur := ""
+	for ch in text:
+		if HINT_MARKS.has(ch):
+			cur = "" if cur == HINT_MARKS[ch] else str(HINT_MARKS[ch])
+			continue
+		chars += ch
+		cols.append(cur)
+	var lines := wrap_hint(font, chars, max_w, font_size)
+	var whole := chars.replace("|", " ")
+	var out := PackedStringArray()
+	var at := 0
+	for line in lines:
+		var bb := ""
+		var open := ""
+		for i in range(at, at + line.length()):
+			if cols[i] != open:
+				if open != "":
+					bb += "[/color]"
+				if cols[i] != "":
+					bb += "[color=#%s]" % cols[i]
+				open = cols[i]
+			bb += " " if whole[i] == "^" else whole[i]
+		if open != "":
+			bb += "[/color]"
+		out.append(bb)
+		at += line.length() + 1
+	return [out, lines.size()]
+
+
+## Panel podpowiedzi w stałym miejscu (lewy górny róg toru). Szerokość do prawej krawędzi albo
+## do choinki (gdy stoi na wysokości panelu); czcionka 24, gdy tekst się mieści w wysokości
+## [method hint_max_height], inaczej 12 (odstęp wierszy 1 px, na niskim ekranie 0).
+func _layout_hint() -> void:
+	if not _hint_panel.visible:
+		return
+	var top := TOP_H + 1.0
+	var max_h := hint_max_height()
+	var full := size.x - 2.0
+	var beside_tree := minf(full, tree.position.x - 4.0) if tree.visible else full
+	# Od największej czcionki: 24 w najwyżej dwóch wierszach (blok OPONY obok tekstu albo nad
+	# nim), inaczej 12. Szerokość do prawej krawędzi, a gdy panel sięga choinki, do choinki.
+	var options := [[24, false], [24, true], [12, false]] if _hint_tire.visible else [[24, false], [12, false]]
+	for i in options.size():
+		var last := i == options.size() - 1
+		for right: float in [full, beside_tree]:
+			var lines := _fit_hint(int(options[i][0]), bool(options[i][1]), right, max_h)
+			var ps := _hint_panel.get_combined_minimum_size()
+			if tree.visible and right > beside_tree and top + ps.y > tree.position.y:
+				continue
+			if last or (lines <= 2 and ps.y <= max_h):
+				_hint_panel.size = Vector2.ZERO
+				_hint_panel.size = ps
+				_hint_panel.position = Vector2(2.0, top)
+				_fit_hint_box()
+				_fit_hint_box.call_deferred()
+				return
+
+
+## Wnętrze panelu od razu w jego rozmiarze i ułożone. Kontenery same układają dzieci dopiero
+## pod koniec klatki, a próby większych czcionek w [method _layout_hint] potrafiły zostawić
+## wnętrze wyższe od panelu (tekst rysował się wtedy pod ramką).
+func _fit_hint_box() -> void:
+	var ps := _hint_panel.size
+	_hint_box.size = Vector2.ZERO
+	_hint_box.position = Vector2(HINT_PAD, 0.0)
+	_hint_box.size = Vector2(ps.x - 2.0 * HINT_PAD, ps.y)
+	_hint_box.notification(Container.NOTIFICATION_SORT_CHILDREN)
+
+
+## Tekst podpowiedzi czcionką [param fs] w panelu do [param right]; zwraca liczbę wierszy.
+func _fit_hint(fs: int, tire_top: bool, right: float, max_h: float) -> int:
+	_arrange_hint(tire_top)
+	var tire_w := 0.0
+	if _hint_tire.visible and not tire_top:
+		tire_w = _hint_tire.custom_minimum_size.x + HINT_GAP
+	var text_w := maxf(40.0, right - 2.0 - 2.0 - 2.0 * HINT_PAD - tire_w)
+	var bb := hint_bbcode(_hint_label.get_theme_font("normal_font"), _hint_text, text_w, fs)
+	var n := int(bb[1])
+	var spacing := 0
+	if fs == 12:
+		spacing = 1 if n * 13 + 1 <= max_h else 0
+	_hint_label.add_theme_font_size_override("normal_font_size", fs)
+	_hint_label.add_theme_constant_override("line_separation", spacing)
+	_hint_label.text = "\n".join(bb[0])
+	return n
+
+
 func _layout_gap() -> void:
 	var dash_top := size.y - Dashboard.HEIGHT
 	var ground := dash_top - TrackView.ROAD_H + TrackView.NEAR_GROUND
@@ -427,6 +677,11 @@ func _layout_gap() -> void:
 ## Oba na środku wolnego pasa: po lewej stronie choinki, gdy ją widać; mniejszy omija też
 ## przyciski biegów i odległość do rywala, gdy leży na ich wysokości (niski ekran telefonu).
 func _layout_texts() -> void:
+	_layout_hint()
+	if _hint_panel.visible:
+		_layout_texts_below_hint()
+		return
+	_set_ribbon_font(24)
 	var region := Vector2(0.0, size.x)
 	var sub_y := TOP_H + 16.0 if _temp_box.visible else TOP_H + 30.0
 	if tree.visible and tree.position.y < sub_y + 13.0:
@@ -435,6 +690,44 @@ func _layout_texts() -> void:
 	var rs := _ribbon.get_combined_minimum_size()
 	_ribbon.size = rs
 	_ribbon.position = Vector2(floorf(region.x + (region.y - region.x - rs.x) / 2.0), TOP_H + 3)
+	_place_sub(region, sub_y)
+
+
+## Z podpowiedzią: duży komunikat tuż pod panelem podpowiedzi (czcionka 24, gdy nie sięga
+## przycisków biegów i mieści się obok choinki, inaczej 12), mniejszy pod nim (albo pod panelem,
+## gdy dużego nie ma).
+func _layout_texts_below_hint() -> void:
+	var y := _hint_panel.position.y + _hint_panel.size.y + 1.0
+	var shift_top := size.y - Dashboard.HEIGHT - Dashboard.SHIFT_SIZE.y - Dashboard.SHIFT_GAP
+	var region := Vector2(0.0, size.x)
+	if tree.visible and tree.position.y < y + 26.0:
+		region.y = tree.position.x - 4.0
+	_set_ribbon_font(24)
+	_ribbon.size = Vector2.ZERO
+	var rs := _ribbon.get_combined_minimum_size()
+	if y + rs.y > shift_top or rs.x > region.y - region.x:
+		_set_ribbon_font(12)
+		_ribbon.size = Vector2.ZERO
+		rs = _ribbon.get_combined_minimum_size()
+	var ribbon_region := region
+	if y + rs.y > shift_top:
+		ribbon_region.x = Dashboard.LEFT_W + 4.0
+	_ribbon.size = rs
+	_ribbon.position = Vector2(floorf(ribbon_region.x
+		+ (ribbon_region.y - ribbon_region.x - rs.x) / 2.0), y)
+	var sub_y := y + rs.y + 1.0 if _ribbon.modulate.a > 0.0 else y
+	_place_sub(region, sub_y)
+
+
+func _set_ribbon_font(fs: int) -> void:
+	_message.add_theme_font_size_override("font_size", fs)
+	_ribbon_style.content_margin_left = 8 if fs >= 24 else 4
+	_ribbon_style.content_margin_right = _ribbon_style.content_margin_left
+
+
+## Mniejszy komunikat na wysokości [param sub_y], na środku pasa [param region] (omija przyciski
+## biegów i odległość do rywala, gdy leży na ich wysokości).
+func _place_sub(region: Vector2, sub_y: float) -> void:
 	var shift_top := size.y - Dashboard.HEIGHT - Dashboard.SHIFT_SIZE.y - Dashboard.SHIFT_GAP
 	if sub_y + 13.0 > shift_top:
 		region.x = Dashboard.LEFT_W + 4.0
@@ -523,6 +816,7 @@ func set_timer(t: float) -> void:
 
 func set_temp(temp: float) -> void:
 	_temp_bar.value = temp
+	_hint_bar.value = temp
 	if temp < CarPhysics.TEMP_OPT_MIN:
 		_temp_state.text = "ZIMNE"
 		_temp_state.modulate = COLD
@@ -536,11 +830,40 @@ func set_temp(temp: float) -> void:
 	_temp_back.size = Vector2(_temp_state.position.x + state_w + 6.0, 14)
 
 
-## Pasek OPONY (do startu).
+## Pasek OPONY (do startu). Gdy widać podpowiedź, pasek jest w jej panelu, a nie w osobnym wierszu.
 func set_temp_visible(on: bool) -> void:
+	_temp_wanted = on
+	_update_temp_row()
+
+
+func _update_temp_row() -> void:
+	var on := _temp_wanted and not _hint_panel.visible
 	if _temp_box.visible != on:
 		_temp_box.visible = on
 		_layout_texts()
+
+
+## Podpowiedź w stałym miejscu ("" = bez podpowiedzi). [param kind]: "step" (krok), "hot"
+## (za gorące opony), "cold" (zimne opony); [param tire] = blok OPONY w panelu. „|” w tekście
+## to miejsce podziału na dwa wiersze, gdy całość się nie mieści.
+func set_hint(text: String, kind: String = "step", tire: bool = false) -> void:
+	var colors: Array = HINT_COLORS.get(kind, HINT_COLORS["step"])
+	var vis := text != ""
+	if vis == _hint_panel.visible and text == _hint_text and tire == _hint_tire.visible \
+			and _hint_style.border_color == colors[0]:
+		return
+	_hint_text = text
+	_hint_panel.visible = vis
+	_hint_tire.visible = tire
+	_hint_style.border_color = colors[0]
+	_hint_label.add_theme_color_override("default_color", colors[1])
+	_update_temp_row()
+	_layout_texts()
+
+
+## Tekst podpowiedzi tak, jak jest wyświetlany (z podziałem wierszy, bez kolorów), "" = brak.
+func hint_shown() -> String:
+	return _hint_label.get_parsed_text() if _hint_panel.visible else ""
 
 
 ## Odległość do rywala [m] (dodatnia = rywal z przodu); [param on] = pokaż (po starcie,
@@ -604,8 +927,10 @@ func show_message(text: String, color: Color = YELLOW, duration: float = 1.2) ->
 		_message_tween.kill()
 	_message_tween = create_tween()
 	_ribbon.modulate.a = 1.0
+	_layout_texts()
 	_message_tween.tween_interval(duration)
 	_message_tween.tween_property(_ribbon, "modulate:a", 0.0, 0.25)
+	_message_tween.tween_callback(_layout_texts)
 
 
 ## Mniejszy komunikat pod dużym; [param blink] = miganie (np. polecenie),

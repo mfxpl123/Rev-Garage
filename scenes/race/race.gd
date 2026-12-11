@@ -18,6 +18,11 @@ extends Control
 ## niż na komputerze. Pauza i ekran wyniku mają zwykłą skalę.
 ## Instrukcja przed startem otwiera się sama tylko przed pierwszym wyścigiem gracza; potem
 ## przyciskiem „?” w pasku górnym (do podjazdu do startu).
+##
+## Podpowiedzi krok po kroku ([method current_hint]) prowadzą przez start według tego, co gracz
+## już zrobił: rozgrzanie opon, podjazd, start, pierwsza zmiana biegu (z ostrzeżeniami o zbyt
+## gorących i zimnych oponach); pedały, które trzeba nacisnąć, pulsują obwódką. W pierwszych
+## [constant HINT_RACES] wyścigach włączają się same, później po „?”.
 
 enum Phase { PREP, STAGING, STAGED, COUNTDOWN, RACING, FINISHED }
 
@@ -149,18 +154,90 @@ func _setup_race() -> void:
 	hud.setup(rival.nick, level, "DRAG 1/4 MILI")
 	hud.set_tree_visible(false)
 	hud.set_help_available(true)
-	hud.set_sub(PREP_PROMPT, Color(0.85, 0.85, 0.95))
+	hints_on = int(GameState.data["progress"].get("races", 0)) < HINT_RACES
 	phase = Phase.PREP
 	_phase_time = 0.0
 	AudioManager.engine_start()
 	_update_view(0.0)
+	_update_hint()
 	if int(GameState.data["progress"].get("races", 0)) == 0:
 		_open_help()
 
 
-# --- Instrukcja ----------------------------------------------------------------
+# --- Podpowiedzi przed startem ----------------------------------------------
 
-const PREP_PROMPT := "Trzymaj SPRZĘGŁO: podjazd do startu"
+## Podpowiedzi włączone same w tylu pierwszych wyścigach gracza; później po „?”.
+const HINT_RACES := 3
+## Jak długo po podjeździe na zimnych oponach widać ostrzeżenie (s); potem krok 3.
+const COLD_WARN_TIME := 2.0
+## Teksty podpowiedzi; „|” to miejsce podziału na dwa wiersze, gdy całość się nie mieści,
+## *pedał* (żółty) i ~zielone~ to wyróżnienia, „^” to spacja bez łamania wiersza
+## ([constant RaceHud.HINT_MARKS]).
+const HINTS := {
+	"heat": "Najpierw rozgrzej opony:|trzymaj *GAZ* + *HAMULEC* (burnout)",
+	"ready": "~Opony gotowe!~|Trzymaj *SPRZĘGŁO*: podjazd do startu",
+	"line": "Trzymaj obroty w ~zielonym^polu~|i puść *SPRZĘGŁO* na ~zielonym^świetle~",
+	"shift": "Zmieniaj bieg (*BIEG^+*),|gdy migają diody",
+	"hot": "Za gorące! Puść gaz",
+	"cold": "Zimne opony = gorszy start",
+}
+## Pedały i przyciski z pulsującą obwódką przy podpowiedzi (BIEG + tylko, gdy migają diody).
+const HINT_GLOW := {"heat": ["gas", "brake"], "ready": ["clutch"], "shift": ["up"]}
+
+## Podpowiedzi w tym wyścigu (pierwsze wyścigi albo po „?”).
+var hints_on := false
+## Bieżąca podpowiedź (klucz [constant HINTS], "" = brak).
+var hint_id := ""
+var _first_shift_done := false
+var _cold_staging := false
+var _staging_at := 0.0
+
+
+## Podpowiedź według tego, co gracz już zrobił:
+## 1. zimne opony: rozgrzej je (GAZ + HAMULEC); za gorące przy wciśniętym gazie: puść gaz;
+## 2. opony gotowe: SPRZĘGŁO, podjazd (także w trakcie podjazdu);
+## 3. na linii startu: obroty w zielonym polu, puść SPRZĘGŁO na zielonym (po podjeździe na zimnych
+##    oponach najpierw przez [constant COLD_WARN_TIME] s ostrzeżenie);
+## 4. po starcie: BIEG +, gdy migają diody; znika po pierwszej zmianie biegu.
+func current_hint() -> String:
+	if not hints_on:
+		return ""
+	match phase:
+		Phase.PREP:
+			var t := player.tire_temp
+			if t > CarPhysics.TEMP_OPT_MAX and controls.is_held("gas"):
+				return "hot"
+			return "ready" if t >= CarPhysics.TEMP_OPT_MIN else "heat"
+		Phase.STAGING, Phase.STAGED, Phase.COUNTDOWN:
+			if _cold_staging and _clock - _staging_at < COLD_WARN_TIME:
+				return "cold"
+			return "ready" if phase == Phase.STAGING and not _cold_staging else "line"
+		Phase.RACING:
+			if player.hold:
+				return "line"
+			return "" if _first_shift_done else "shift"
+	return ""
+
+
+## Panel podpowiedzi (z paskiem OPONY przed podjazdem) i pulsujące pedały.
+func _update_hint() -> void:
+	hint_id = current_hint()
+	var kind := hint_id if hint_id in ["hot", "cold"] else "step"
+	hud.set_hint(str(HINTS.get(hint_id, "")), kind, phase == Phase.PREP)
+	var glow: Array = HINT_GLOW.get(hint_id, [])
+	if hint_id == "shift" and not _shift_leds_blinking():
+		glow = []
+	dash.set_glow(glow)
+
+
+## Diody nad obrotomierzem migają: pora na wyższy bieg.
+func _shift_leds_blinking() -> bool:
+	var g := player.gear
+	return g > 0 and g < player.gear_count() and not player.hold \
+		and player.rpm >= player.optimal_shift_rpm(g)
+
+
+# --- Instrukcja ----------------------------------------------------------------
 
 
 static func help_steps() -> String:
@@ -192,6 +269,8 @@ func _close_help() -> void:
 	if not hud.is_help_visible():
 		return
 	hud.hide_help()
+	# „?” to prośba o pomoc: podpowiedzi krok po kroku do końca tego wyścigu.
+	hints_on = true
 	controls.enabled = phase != Phase.FINISHED
 	# Spacja, która zamknęła okno, to też sprzęgło: start dopiero po ponownym wciśnięciu.
 	_clutch_was = controls.is_held("clutch")
@@ -261,6 +340,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_view(delta)
+	_update_hint()
 	if _result_shown == false and phase == Phase.FINISHED and _phase_time >= RESULT_DELAY:
 		if _rival_finish < INF or _phase_time >= RESULT_DELAY + 3.0:
 			_show_result()
@@ -272,6 +352,8 @@ func _set_phase(p: Phase) -> void:
 
 
 func _begin_staging() -> void:
+	_cold_staging = player.tire_temp < CarPhysics.TEMP_OPT_MIN
+	_staging_at = _clock
 	_set_phase(Phase.STAGING)
 	hud.set_help_available(false)
 	hud.set_sub("")
@@ -301,7 +383,7 @@ func _roll_to_line() -> void:
 func _wait_for_tree(clutch: bool, delta: float) -> void:
 	if clutch:
 		_stage_wait += delta
-		hud.set_sub("Puść SPRZĘGŁO na ZIELONYM!", Color.WHITE)
+		hud.set_sub("")
 		if _stage_wait >= _stage_delay:
 			_tree_start = _clock
 			_green_at = _clock + AMBER_STEP * 3.0
@@ -401,6 +483,7 @@ func _on_shift_up() -> void:
 	_vibrate(20)
 	if player.hold or g == 0:
 		return
+	_first_shift_done = true
 	var opt := player.optimal_shift_rpm(g)
 	if _limiter_time > 0.3:
 		hud.show_message("ZA PÓŹNO", ORANGE, 0.8)

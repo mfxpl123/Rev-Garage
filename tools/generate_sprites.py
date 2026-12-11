@@ -2194,7 +2194,8 @@ def gen_hud():
     for name, (w, ph, arm, sink, slots) in pedals.items():
         save(dash_pedal(w, ph, arm, False, sink, slots), f"hud/pedal_{name}.png")
         save(dash_pedal(w, ph, arm, True, sink, slots), f"hud/pedal_{name}_down.png")
-        layout[f"pedal_{name}"] = {"size": [w, ph + arm], "sink": sink}
+        # plate: płyta w obrazku [x, y, w, h] (pulsująca obwódka podpowiedzi ją otacza).
+        layout[f"pedal_{name}"] = {"size": [w, ph + arm], "sink": sink, "plate": [0, arm, w, ph]}
 
     # Przyciski zmiany biegów.
     for up, nm in ((True, "up"), (False, "down")):
