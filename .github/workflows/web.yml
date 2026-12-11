@@ -108,6 +108,17 @@ jobs:
         with:
           path: build/web
 
+      # Cloudflare Pages przyjmuje pliki do 25 MiB, a index.wasm ma ok. 38 MiB. Skrypt tnie go
+      # na części, a strona skleja je przy wczytaniu (fetch w head_include presetu Web).
+      # Krok działa przy każdym pushu, żeby błąd cięcia wyszedł też na innych gałęziach.
+      - name: Paczka dla Cloudflare Pages (pliki do 25 MiB)
+        run: |
+          set -euo pipefail
+          rm -rf build/cloudflare
+          cp -r build/web build/cloudflare
+          python3 tools/split_web_build.py build/cloudflare
+          ls -la build/cloudflare
+
       - name: Sekrety Cloudflare
         id: cf
         if: env.PUBLISH == 'true'
@@ -161,7 +172,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy build/web --project-name=${{ env.CF_PROJECT }} --branch=main --commit-hash=${{ github.sha }} --commit-dirty=true
+          command: pages deploy build/cloudflare --project-name=${{ env.CF_PROJECT }} --branch=main --commit-hash=${{ github.sha }} --commit-dirty=true
 
       - name: Link do gry
         if: steps.cf.outputs.ready == 'true'

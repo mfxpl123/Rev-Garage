@@ -536,6 +536,16 @@ na darmowym koncie wymaga repozytorium publicznego. Wersja testowa przenosi się
     jeśli go nie ma; adres gry z pola `subdomain`), potem `wrangler pages deploy` przez
     `cloudflare/wrangler-action@v4` (Node 22 z `actions/setup-node@v7`, Wrangler 4 wymaga Node ≥ 22);
   - link do gry w logu kroku „Link do gry” i w podsumowaniu uruchomienia;
+  - **limit 25 MiB na plik** w Cloudflare Pages (pierwsze wdrożenie padło: „Pages only supports
+    files up to 25 MiB in size”, `index.wasm` ma ok. 38 MiB). Workflow kopiuje eksport do
+    `build/cloudflare` i woła `tools/split_web_build.py`: pliki `.wasm` / `.pck` ponad 24 MiB
+    są cięte na `index.0.wasm`, `index.1.wasm`…, oryginał znika, a przed `</head>` trafia
+    `window.rgParts = {"index.wasm": [...]}`. Inny za duży plik zatrzymuje build.
+    Skrypt w `html/head_include` presetu Web podmienia `window.fetch`: gdy nazwa pliku jest
+    w `rgParts`, pobiera części i skleja je w jeden strumień (`application/wasm`, więc działa
+    `instantiateStreaming`). Bez `rgParts` (eksport lokalny) fetch działa normalnie.
+    Sprawdzone w Chromium: 2 części wasm oraz 126 części wasm + 2 części pck (limit 0,3 MiB).
+    Pisząc skrypty w `head_include`, używaj tylko apostrofów (tekst siedzi w cudzysłowie w `.cfg`);
   - sekrety: `CLOUDFLARE_API_TOKEN` (token z jednym uprawnieniem *Account → Cloudflare Pages → Edit*)
     i `CLOUDFLARE_ACCOUNT_ID`. Bez nich krok Cloudflare jest pomijany z ostrzeżeniem.
     Token wpisuje tylko użytkownik, w GitHub Secrets; nigdy nie prosić o niego w czacie.

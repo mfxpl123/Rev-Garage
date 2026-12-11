@@ -238,7 +238,7 @@ scripts/car/car_view.gd  auto z obracającymi się kołami
 scripts/ui/              warstwa paralaksy, wykres hamowni, okno potwierdzenia, logika elementów UI
 ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
 config/cars.json         nazwy i opisy aut (jedyne miejsce z nazwami aut)
-tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu, zrzuty do docs/
+tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu, zrzuty do docs/, cięcie eksportu Web dla Cloudflare
 tests/                   testy logiki
 assets/licensed/         kupione grafiki na licencji (tylko w prywatnym repozytorium, patrz niżej)
 export_presets.cfg       preset eksportu Web
@@ -349,6 +349,12 @@ Bez sekretów gra się buduje i testuje, ale nie trafia na Cloudflare (w *Action
 ostrzeżenie). Token wpisuje się tylko w GitHub Secrets: nie wklejaj go do plików, czatu
 ani commitów. Workflow publikuje wyłącznie pliki `index.*` z eksportu; inne pliki w `build/web`
 zatrzymują publikację.
+
+Cloudflare Pages przyjmuje pliki do 25 MiB, a silnik gry (`index.wasm`) ma ok. 38 MiB.
+Dlatego workflow kopiuje eksport do `build/cloudflare` i tnie tam za duże pliki na części
+(`tools/split_web_build.py`: `index.0.wasm`, `index.1.wasm`; lista części trafia do `index.html`).
+Strona pobiera części i skleja je w przeglądarce (skrypt w *html/head_include* presetu Web).
+Bez listy części, np. przy eksporcie lokalnym albo na innym hostingu, gra wczytuje się jak zwykle.
 
 Na czas przenosin gra trafia też na GitHub Pages (https://mfxpl123.github.io/Rev-Garage/);
 ta publikacja zostanie wyłączona po sprawdzeniu wersji na Cloudflare.
