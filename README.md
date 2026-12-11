@@ -318,7 +318,9 @@ config/cars.json         nazwy i opisy aut (jedyne miejsce z nazwami aut)
 tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu, zrzuty do docs/, cięcie eksportu Web dla Cloudflare, test układu w przeglądarkach
 tests/                   testy logiki
 assets/licensed/         kupione grafiki na licencji (tylko w prywatnym repozytorium, patrz niżej)
-export_presets.cfg       preset eksportu Web
+export_presets.cfg       presety eksportu Web i iOS (projekt Xcode)
+platform/ios/            ikony aplikacji iOS z generatora (Godot ich nie importuje, czyta je tylko eksport)
+build/                   wyniki eksportu (Web, projekt Xcode w build/ios/), poza gitem
 web/shell.html           szablon strony wersji Web (rozmiar gry, plansza obrotu, wczytywanie)
 .github/workflows/       budowanie wersji Web i publikacja na Cloudflare Pages
 ```
@@ -534,6 +536,146 @@ udostępniania surowych plików. Zasady:
 - Generator (`tools/generate_sprites.py`) nie tworzy ani nie zmienia kupionych grafik.
 - Workflow zatrzymuje build, jeśli repozytorium jest publiczne, a w `assets/licensed/` leżą
   kupione pliki (ostatnia linia obrony, gdy ktoś zmieni widoczność repozytorium).
+
+## Instalacja na iPhonie (bez App Store, darmowe Apple ID)
+
+Gra trafia na własnego iPhone'a przez kabel z Maca. Wystarczy darmowe Apple ID (w Xcode nazywa
+się to **Personal Team**), bez płatnego konta dewelopera.
+
+Ograniczenia darmowego konta:
+- aplikacja działa **7 dni**, potem trzeba ją odnowić (krok 9; zapis gry zostaje);
+- najwyżej 3 własne aplikacje naraz na jednym iPhonie.
+
+**Co jest w projekcie:** preset eksportu **iOS** w `export_presets.cfg`:
+- Godot tworzy projekt Xcode w `build/ios/` (opcja „Export Project Only”), a podpisuje
+  i instaluje go Xcode;
+- identyfikator `com.revgarage.game`, iPhone i iPad, iOS 15 lub nowszy;
+- orientacja pozioma w obie strony (ustawienie projektu: obraca się razem z telefonem);
+- ikona z generatora grafik: `platform/ios/app_icon_1024.png`; ekran główny iPhone'a dostaje
+  ostre wersje 180 i 120 px (`app_icon_180.png`, `app_icon_120.png`).
+
+### 1. Xcode
+
+1. Na Macu otwórz **App Store**, wyszukaj **Xcode** i kliknij **Pobierz** (to duży program,
+   pobieranie potrwa).
+2. Uruchom Xcode. Zaakceptuj licencję i pozwól doinstalować dodatkowe składniki.
+3. Gdy Xcode zapyta o platformy, zaznacz **iOS** i kliknij **Download & Install**.
+   Jeśli nie zapytał: menu **Xcode → Settings… → Components** i przy **iOS** kliknij **Get**.
+
+### 2. Apple ID w Xcode i numer zespołu (Team ID)
+
+1. **Xcode → Settings… → Accounts**, w lewym dolnym rogu **+** → **Apple ID** → zaloguj się.
+   Na liście pojawi się zespół „Twoje Imię (Personal Team)”.
+2. Zaznacz ten zespół i kliknij **Manage Certificates…**, potem **+** → **Apple Development**,
+   na końcu **Done**.
+3. Odczytaj numer zespołu:
+   - otwórz program **Dostęp do pęku kluczy** (Spotlight: ⌘ + spacja, wpisz „pęk kluczy”);
+   - wejdź w **Logowanie → Moje certyfikaty**;
+   - kliknij dwa razy certyfikat **Apple Development: …**;
+   - rozwiń **Szczegóły** i znajdź pole **Jednostka organizacyjna** (Organizational Unit);
+   - zapisz te 10 znaków (np. `AB12CD34EF`): to Twój **Team ID**.
+
+   Uwaga: znaki w nawiasie w nazwie certyfikatu to nie jest Team ID.
+
+### 3. Godot 4.7.2 i szablony eksportu
+
+1. Pobierz **Godot 4.7.2** dla macOS (wersja zwykła, nie .NET) ze strony
+   https://godotengine.org/download/archive/ i przeciągnij **Godot.app** do folderu
+   **Aplikacje**. Wersja musi być ta sama co w projekcie (4.7.2).
+2. Uruchom Godota. Jeśli macOS go zablokuje: **Ustawienia systemowe → Prywatność i ochrona**,
+   na dole **Otwórz mimo to**.
+3. Pobierz projekt z GitHuba. Najprościej programem **GitHub Desktop**
+   (https://desktop.github.com):
+   - zaloguj się, **File → Clone repository…** → `mfxpl123/Rev-Garage` → **Clone**;
+   - przy następnych zmianach w projekcie kliknij **Fetch origin**, a potem **Pull origin**.
+4. W Godocie (okno listy projektów): **Import** → wskaż plik `project.godot` z pobranego
+   folderu → **Import** (lub **Import & Edit**). Pierwsze otwarcie trwa chwilę.
+5. Zainstaluj szablony eksportu (jednorazowo, ok. 1,3 GB):
+   - menu **Editor → Manage Export Templates…** (po polsku: **Edytor → Zarządzaj szablonami
+     eksportu…**);
+   - kliknij **Download and Install**.
+
+### 4. Eksport z Godota do projektu Xcode
+
+1. Menu **Project → Export…** (**Projekt → Eksportuj…**) i wybierz z listy preset **iOS**.
+2. W polu **App Store Team ID** wpisz Team ID z kroku 2. Godot zapamięta go na tym Macu.
+3. Kliknij **Export Project…** (**Eksportuj projekt…**):
+   - folder i nazwa są już wpisane: `build/ios/RevGarage.ipa`;
+   - **odznacz** „Export With Debug” (gra działa wtedy płynniej);
+   - kliknij **Save** (Zapisz).
+4. W folderze projektu, w `build/ios/`, pojawi się **RevGarage.xcodeproj**. Przy kolejnych
+   eksportach Godot podmienia go sam.
+
+### 5. Tryb dewelopera na iPhonie
+
+1. Podłącz iPhone'a kablem do Maca i odblokuj go. Na pytanie „Zaufać temu komputerowi?”
+   stuknij **Zaufaj** i wpisz kod.
+2. Na iPhonie: **Ustawienia → Prywatność i ochrona → Tryb dewelopera** (na samym dole) →
+   włącz → **Uruchom ponownie**. Po restarcie potwierdź **Włącz** i wpisz kod.
+
+   Opcja „Tryb dewelopera” pojawia się dopiero wtedy, gdy iPhone był podłączony do Maca
+   z Xcode. Jeśli jej nie ma, zrób najpierw krok 6 do końca i wróć tutaj.
+
+### 6. Podpisanie w Xcode (Personal Team)
+
+1. Kliknij dwa razy `build/ios/RevGarage.xcodeproj`: otworzy się Xcode.
+2. W lewej kolumnie kliknij niebieską ikonę **RevGarage** (na samej górze).
+3. Na środku, pod **TARGETS**, wybierz **RevGarage**, a potem kartę **Signing & Capabilities**.
+4. Zaznacz **Automatically manage signing**. W polu **Team** wybierz
+   „Twoje Imię (Personal Team)”.
+5. Jeśli pod spodem pojawi się czerwony błąd, że identyfikator `com.revgarage.game` jest zajęty
+   (`Failed Registering Bundle Identifier`):
+   - w Godocie zmień w presecie iOS **Bundle Identifier** na własny, np.
+     `com.revgarage.game.twojeimie` (małe litery, bez spacji i polskich znaków);
+   - wyeksportuj jeszcze raz (krok 4).
+
+### 7. Instalacja przez kabel
+
+1. U góry okna Xcode, obok nazwy **RevGarage**, wybierz z listy swojego iPhone'a
+   (nie symulator). Za pierwszym razem Xcode przygotowuje telefon kilka minut
+   („Preparing iPhone…”): poczekaj.
+2. Kliknij **▶** (Run) albo naciśnij **⌘R**. Xcode zbuduje grę i zainstaluje ją na iPhonie.
+3. Za pierwszym razem iPhone pokaże „Niezaufany deweloper”. Wtedy:
+   - **Ustawienia → Ogólne → VPN i zarządzanie urządzeniem**;
+   - w części **Aplikacja deweloperska** stuknij swoje Apple ID;
+   - stuknij **Zaufaj „Apple Development: …”** → **Zaufaj**.
+
+   Potem uruchom grę ikoną Rev Garage albo jeszcze raz **▶** w Xcode.
+4. Gdy gra działa, możesz kliknąć **■** (Stop) w Xcode i odłączyć kabel: gra zostaje
+   na iPhonie i uruchamia się z ekranu głównego.
+
+### 8. Nowa wersja gry
+
+1. Zaktualizuj projekt w GitHub Desktop (**Fetch origin**, potem **Pull origin**).
+2. Wyeksportuj z Godota (krok 4; Team ID jest już wpisany).
+3. Podłącz iPhone'a i kliknij **▶** w Xcode. Jeśli Xcode zapyta, czy wczytać zmieniony projekt
+   z dysku, wybierz **Read From Disk**.
+
+Gra nadpisuje się, a zapis postępu zostaje.
+
+### 9. Odnowienie po 7 dniach
+
+Po 7 dniach gra przestaje się uruchamiać (iPhone pisze, że aplikacja nie jest już dostępna albo
+nie można jej zweryfikować). **Nie usuwaj jej**: usunięcie kasuje zapis gry. Odnowienie:
+
+1. Podłącz iPhone'a kablem do Maca.
+2. Otwórz w Xcode `build/ios/RevGarage.xcodeproj` (albo **File → Open Recent**).
+3. Wybierz iPhone'a u góry okna i kliknij **▶**.
+
+Nie trzeba eksportować z Godota ponownie, chyba że chcesz nową wersję gry (krok 8). Po odnowieniu
+gra działa kolejne 7 dni, z zachowanym postępem.
+
+### Gdy coś nie działa
+
+| Komunikat | Co zrobić |
+|---|---|
+| Godot: „App Store Team ID not specified” | wpisz Team ID w presecie iOS (krok 4) |
+| Godot: „No export template found” | zainstaluj szablony eksportu (krok 3) |
+| Xcode: „Failed Registering Bundle Identifier” | zmień Bundle Identifier na własny (krok 6) |
+| Xcode: „Developer Mode disabled” | włącz Tryb dewelopera (krok 5) |
+| Xcode: „…has reached the maximum number of apps” / limit 3 aplikacji | usuń z iPhone'a inną aplikację zainstalowaną z Xcode |
+| iPhone: „Niezaufany deweloper” | zaufaj certyfikatowi (krok 7) |
+| Xcode nie widzi iPhone'a | odblokuj telefon, stuknij **Zaufaj**, spróbuj innego kabla |
 
 ## Budowanie APK
 

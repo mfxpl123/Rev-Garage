@@ -91,6 +91,8 @@ publicznego miejsca. Repozytorium jest przez to prywatne. Zasady: „Kupione gra
   - AudioManager: dźwięk silnika z płynną zmianą wysokości tonu wg obrotów.
 - Dotyk: duże pola przycisków, multitouch (gaz + łopatka jednocześnie).
 - Preset eksportu Android (landscape, min SDK 24).
+- (Dodane później na prośbę użytkownika) preset eksportu iOS do testów na własnym iPhonie:
+  sekcja „Eksport iOS na własnego iPhone'a”.
 - README.md po polsku: jak zbudować i zainstalować APK na telefonie.
 
 ## Etapy
@@ -932,6 +934,65 @@ podpisów pod paskiem OPONY) i `zrzut_wyscig_instrukcja.png` (panel podpowiedzi 
   Androidzie 20:9, Androidzie 16:9 i iPadzie (zrzuty wszystkich kroków obejrzane); test
   w przeglądarkach: 9 scenariuszy bez uwag.
 
+### Eksport iOS na własnego iPhone'a (darmowe Apple ID) (`<hash>`)
+
+Zgłoszenie: eksport iOS do testów na iPhonie użytkownika, bez App Store, z darmowym Apple ID
+(Personal Team); poziomo; ikona; instrukcja krok po kroku dla Maca. Instrukcja jest w README
+(„Instalacja na iPhonie”).
+
+Kroki dla użytkownika:
+- Xcode i Apple ID (Personal Team);
+- Team ID z certyfikatu Apple Development (Dostęp do pęku kluczy → Jednostka organizacyjna);
+- Godot 4.7.2 i szablony eksportu, projekt przez GitHub Desktop;
+- eksport projektu Xcode bez debugowania;
+- Tryb dewelopera na iPhonie;
+- w Xcode „Automatically manage signing” i Team = Personal Team, ▶ przez kabel,
+  potem zaufanie certyfikatowi na iPhonie;
+- odnowienie po 7 dniach: ▶ w Xcode bez nowego eksportu (zapis zostaje, nie usuwać aplikacji).
+
+- **Preset `iOS`** (`export_presets.cfg`, `[preset.1]`; opcje z kodu eksportera Godota 4.7.2,
+  `editor/export/editor_export_platform_apple_embedded.cpp` i `platform/ios/export/export_plugin.cpp`):
+
+  | Opcja | Wartość |
+  |---|---|
+  | `application/export_project_only` | `true`: Godot tworzy projekt Xcode, a podpisuje i instaluje Xcode (pewniejsze z Personal Team niż budowanie .ipa przez Godota) |
+  | ścieżka | `build/ios/RevGarage.ipa` → `build/ios/RevGarage.xcodeproj`, `build/ios/RevGarage/`, `RevGarage.pck` |
+  | `export_method_debug` / `_release` | `1` (Development) |
+  | `bundle_identifier` | `com.revgarage.game`; gdy zajęty, użytkownik dopisuje własną końcówkę |
+  | `targeted_device_family` | `2` (iPhone i iPad) |
+  | `min_ios_version` | `15.0` |
+  | `app_store_team_id` | pusty w repozytorium, wpisuje go użytkownik |
+
+  - Bez Team ID Godot przerywa eksport („App Store Team ID not specified”). Podpis: Godot wpisuje
+    styl „Automatic” i `DEVELOPMENT_TEAM` = Team ID, więc po eksporcie z wpisanym Team ID
+    w Xcode wystarczy ▶.
+  - Orientację bierze eksport z ustawienia projektu `display/window/handheld/orientation` = 4
+    (poziomo w obie strony: `UIInterfaceOrientationLandscapeLeft` i `Right`); bez zmian.
+  - `display/window/ios/*` domyślne: pasek „home” ukryty, gesty przy krawędziach wymagają
+    dwóch ruchów (nie wyrzucają z gry przy pedałach).
+- **Ikona** (`gen_app_icon` w generatorze; rysunek w `app_icon_art(s)`, układ skalowany
+  z rozmiaru siatki):
+  - `icon.png` i `assets/ui/app_icon_48.png` bez zmian (siatka 48);
+  - iOS bez przezroczystości (rogi zaokrągla system): `platform/ios/app_icon_1024.png` (siatka
+    64 × 16; z niej Godot zmniejsza pozostałe rozmiary metodą Lanczos) oraz ostre ikony ekranu
+    głównego iPhone'a `app_icon_180.png` / `app_icon_120.png` (siatka 60 × 3 i × 2: `icons/iphone_180x180`,
+    `icons/iphone_120x120`, `icons/spotlight_120x120`).
+  - `platform/` ma `.gdignore`: Godot tych plików nie importuje i nie pakuje do gry
+    (eksport czyta je z dysku).
+- **`build/`** ma teraz `.gdignore` (Godot nie importuje wyników eksportu, także `build/web`),
+  a `build/ios/.gitkeep` daje gotowy folder eksportu w świeżym klonie. `.gitignore`: `build/*`
+  z wyjątkami tych dwóch plików.
+- **Wcięcia w aplikacji na telefonie** (`PixelScaler`, `OS.has_feature("mobile")` poza przeglądarką):
+  wcięcia sprawdzane co 0,5 s (`_check_insets`). Obrót o 180° przenosi wcięcie na drugą stronę
+  bez zmiany rozmiaru okna, a system nie zgłasza wtedy `size_changed`. Na iPhonie wcięcia
+  w poziomie są symetryczne, to zabezpieczenie głównie dla Androida.
+- **Sprawdzone tutaj:**
+  - `godot --headless --export-debug "iOS"` czyta preset i zgłasza tylko brak szablonu `ios.zip`;
+    szablonu iOS (ok. 200 MB) nie pobieraliśmy na prośbę użytkownika, więc projekt Xcode,
+    ikony w nim i budowanie w Xcode sprawdza użytkownik na Macu;
+  - eksport Web bez zmian (ikony iOS nie trafiają do `index.pck`);
+  - testy 374 OK.
+
 ---
 
 ## Ustalenia techniczne
@@ -948,6 +1009,7 @@ godot --headless --path . -s tools/balance_sim.gd -- --quick --sell   # to samo,
 godot --headless --path . -s tools/balance_sim.gd                 # pełny raport: + rywale i szanse wygranej
 godot --headless --path . -s tools/balance_sim.gd -- --calibrate  # przelicza scripts/race/rival_table.gd (ok. 8 min)
 godot --headless --path . --export-release "Web" build/web/index.html
+godot --headless --path . --export-release "iOS" build/ios/RevGarage.ipa   # projekt Xcode (na Macu; wymaga Team ID i szablonu iOS)
 ```
 
 ### Grafika i czcionki
@@ -972,6 +1034,9 @@ godot --headless --path . --export-release "Web" build/web/index.html
   i 2-pikselowy ciemny obrys z `icon_finish()`; nowe ikony rysuj tak samo, żeby były czytelne
   na telefonie. Minimum dotykowe przycisków dokłada samo `PixelScaler.fit_touch` (sekcja
   „Czytelne ikony i przyciski na telefonie”); w scenach ustawiaj rozmiar dla komputera.
+- **Ikona aplikacji:** `app_icon_art(s)` w generatorze; `icon.png` (siatka 48 × 4) i ikony iOS
+  w `platform/ios/` (bez przezroczystości: 1024 = siatka 64 × 16, ekran główny 180/120 = siatka 60).
+  Folder `platform/` ma `.gdignore` (pliki tylko dla eksportu, nie trafiają do gry).
 - **Obracane sprite'y** (koła, wskazówki) mają parzyste rozmiary, żeby oś obrotu leżała na rogu piksela.
 - **Deska rozdzielcza:** położenia wewnątrz grafik (okienka LCD, osie wskazówek, strefa obrotomierza,
   diody, kulisa lewarka, płyta pedału `plate` pod pulsującą obwódkę) zapisuje generator

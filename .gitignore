@@ -15,4 +15,10 @@ __pycache__/
 # System
 .DS_Store
 Thumbs.db
-build/
+# Wyniki eksportu (Web, projekt Xcode). Zostają tylko .gdignore (Godot nie importuje plików
+# eksportu) i pusty folder build/ios, do którego eksportuje preset iOS.
+build/*
+!build/.gdignore
+!build/ios/
+build/ios/*
+!build/ios/.gitkeep

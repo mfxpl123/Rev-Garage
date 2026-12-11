@@ -2234,28 +2234,46 @@ def gen_hud():
 
 
 # ---------------------------------------------------------------------------
-# Ikona aplikacji (48x48 w pikselach, skalowana x4 do 192x192)
+# Ikona aplikacji: siatka s x s pikseli (48 dla icon.png, 64 i 60 dla iOS)
 # ---------------------------------------------------------------------------
-def gen_app_icon():
-    s = 48
+def app_icon_art(s, round_corners=True):
+    """Ikona „R” na fioletowym tle z paskami prędkości; układ skaluje się z rozmiarem siatki.
+    round_corners: przezroczyste rogi (iOS wymaga ikony bez przezroczystości, rogi zaokrągla sam)."""
+    k = s / 48
     img = new(s, s)
     p = img.load()
     for y in range(s):
         for x in range(s):
             p[x, y] = rgba(dither_pick([(14, 12, 34), (40, 20, 70), (120, 44, 100)], y / (s - 1), x, y))
-    for (cx, cy) in [(0, 0), (s - 1, 0), (0, s - 1), (s - 1, s - 1)]:
-        p[cx, cy] = T
+    if round_corners:
+        for (cx, cy) in [(0, 0), (s - 1, 0), (0, s - 1), (s - 1, s - 1)]:
+            p[cx, cy] = T
     for i, c in enumerate([YELLOW, ORANGE, RED]):
-        rect(img, 3, 30 + i * 4, 14 - i * 3, 31 + i * 4, c)
-    m = skew_mask(text_mask("R", 40))
+        y0 = round((30 + i * 4) * k)
+        rect(img, round(3 * k), y0, round((14 - i * 3) * k), y0 + round(2 * k) - 1, c)
+    m = skew_mask(text_mask("R", round(40 * k)))
     letter = fill_bands(m, [(0.25, (255, 250, 190)), (0.45, YELLOW), (0.52, WHITE), (0.75, ORANGE), (1.0, RED)])
     letter = outline(letter, OUT, thickness=2)
     canvas = new(s, s)
-    canvas.alpha_composite(letter, ((s - letter.width) // 2 + 3, (s - letter.height) // 2))
+    canvas.alpha_composite(letter, ((s - letter.width) // 2 + round(3 * k), (s - letter.height) // 2))
     img.alpha_composite(canvas)
+    return img
+
+
+def gen_app_icon():
+    img = app_icon_art(48)
     save(img, "ui/app_icon_48.png")
     big = img.resize((192, 192), Image.NEAREST)
     big.save(ROOT / "icon.png")
+    # iOS (preset eksportu „iOS”): nieprzezroczysta ikona 1024 = siatka 64 x 16, z niej Godot
+    # zmniejsza pozostałe rozmiary; ekran główny iPhone'a (180 i 120 px) dostaje ostrą siatkę 60
+    # x 3 i x 2. Katalog platform/ ma .gdignore: pliki nie trafiają do gry, czyta je tylko eksport.
+    ios = ROOT / "platform" / "ios"
+    ios.mkdir(parents=True, exist_ok=True)
+    app_icon_art(64, False).convert("RGB").resize((1024, 1024), Image.NEAREST).save(ios / "app_icon_1024.png")
+    home = app_icon_art(60, False).convert("RGB")
+    home.resize((180, 180), Image.NEAREST).save(ios / "app_icon_180.png")
+    home.resize((120, 120), Image.NEAREST).save(ios / "app_icon_120.png")
 
 
 # ---------------------------------------------------------------------------

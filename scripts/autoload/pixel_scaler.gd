@@ -101,6 +101,8 @@ var _screens: Array = []
 ## Funkcja JS window.rgOnLayout (strona woła ją po zmianie wcięć); trzymamy referencję,
 ## inaczej Godot by ją zwolnił.
 var _js_layout_cb: JavaScriptObject
+## Wcięcia z ostatniego [method _update] (px urządzenia).
+var _last_px := Vector4i(-1, -1, -1, -1)
 
 
 func _ready() -> void:
@@ -120,8 +122,21 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	if OS.has_feature("web"):
 		_connect_web()
+	elif OS.has_feature("mobile"):
+		# Aplikacja na telefonie: obrót o 180° przenosi wcięcie (aparat) na drugą stronę bez zmiany
+		# rozmiaru okna, więc system nie zgłasza size_changed. Wcięcia sprawdzamy co 0,5 s.
+		var t := Timer.new()
+		t.wait_time = 0.5
+		t.timeout.connect(_check_insets)
+		add_child(t)
+		t.start()
 	_fit_window_to_screen()
 	_update()
+
+
+func _check_insets() -> void:
+	if _screen_insets(get_window().size) != _last_px:
+		_update()
 
 
 ## Telefon albo tablet (także udawany parametrem --touch-dpr). Na komputerze Godot zgłasza ekran
@@ -192,6 +207,7 @@ func _update() -> void:
 	if screen.x <= 0 or screen.y <= 0:
 		return
 	var px := _screen_insets(screen)
+	_last_px = px
 	var safe := Vector2i(maxi(1, screen.x - px.x - px.z), maxi(1, screen.y - px.y - px.w))
 	var dpr := _touch_dpr()
 	is_phone = dpr > 0.0 and minf(safe.x, safe.y) / dpr < PHONE_MAX_PT
