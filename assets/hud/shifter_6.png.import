@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfpopy6bqtbnk"
-path="res://.godot/imported/lcd_gear.png-b3b39389cad9165101a2561b9c4608ad.ctex"
+uid="uid://b83i22b0xr0wh"
+path="res://.godot/imported/shifter_6.png-2e6d59e1bfff083140eacd66be5f31cc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/lcd_gear.png"
-dest_files=["res://.godot/imported/lcd_gear.png-b3b39389cad9165101a2561b9c4608ad.ctex"]
+source_file="res://assets/hud/shifter_6.png"
+dest_files=["res://.godot/imported/shifter_6.png-2e6d59e1bfff083140eacd66be5f31cc.ctex"]
 
 [params]
 

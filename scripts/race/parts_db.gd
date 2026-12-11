@@ -34,6 +34,10 @@ const DESCRIPTIONS := {
 const TURBO_GAIN := 0.075        ## moment, w pełni od SPOOL_FULL obr./min
 const SPOOL_START := 1800.0
 const SPOOL_FULL := 4200.0
+## Wskaźnik doładowania na desce: auto bez seryjnego turbo dostaje TURBO_BAR_BASE, a każdy
+## poziom części dokłada TURBO_BAR_STEP barów (także do seryjnego turbo).
+const TURBO_BAR_BASE := 0.25
+const TURBO_BAR_STEP := 0.15
 const INJECTION_GAIN := 0.03     ## moment w całym zakresie
 const ECU_GAIN := 0.015          ## moment w całym zakresie
 const ECU_RPM := 120.0           ## podniesienie czerwonego pola i odcięcia
@@ -188,6 +192,11 @@ static func apply(spec: Dictionary, upgrades: Dictionary) -> Dictionary:
 		out["torque_curve"] = new_curve
 		out["redline_rpm"] = float(spec["redline_rpm"]) + roundf(ECU_RPM * k) * e
 		out["limiter_rpm"] = float(spec["limiter_rpm"]) + roundf(ECU_RPM * k) * e
+	if t > 0:
+		var stock := CarDB.turbo_bar(spec)
+		out["turbo_bar"] = (stock if stock > 0.0 else TURBO_BAR_BASE) + TURBO_BAR_STEP * t
+		if not spec.has("turbo_spool"):
+			out["turbo_spool"] = [SPOOL_START, SPOOL_FULL]
 	out["grip"] = float(spec["grip"]) * (1.0 + TIRE_GAIN * k * o)
 	out["final_drive"] = float(spec["final_drive"]) * (1.0 + GEAR_FINAL * k * s)
 	out["shift_time"] = float(spec["shift_time"]) * (1.0 - GEAR_SHIFT * k * s)

@@ -8,6 +8,8 @@ extends RefCounted
 ## (jak w danych fabrycznych); straty w napędzie liczy fizyka ([code]driveline_eff[/code]).
 ## [code]drive_weight[/code] to udział masy na osi napędzanej, gdy auto stoi
 ## (przy przyspieszaniu tył się dociąża, przód odciąża: patrz [CarPhysics]).
+## [code]turbo_bar[/code] i [code]turbo_spool[/code] opisują doładowanie dla wskaźnika na desce
+## (seryjne turbo albo część „turbo”, [method turbo_bar]); fizyka bierze moment z krzywej.
 ## Ulepszenia części nakłada [method build_spec] przez [method PartsDB.apply].
 
 const CONFIG_PATH := "res://config/cars.json"
@@ -52,6 +54,9 @@ const SPECS := {
 		"engine_inertia": 0.20,
 		"wheel_inertia": 2.0,
 		"shift_time": 0.16,
+		# Seryjne turbo: wskaźnik doładowania na desce (bar), pełne od 1700 obr./min.
+		"turbo_bar": 0.9,
+		"turbo_spool": [1000.0, 1700.0],
 	},
 	"falke_r9rs": {
 		# 4.0 bokser wolnossący, ok. 525 KM / 465 Nm, odcięcie 9000, silnik i napęd z tyłu, 7 biegów.
@@ -182,6 +187,21 @@ static func build_rival_spec(model_id: String, torque_mult: float, upgrades: Dic
 
 
 ## Największy moment [Nm] i obroty, przy których występuje.
+## Największe doładowanie turbo w barach (0 = auto bez turbo): seryjne albo z części „turbo”.
+static func turbo_bar(spec: Dictionary) -> float:
+	return float(spec.get("turbo_bar", 0.0))
+
+
+## Doładowanie [bar], do którego dąży turbo przy obrotach [param rpm] i gazie [param throttle]
+## (bez opóźnienia turbiny — to dokłada wskaźnik na desce).
+static func boost_target(spec: Dictionary, rpm: float, throttle: float) -> float:
+	var bar := turbo_bar(spec)
+	if bar <= 0.0:
+		return 0.0
+	var spool: Array = spec.get("turbo_spool", [PartsDB.SPOOL_START, PartsDB.SPOOL_FULL])
+	return bar * clampf(throttle, 0.0, 1.0) * smoothstep(float(spool[0]), float(spool[1]), rpm)
+
+
 static func peak_torque(spec: Dictionary) -> Vector2:
 	var best := Vector2.ZERO
 	for p in spec["torque_curve"]:

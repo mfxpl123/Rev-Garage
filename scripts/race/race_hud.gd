@@ -1,7 +1,7 @@
 class_name RaceHud
 extends Control
 ## Nakładka wyścigu: pasek postępu obu aut, stoper, choinka, komunikaty,
-## temperatura opon, podpowiedzi i pauza. Ekran wyniku to osobna scena (scenes/result/).
+## temperatura opon, odległość do rywala, podpowiedzi i pauza. Ekran wyniku to osobna scena (scenes/result/).
 ## Logika wyścigu jest w race.gd — tutaj tylko wyświetlanie i przyciski.
 
 signal pause_pressed
@@ -16,6 +16,7 @@ const COLD := Color(0.45, 0.7, 1.0)
 const GOOD := Color(0.45, 1.0, 0.5)
 const HOT := Color(1.0, 0.4, 0.3)
 const YELLOW := Color(1.0, 0.84, 0.25)
+const RIVAL_AHEAD := Color(1.0, 0.5, 0.45)
 
 var tree: StartTree
 
@@ -40,7 +41,8 @@ var _sub_left := 0.0
 var _temp_box: Control
 var _temp_bar: TextureProgressBar
 var _temp_state: Label
-var _gas_label: Label
+var _gap_box: PanelContainer
+var _gap_label: Label
 var _hint: PanelContainer
 var _hint_label: Label
 var _pause_layer: Control
@@ -118,8 +120,7 @@ func _ready() -> void:
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	_build_temp_box()
-	_gas_label = _make_label("GAZ")
-	_gas_label.modulate = Color(0.75, 0.75, 0.82)
+	_build_gap()
 	_build_hint()
 	_build_pause()
 
@@ -183,6 +184,29 @@ func _build_temp_box() -> void:
 	_temp_state = Label.new()
 	_temp_state.position = Vector2(144, -1)
 	_temp_box.add_child(_temp_state)
+
+
+## Odległość do rywala przy prawej krawędzi toru, nad pasem gracza (auto gracza stoi
+## w 0,3 szerokości ekranu, więc prawa część jego pasa jest wolna).
+func _build_gap() -> void:
+	_gap_box = PanelContainer.new()
+	_gap_box.name = "RivalGap"
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.02, 0.07, 0.78)
+	st.border_color = Color(0.0, 0.0, 0.0, 0.9)
+	st.border_width_bottom = 1
+	st.content_margin_left = 5
+	st.content_margin_right = 5
+	st.content_margin_top = -3
+	st.content_margin_bottom = -3
+	_gap_box.add_theme_stylebox_override("panel", st)
+	_gap_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gap_box.visible = false
+	add_child(_gap_box)
+	_gap_label = Label.new()
+	_gap_label.theme_type_variation = &"TitleLabel"
+	_gap_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gap_box.add_child(_gap_label)
 
 
 func _build_hint() -> void:
@@ -266,10 +290,19 @@ func _layout() -> void:
 	tree.position = Vector2(floorf((w + e.x + e.z) * 0.3 + 72.0 - e.x), TOP_H + 4)
 	_layout_texts()
 	var dash_top := h - Dashboard.HEIGHT
-	# Pasek opon na krawężniku pod pasem gracza, tuż pod kołami auta (nie zasłania ich).
-	_temp_box.position = Vector2(8, dash_top - 11)
-	_gas_label.position = Vector2(w - 38, dash_top - 12)
+	# Pasek opon na krawężniku pod pasem gracza, tuż pod kołami auta (nie zasłania ich),
+	# na prawo od przycisków biegów.
+	_temp_box.position = Vector2(Dashboard.LEFT_W + 8, dash_top - 11)
+	_layout_gap()
 	_layout_hint()
+
+
+func _layout_gap() -> void:
+	var ground := size.y - Dashboard.HEIGHT - TrackView.ROAD_H + TrackView.NEAR_GROUND
+	_gap_box.size = Vector2.ZERO
+	var s := _gap_box.get_combined_minimum_size()
+	_gap_box.size = s
+	_gap_box.position = Vector2(floorf(size.x - s.x - 4.0), ground - s.y - 8.0)
 
 
 ## Napisy na środku ekranu albo — gdy widać choinkę — w pasie po jej lewej stronie.
@@ -347,6 +380,19 @@ func set_temp(temp: float) -> void:
 	else:
 		_temp_state.text = "ZA GORĄCE"
 		_temp_state.modulate = HOT
+
+
+## Odległość do rywala [m] (dodatnia = rywal z przodu); [param on] = pokaż (po starcie).
+func set_gap(meters: float, on: bool) -> void:
+	_gap_box.visible = on
+	if not on:
+		return
+	var d := roundi(absf(meters))
+	var text := "%d m ▶" % d if meters >= 0.5 else ("◀ %d m" % d if meters <= -0.5 else "0 m")
+	if text != _gap_label.text:
+		_gap_label.text = text
+		_gap_label.modulate = RIVAL_AHEAD if meters >= 0.5 else (GOOD if meters <= -0.5 else Color.WHITE)
+		_layout_gap()
 
 
 func show_hint(text: String) -> void:

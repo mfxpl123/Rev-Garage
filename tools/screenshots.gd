@@ -199,6 +199,7 @@ func _race(start_shot: String, mid_shot: String, result_shot: String, pause_shot
 	var start_done := start_shot == ""
 	var mid_done := mid_shot == ""
 	var launched := false
+	var last_shift := 0.0
 	var t0 := Time.get_ticks_msec()
 	while race.phase != FINISHED and Time.get_ticks_msec() - t0 < 40000:
 		var p: CarPhysics = race.player
@@ -217,7 +218,9 @@ func _race(start_shot: String, mid_shot: String, result_shot: String, pause_shot
 		else:
 			if p.gear < p.gear_count() and p.drive_rpm() >= p.optimal_shift_rpm(p.gear):
 				race._on_shift_up()
-			if not mid_done and race._clock >= race._green_at + 3.0:
+				last_shift = race._clock
+			# Zrzut 0,7 s po zmianie biegu: turbo zdąży znów zbudować doładowanie.
+			if not mid_done and race._clock >= race._green_at + 3.0 and race._clock - last_shift >= 0.7:
 				await _shot(mid_shot)
 				mid_done = true
 			if pause_shot != "" and race._clock >= race._green_at + 3.0:

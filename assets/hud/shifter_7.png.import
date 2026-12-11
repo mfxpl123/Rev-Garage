@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwlestxm5phg1"
-path="res://.godot/imported/paddle_plus.png-e1479cd34d68defa65d5530c517c2eb7.ctex"
+uid="uid://dtvipcpcgcubi"
+path="res://.godot/imported/shifter_7.png-e502eb8e116b887bb0ef2a9f5b6f90a0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/paddle_plus.png"
-dest_files=["res://.godot/imported/paddle_plus.png-e1479cd34d68defa65d5530c517c2eb7.ctex"]
+source_file="res://assets/hud/shifter_7.png"
+dest_files=["res://.godot/imported/shifter_7.png-e502eb8e116b887bb0ef2a9f5b6f90a0.ctex"]
 
 [params]
 

@@ -607,7 +607,8 @@ za małe i słabo widoczne na telefonie. Zrzuty z emulacji: `docs/zrzut_ikony_ip
 - **Ikony od nowa** (`tools/generate_sprites.py`, `BUTTON_ICONS`): 24x24 zamiast 12x12, środek
   do 20x20 w jasnych kolorach (paleta `IC`) i 2-pikselowy ciemny obrys (`icon_finish`).
   Pauza 18x18, strzałki garażu 16x24, ikony części 24x24 (były 16x16, kolory `PMETAL`;
-  `METAL` zostaje dla rolek hamowni). Kontrolki deski (12x12) bez zmian.
+  `METAL` zostaje dla rolek hamowni). Kontrolki deski (12x12) bez zmian (od przebudowy deski
+  ich nie ma).
 - **Górny pasek** 30 px (`TopBar.HEIGHT`), tytuł i liczby walut czcionką 24 (`TitleLabel`).
   Treść ekranów zaczyna się poniżej (34 px; opcje 38, logo menu 42, przyciski menu 36).
 - **Przyciski dotykowe min. 44 pt** (`PixelScaler.touch_min`, px widoku):
@@ -634,6 +635,71 @@ za małe i słabo widoczne na telefonie. Zrzuty z emulacji: `docs/zrzut_ikony_ip
   (2202x1029, wcięcia 177/0/177/63, `--touch-dpr=3`), iPhonie SE (1334x640, dpr 2), Androidzie
   20:9 (2400x1080, wcięcie 90, dpr 2,625), Androidzie 16:9 i iPadzie (2388x1668, dpr 2).
 
+
+### Przebudowa deski rozdzielczej (`HASH_DESKI`)
+
+Zgłoszenie: nowa deska w wyścigu, czytelna na telefonie, we własnym stylu gry.
+Zrzuty w trakcie jazdy z emulacji: `docs/zrzut_deska_iphone.png` (iPhone 15, WebKit),
+`docs/zrzut_deska_android.png` (Android 20:9, Chromium); z Godota `docs/zrzut_wyscig.png`,
+`_4x3`, `_20x9` (Kessler K140 z turbo).
+
+- **Układ** (`scripts/race/dashboard.gd`): pas `Dashboard.HEIGHT` = 82 px (było 72; `TrackView.DASH_H`
+  i `race.tscn` idą za nim), od lewej:
+  - SPRZĘGŁO i HAMULEC: pionowe metalowe pedały 36x62 z podpisami nad nimi, w kolumnach
+    po `SLOT_W` = 50 px; nad nimi, nad deską, przyciski ▲ BIEG + i ▼ BIEG − (46x44);
+  - obrotomierz (64 px) z czerwonym polem, zieloną strefą startu i biegiem w okienku LCD pod osią
+    (N na luzie); nad nim listwa 8 diod;
+  - prędkościomierz (76 px, największy) na środku ekranu (przesuwa się, gdy brakuje miejsca),
+    skala 0–300 km/h albo 0–200 mph, prędkość w okienku LCD z jednostką pod spodem;
+  - TURBO (44 px, 0–2 bar), tylko gdy `CarDB.turbo_bar(spec) > 0`;
+  - lewarek: kulisa H z góry dla 6, 7 albo 8 biegów (`shifter_6/7/8`; nieparzyste u góry,
+    parzyste u dołu, N w środkowym rzędzie); gałka jedzie kanałami (do środkowego rzędu,
+    wzdłuż niego, do nowego biegu) w 0,15 s;
+  - GAZ (38x62) przy prawej krawędzi.
+  - Wciśnięty pedał to wariant `_down`: płyta niżej o 6 px (gaz 8 px), ciemniejsza, z cieniem
+    nad płytą. Wciśnięty przycisk biegu: niżej o 2 px, żółta strzałka.
+- **Zegary** (`scripts/race/gauge.gd`, `angle_min` / `angle_span`): skala na górnym łuku 180°
+  (zero z lewej, maksimum z prawej), więc wskazówka nie zasłania okienka pod osią. Styl gry:
+  granatowa tarcza, stalowy pierścień, pomarańczowa wskazówka, okienka w zieleni stopera
+  (cyfry Rev Pixel 24, `Dashboard.LCD_COLOR`), jednostki pomarańczowe.
+- **Diody** (`Dashboard.led_state`): 3 zielone, 3 żółte, 2 czerwone; dioda i zapala się od
+  `shift_rpm − 200 × (8 − i)`, gdzie `shift_rpm` = `CarPhysics.optimal_shift_rpm(bieg)`.
+  Od `shift_rpm` wszystkie migają (8 Hz), ale tylko gdy można wrzucić wyższy bieg (nie luz,
+  nie ostatni bieg, nie `hold`). Wcześniej było 5 diod.
+- **Turbo** (tylko wskaźnik, fizyka bez zmian):
+  - w specyfikacji auta `turbo_bar` (maks. doładowanie) i `turbo_spool` [początek, pełne
+    doładowanie]; Kessler K140 seryjnie 0,9 bar, 1 000–1 700 obr./min;
+  - część Turbo (`PartsDB.apply`): +0,15 bar na poziom (`TURBO_BAR_STEP`); auto bez seryjnego
+    turbo zaczyna od 0,25 bar (`TURBO_BAR_BASE`; Hayate EP-R z turbo 1: 0,4 bar, z turbo 5:
+    1,0 bar) i dostaje spool `SPOOL_START`–`SPOOL_FULL` (1 800–4 200);
+  - `CarDB.boost_target(spec, obroty, gaz)`; deska opóźnia wskazanie (narastanie τ 0,35 s,
+    spadek 0,12 s), w trakcie zmiany biegu i odcięcia zapłonu doładowanie spada do 0.
+- **Odległość do rywala** (`RaceHud.set_gap`, panel `RivalGap`, czcionka 24): przy prawej
+  krawędzi, nad pasem gracza; „124 m ▶” (czerwonawy), gdy rywal jest z przodu, „◀ 124 m”
+  (zielony), gdy gracz prowadzi. Widoczna od zielonego światła do mety.
+- **Dotyk:** pedały i przyciski to `TouchPad` z obszarem `hit_rect` większym niż obrazek:
+  kolumny 50 px na całą wysokość deski (skrajne do krawędzi ekranu i pod wcięcia), przyciski
+  biegów 50x53 nad deską, gaz 56 px szerokości od 72 px nad deską (`GAS_REACH`) do dołu ekranu.
+  Najmniej 50 px widoku, czyli ≥ 44 pt na każdym telefonie (najgorszy iPhone w Safari: 44 px).
+  `RaceInput` bez zmian (nazwy `Dashboard.PAD_NAMES`: clutch, brake, up, down, gas);
+  klawiatura i mysz działają jak dotąd.
+- **Grafiki** (generator, sekcja „Deska rozdzielcza wyścigu”): tło deski, tarcze, wskazówki,
+  osie, diody i listwa, pedały i przyciski (zwykłe i wciśnięte), kulisy i gałka lewarka
+  oraz `assets/hud/dash.json` (rozmiary, okienka LCD, osie wskazówek, promienie strefy
+  obrotomierza, diody, kulisa), który czytają `Dashboard` i `Gauge`. Usunięte: kontrolki
+  (`ind_*`), łopatki (`paddle_*`), `lcd_gear`, `lcd_speed`, `gauges.json`.
+- **HUD:** pasek OPONY zaczyna się za przyciskami biegów (`Dashboard.LEFT_W + 8`), napis GAZ
+  nad paskiem zniknął (podpis jest nad pedałem). Podpowiedź przed startem:
+  „4. Gdy diody nad obrotomierzem migają: BIEG +”.
+- **Testy:** `_test_dashboard_touch` (trafienia i obszary ≥ 44x44 wszystkich pedałów
+  i przycisków, położenie ▲/▼, zegarów i turbo, krawędzie ekranu, diody, `gear_text`, turbo
+  w Hayate EP-R z częścią i bez, gałka lewarka, narastanie i spadek doładowania), turbo
+  w `_test_parts`; razem 294 OK. `LayoutAudit` sprawdza obszar dotyku `TouchPad` (oba wymiary
+  ≥ `touch_min`). Test w przeglądarkach ma krok „jazda” (opis w „Zrzuty ekranu i testy”).
+- **Sprawdzone:** zrzuty `tools/screenshots.gd` bez uwag przy 16:9, 4:3, iPhonie (2202x1029,
+  wcięcia 177/0/177/63, dpr 3), iPhonie SE, Androidzie 20:9 (wcięcie 90, dpr 2,625),
+  Androidzie 16:9 i iPadzie; test w przeglądarkach: 9 scenariuszy bez uwag.
+
 ---
 
 ## Ustalenia techniczne
@@ -644,7 +710,7 @@ za małe i słabo widoczne na telefonie. Zrzuty z emulacji: `docs/zrzut_ikony_ip
 python3 tools/generate_sprites.py             # grafiki, czcionka, podglądy w docs/ (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 268 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 294 OK)
 godot --headless --path . -s tools/balance_sim.gd -- --quick      # balans: ceny i kariery wszystkich aut (ok. 20 min)
 godot --headless --path . -s tools/balance_sim.gd -- --quick --sell   # to samo, gracz sprzedaje stare auto
 godot --headless --path . -s tools/balance_sim.gd                 # pełny raport: + rywale i szanse wygranej
@@ -675,6 +741,9 @@ godot --headless --path . --export-release "Web" build/web/index.html
   na telefonie. Minimum dotykowe przycisków dokłada samo `PixelScaler.fit_touch` (sekcja
   „Czytelne ikony i przyciski na telefonie”); w scenach ustawiaj rozmiar dla komputera.
 - **Obracane sprite'y** (koła, wskazówki) mają parzyste rozmiary, żeby oś obrotu leżała na rogu piksela.
+- **Deska rozdzielcza:** położenia wewnątrz grafik (okienka LCD, osie wskazówek, strefa obrotomierza,
+  diody, kulisa lewarka) zapisuje generator w `assets/hud/dash.json`; czytają je `Dashboard`
+  i `Gauge`, więc po zmianie grafik deski nie poprawia się liczb w kodzie.
 
 ### Kupione grafiki (`assets/licensed/`)
 
@@ -791,13 +860,15 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
 | Gaz | prawy pedał | lewy przycisk na pedale | ↑ / W |
 | Hamulec | lewy pedał HAMULEC | lewy przycisk na pedale | ↓ / S |
 | Sprzęgło | lewy pedał SPRZĘGŁO | lewy przycisk na pedale albo prawy przycisk w dowolnym miejscu | spacja / C |
-| Bieg w górę / w dół | łopatka „+” / „−” | kliknięcie łopatki albo kółko | → D E / ← A Q |
+| Bieg w górę / w dół | przycisk „▲ BIEG +” / „▼ BIEG −” | kliknięcie przycisku albo kółko | → D E / ← A Q |
 | Pauza | przycisk w prawym górnym rogu | to samo | Esc / P |
 
 - Dotyk: każdy palec jest przypisany do pedału, na którym go położono, więc działa multitouch
-  (gaz + łopatka, sprzęgło + gaz). Przesunięty palec przejmuje pedał, na który wjechał.
+  (gaz + BIEG +, sprzęgło + gaz). Przesunięty palec przejmuje pedał, na który wjechał.
 - Projekt ma `pointing/emulate_touch_from_mouse=true`: lewy przycisk myszy przychodzi jako dotyk.
-- Obszary dotyku gazu i łopatki „+” sięgają nad deskę (`Dashboard.pad_at`), żeby łatwo było trafić kciukiem.
+- Pedały i przyciski biegów to `TouchPad` z obszarem dotyku `hit_rect` większym niż obrazek
+  (`Dashboard.pad_at`; przy nakładaniu wygrywa bliższy obrazek). Gaz sięga 72 px nad deskę,
+  ▲/▼ leżą nad deską nad sprzęgłem i hamulcem; układ w „Przebudowa deski rozdzielczej”.
 - Akcje `race_*` są w sekcji `[input]` w `project.godot`.
 
 ### Wyścig: fazy i model
@@ -861,7 +932,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   2388x1668 `--touch-dpr=2`. Zrzuty `_20x9` w `docs/`: 2400x1080 z `--safe-area=90,0,0,0
   --touch-dpr=2.625`; `_4x3`: 1440x1080. Wyścig prowadzi skrypt:
   `Input.action_press("race_gas")` / `"race_clutch"`, gaz trzyma obroty w zielonej strefie,
-  biegi zmienia `race._on_shift_up()` według `drive_rpm()`.
+  biegi zmienia `race._on_shift_up()` według `drive_rpm()`; zrzut w trakcie jazdy powstaje 0,7 s
+  po zmianie biegu (turbo zdąży zbudować doładowanie).
 - Audyt układu jest w `scripts/ui/layout_audit.gd` (klasa `LayoutAudit`): używają go
   `tools/screenshots.gd` i hak testów przeglądarkowych.
 - **Test wersji Web w przeglądarkach:** `node tools/web_layout_test.js <eksport Web> <katalog na zrzuty> [filtr]`
@@ -869,14 +941,21 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   `npx playwright install-deps webkit`, w tej sesji przez środowisko „Rev-Garage” z dozwolonymi hostami
   Playwrighta). Scenariusze: WebKit iPhone 15 (poziomo z paskami Safari i obrotem o 180°, czyli
   wcięciem przeniesionym na drugą stronę bez zmiany rozmiaru; obrót z pionu z wcięciami i bez), iPad (gen 11) poziomo i obrót, iPad Pro 11, Chromium 1280x720, 1024x768, 960x432 @2,5.
-  Przechodzi menu → WYŚCIG → garaż → DRAG → wyścig (burnout z klawiatury) → pauza, dotykając przycisków,
+  Przechodzi menu → WYŚCIG → garaż → DRAG → wyścig (burnout z klawiatury) → jazda → pauza, dotykając przycisków,
   i sprawdza: brak przewijania, canvas = widoczny obszar (także przy pasku zasłaniającym dół:
   udawany `visualViewport` niższy o `window.rgFakeBar`), piksele canvasu = CSS × DPR, brak czysto
   czarnych krawędzi na zrzucie (obraz Godota wypełnia canvas), plansza obrotu tylko w pionie,
   audyt `LayoutAudit` bez uwag, a na scenariuszach dotykowych przyciski min. 43,5 px CSS (z samą
-  ikoną także szerokość). Pocięty eksport testuj tak samo (po `tools/split_web_build.py`).
+  ikoną także szerokość; pedały i przyciski biegów: obszar dotyku w obu wymiarach). Pocięty
+  eksport testuj tak samo (po `tools/split_web_build.py`).
+  - Krok „jazda”: sprzęgło (podjazd, choinka), gaz, start na zielonym, BIEG + z klawiatury, gdy
+    obroty z prędkości kół (`drive_rpm`) dojdą do `shift_rpm − 150` i zmiana biegu się skończyła
+    (obroty silnika przy starcie są na odcięciu, a tuż po zmianie biegu jeszcze opadają),
+    do 3. biegu; zrzut `jazda`, gdy na 3. biegu zapalają się diody. Błąd, gdy auto nie jedzie
+    (bieg < 3, ≤ 60 km/h) albo wyścig już się skończył.
   - Gra z `?rgtest` w adresie tworzy hak `scripts/ui/web_test_hook.gd`: co 0,2 s `window.rgTestState`
-    (JSON: scena, okno, widok, skala, wcięcia, przyciski i pedały w px canvasu, audyt).
+    (JSON: scena, okno, widok, skala, wcięcia, przyciski i pedały w px canvasu z obszarem dotyku
+    `hit`, audyt; w wyścigu `race`: faza, bieg, km/h, `rpm`, `drive_rpm`, `shift_rpm`, `shifting`).
     `?rgsafe=l,t,r,b` albo w trakcie gry `window.rgForceSafe = [l, t, r, b]` (px CSS) udaje wcięcia.
     Przycisk pauzy wyścigu ma nazwę `PauseButton`.
   - Emulacja nie odtwarza wszystkiego z prawdziwego Safari (pasków, powiększenia po obrocie):

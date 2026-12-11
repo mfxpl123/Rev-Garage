@@ -1,0 +1,81 @@
+{
+  "height": 82,
+  "speedo": {
+    "size": 76,
+    "lcd": [
+      17,
+      42,
+      42,
+      16
+    ],
+    "needle_pivot": [
+      2,
+      28
+    ],
+    "zone_radius": [
+      0,
+      0
+    ]
+  },
+  "tacho": {
+    "size": 64,
+    "lcd": [
+      24,
+      36,
+      16,
+      18
+    ],
+    "needle_pivot": [
+      2,
+      23
+    ],
+    "zone_radius": [
+      23.5,
+      27.5
+    ]
+  },
+  "turbo": {
+    "size": 44,
+    "needle_pivot": [
+      2,
+      15
+    ],
+    "max_bar": 2.0
+  },
+  "leds": {
+    "count": 8,
+    "x0": 2,
+    "y": 2,
+    "pitch": 8
+  },
+  "pedal_clutch": {
+    "size": [
+      36,
+      62
+    ],
+    "sink": 6
+  },
+  "pedal_brake": {
+    "size": [
+      36,
+      62
+    ],
+    "sink": 6
+  },
+  "pedal_gas": {
+    "size": [
+      38,
+      62
+    ],
+    "sink": 8
+  },
+  "shifter": {
+    "pitch": 10,
+    "x0": 9,
+    "top": 13,
+    "mid": 28,
+    "bottom": 43,
+    "knob": 10,
+    "height": 56
+  }
+}

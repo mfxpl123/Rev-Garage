@@ -54,7 +54,7 @@ Menu → **WYŚCIG** → w garażu tryb **DRAG** (1/4 mili, 402 m).
 2. **Podjazd:** wciśnij i trzymaj **sprzęgło**; auta podjadą do linii, po chwili ruszy choinka.
 3. **Start:** gazem trzymaj obroty w zielonej strefie obrotomierza i puść sprzęgło na **zielonym**.
    Puszczenie przed zielonym to falstart; za dużo obrotów = uślizg kół, za mało = auto się dusi.
-4. **Biegi:** zmieniaj łopatką **+**, gdy zapalą się diody nad wskaźnikiem biegu.
+4. **Biegi:** wrzucaj wyższy bieg przyciskiem **▲ BIEG +**, gdy zaczną migać diody nad obrotomierzem.
 
 Po mecie ekran wyniku pokazuje czasy (reakcja, 60 stóp, prędkość na mecie, rekord auta)
 i nagrodę w gotówce. Nagroda za wygraną rośnie z poziomem rywala (poziom 1: 500, poziom 10:
@@ -63,6 +63,30 @@ i pobity rekord auta. Przycisk **„Podwój nagrodę (reklama)”** dopisuje dru
 (na razie atrapa reklamy). Gotówka zapisuje się od razu na mecie.
 
 Tryb **ULICA** jest na razie nieaktywny (WKRÓTCE).
+
+### Deska rozdzielcza
+
+Pasek na dole ekranu, od lewej:
+
+- pedały **SPRZĘGŁO** i **HAMULEC** (metalowe, z podpisami; wciśnięty pedał się zapada),
+  nad nimi przyciski **▲ BIEG +** i **▼ BIEG −**;
+- **obrotomierz** z czerwonym polem, zieloną strefą startu i numerem biegu (N na luzie)
+  na wyświetlaczu pod wskazówką; nad nim 8 **diod zmiany biegu** (zielone → żółte → czerwone),
+  które migają, gdy przyszedł idealny moment na wyższy bieg;
+- **prędkościomierz** na środku ekranu (największy zegar, km/h albo mph według opcji)
+  z cyfrową prędkością pod wskazówką;
+- **turbo**: doładowanie w barach, tylko w autach z turbo (Kessler K140 seryjnie, inne auta
+  po zakupie turbo w sklepie części);
+- **lewarek skrzyni biegów** widziany z góry (6, 7 albo 8 biegów), gałka przesuwa się
+  przy każdej zmianie biegu;
+- pedał **GAZ** po prawej.
+
+Przy prawej krawędzi toru widać odległość do rywala: „12 m ▶”, gdy rywal jest z przodu,
+„◀ 12 m”, gdy gracz prowadzi.
+
+| iPhone 15 (Safari) | Android 20:9 (Chrome) |
+|---|---|
+| ![Wyścig w trakcie jazdy na iPhonie](docs/zrzut_deska_iphone.png) | ![Wyścig w trakcie jazdy na Androidzie](docs/zrzut_deska_android.png) |
 
 ### Tuning
 
@@ -120,10 +144,11 @@ w gotówce ich cenę i wartość zainstalowanych części. Menu pokazuje wtedy k
 | Gaz | prawy pedał | klik na pedale | ↑ lub W |
 | Hamulec | pedał HAMULEC | klik na pedale | ↓ lub S |
 | Sprzęgło | pedał SPRZĘGŁO | klik na pedale albo prawy przycisk | spacja lub C |
-| Bieg + / − | łopatki „+” / „−” | klik na łopatce albo kółko | → / ← (także D, E / A, Q) |
+| Bieg + / − | przyciski „▲ BIEG +” / „▼ BIEG −” | klik na przycisku albo kółko | → / ← (także D, E / A, Q) |
 | Pauza | przycisk w rogu | klik | Esc lub P |
 
-Dotyk obsługuje wiele palców naraz (np. gaz i łopatka).
+Dotyk obsługuje wiele palców naraz (np. gaz i BIEG +). Pedały i przyciski biegów mają na telefonie
+co najmniej 44 pt w obu wymiarach.
 
 ## Wymagania
 
@@ -158,7 +183,7 @@ Skrypt jest deterministyczny i nadpisuje pliki w `assets/`:
 | `assets/sprites/bg/` | niebo, księżyc, 3 warstwy miasta do paralaksy, ulica (kafelki 480 px) |
 | `assets/sprites/track/` | trybuny, nawierzchnia toru, opony-bandy, linia startu/mety, tablica META, tablice 100/200/300 m |
 | `assets/sprites/fx/` | dym spod kół (4 klatki) |
-| `assets/hud/` | choinka startowa + lampki, obrotomierz, prędkościomierz (km/h i mph), wskazówki, LCD, diody, kontrolki, pedały, łopatki, paski |
+| `assets/hud/` | deska rozdzielcza: tło, obrotomierz, prędkościomierz (km/h i mph), turbo, wskazówki, diody, pedały (zwykłe i wciśnięte), przyciski biegów, lewarek (6/7/8 biegów), `dash.json` z układem; choinka startowa + lampki, LCD stopera, paski |
 | `assets/sprites/dyno/` | hamownia: ściana, podłoga, rolki (2 klatki), wentylator z łopatkami |
 | `assets/ui/` | przyciski-klocki (9-patch), panel, żetony walut, ikony, logo REV GARAGE; w `parts/` ikony części i kropki poziomów |
 | `assets/fonts/` | pikselowa czcionka **Rev Pixel** (`RevPixel-Regular.ttf`, budowana z `tools/pixel_font.py`) |
@@ -272,7 +297,7 @@ przy starcie).
 Interfejs jest zakotwiczony do krawędzi i środka ekranu:
 
 - **bezpieczne strefy telefonu** — wcięcie na kamerę, pasek gestów i zaokrąglone rogi: pedały,
-  łopatki, przyciski i napisy zostają w bezpiecznym obszarze (z systemu na Androidzie,
+  przyciski biegów, przyciski i napisy zostają w bezpiecznym obszarze (z systemu na Androidzie,
   z CSS `env(safe-area-inset-*)` w przeglądarce, plus margines 12 px na rogi szerokich ekranów),
   a tła (tor, miasto, deska rozdzielcza) sięgają krawędzi ekranu;
 - **pauza i okna dialogowe** (potwierdzenia, ekran wyniku) są zawsze na środku ekranu,
@@ -325,7 +350,7 @@ Preset eksportu **Web** (`export_presets.cfg`):
 - renderer **Compatibility** (WebGL 2 — działa w Safari na iOS 15+),
 - eksport **jednowątkowy** (`variant/thread_support=false`) — nie wymaga `SharedArrayBuffer`
   ani nagłówków COOP/COEP, więc działa na zwykłym hostingu statycznym (Cloudflare Pages),
-- sterowanie **dotykiem** z obsługą wielu palców (pedały i łopatki),
+- sterowanie **dotykiem** z obsługą wielu palców (pedały i przyciski biegów),
 - własny szablon strony **`web/shell.html`** (`html/custom_html_shell`):
   - **rozmiar gry liczy strona**: canvas ma `position: fixed` i dokładnie rozmiar widocznego
     obszaru (najmniejsza z miar: okno, `100dvh`, `window.visualViewport`), liczony przy obrocie,
@@ -352,12 +377,13 @@ python3 -m http.server 8000 --directory build/web    # http://localhost:8000
 
 `tools/web_layout_test.js` (Node + Playwright) uruchamia eksport w **WebKit** (silnik Safari)
 z emulacją iPhone'a 15 i iPada (poziomo, pionowo, obrót w obie strony i o 180°, paski Safari) oraz
-w **Chromium** przy 16:9, 4:3 i 20:9. W każdym przypadku przechodzi menu → garaż → wyścig →
-pauza, dotykając przycisków jak gracz, robi zrzuty i sprawdza: strona się nie przewija, gra
+w **Chromium** przy 16:9, 4:3 i 20:9. W każdym przypadku przechodzi menu → garaż → wyścig
+(burnout, start i jazda do 3. biegu ze zmianami biegów przy diodach) → pauza, dotykając przycisków
+jak gracz, robi zrzuty i sprawdza: strona się nie przewija, gra
 wypełnia dokładnie widoczny obszar bez czarnych pasów, w pionie widać planszę obrotu, a audyt
 układu w grze nie zgłasza elementów poza ekranem ani poza bezpieczną strefą. Na ekranach
 dotykowych każdy przycisk musi mieć co najmniej 44 px CSS wysokości (przyciski z samą ikoną
-także szerokości).
+także szerokości), a pedały i przyciski biegów co najmniej 44×44 px CSS.
 
 ```bash
 npx playwright install chromium webkit   # raz (WebKit potrzebuje też: npx playwright install-deps webkit)
@@ -365,8 +391,8 @@ node tools/web_layout_test.js build/web /tmp/zrzuty_web          # wszystkie sce
 node tools/web_layout_test.js build/web /tmp/zrzuty_web iphone   # tylko te z „iphone” w nazwie
 ```
 
-Test otwiera grę z `?rgtest` w adresie: wtedy gra podaje stronie położenie przycisków i wynik
-audytu (`scripts/ui/web_test_hook.gd`). `?rgsafe=lewo,góra,prawo,dół` (px CSS) udaje wcięcia
+Test otwiera grę z `?rgtest` w adresie: wtedy gra podaje stronie położenie przycisków i pedałów,
+wynik audytu i stan wyścigu (faza, bieg, prędkość, obroty; `scripts/ui/web_test_hook.gd`). `?rgsafe=lewo,góra,prawo,dół` (px CSS) udaje wcięcia
 telefonu. Zwykły gracz tych parametrów nie używa.
 
 Zrzuty z testu (WebKit, emulacja iPhone'a 15 z wcięciem na kamerę i iPada):

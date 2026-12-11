@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxaduhh0swgkh"
-path="res://.godot/imported/paddle_minus_down.png-dc8e751f5473a1af2010b137fa514176.ctex"
+uid="uid://dciwieyugt8bm"
+path="res://.godot/imported/led_strip.png-8224d41eee5d9562d348378d15f47c13.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/paddle_minus_down.png"
-dest_files=["res://.godot/imported/paddle_minus_down.png-dc8e751f5473a1af2010b137fa514176.ctex"]
+source_file="res://assets/hud/led_strip.png"
+dest_files=["res://.godot/imported/led_strip.png-8224d41eee5d9562d348378d15f47c13.ctex"]
 
 [params]
 

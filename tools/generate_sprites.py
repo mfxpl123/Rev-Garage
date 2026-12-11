@@ -665,73 +665,9 @@ BUTTON_ICONS = {
     "icon_street": icon_street, "icon_ad": icon_ad, "icon_story": icon_story, "icon_dyno": icon_dyno,
 }
 
-# Kontrolki deski rozdzielczej (białe — w grze barwione przez modulate).
-IND_PAL = {".": None, "k": OUT, "W": WHITE, "w": (180, 180, 180)}
-INDICATORS = {
-    "ind_engine": [
-        "............",
-        "....kkkk....",
-        "...kWWWWk...",
-        ".kkkWkkWkkk.",
-        "kWWWWWWWWWWk",
-        "kWkWWWWWWkWk",
-        "kWkWWWWWWWWk",
-        "kWkWWWWWWkWk",
-        "kWWWWWWWWWk.",
-        ".kWWWWWWWk..",
-        "..kkkkkkk...",
-        "............",
-    ],
-    "ind_tire": [
-        ".k..k..k....",
-        "kWkkWkkWk...",
-        ".kW.kW.kW...",
-        "..kkkkkkkk..",
-        ".kWWWWWWWWk.",
-        "kWWkkkkkkWWk",
-        "kWkk....kkWk",
-        "kWk......kWk",
-        "kWkk....kkWk",
-        "kWWkkkkkkWWk",
-        ".kWWWWWWWWk.",
-        "..kkkkkkkk..",
-    ],
-    "ind_shift": [
-        ".....kk.....",
-        "....kWWk....",
-        "...kWWWWk...",
-        "..kWWWWWWk..",
-        ".kWWWWWWWWk.",
-        "kkkkWWWWkkkk",
-        "...kWWWWk...",
-        "...kWWWWk...",
-        "...kWWWWk...",
-        "...kWWWWk...",
-        "...kkkkkk...",
-        "............",
-    ],
-    "ind_warning": [
-        ".....kk.....",
-        "....kWWk....",
-        "....kWWk....",
-        "...kWkkWk...",
-        "...kWkkWk...",
-        "..kWWkkWWk..",
-        "..kWWkkWWk..",
-        ".kWWWWWWWWk.",
-        ".kWWWkkWWWk.",
-        "kWWWWWWWWWWk",
-        "kkkkkkkkkkkk",
-        "............",
-    ],
-}
-
-
 def gen_icons():
     for name, draw in BUTTON_ICONS.items():
         save(draw(), f"ui/{name}.png")
-    for name, rows in INDICATORS.items():
-        save(from_map(rows, IND_PAL), f"hud/{name}.png")
 
     # Próbka lakieru 24x24 (biała, w grze barwiona kolorem lakieru) i ramka wyboru 28x28.
     sw = new(24, 24)
@@ -1843,14 +1779,40 @@ def gen_tree():
 
 
 # ---------------------------------------------------------------------------
-# Deska rozdzielcza: zegary, wskazówki, wyświetlacze, pedały, łopatki, paski
+# Deska rozdzielcza wyścigu (scripts/race/dashboard.gd): zegary, pedały, przyciski biegów,
+# lewarek skrzyni, diody, tło; paski i stoper dla nakładki wyścigu.
+#
+# Zegary mają skalę na górnym łuku (180°: zero z lewej, maksimum z prawej), a pod osią
+# wskazówki okienko wyświetlacza (bieg w obrotomierzu, prędkość w prędkościomierzu),
+# którego wskazówka nigdy nie zasłania. Rozmiary, okienka, osie wskazówek i kulisa lewarka
+# trafiają do hud/dash.json, które czyta deska.
 # ---------------------------------------------------------------------------
-def gauge_angle(frac):
-    """0 -> 225° (lewy dół), 1 -> -45° (prawy dół), zgodnie z ruchem wskazówek."""
-    return math.radians(225 - 270 * frac)
+DASH_H = 82                     # Dashboard.HEIGHT
+DIAL_FACE = (18, 16, 30)
+DIAL_FACE_IN = (23, 21, 38)
+DIAL_BEZEL = [(222, 226, 242), (156, 160, 184), (92, 94, 120), (62, 62, 84)]
+DIAL_TEXT = (222, 226, 242)
+DIAL_MINOR = (128, 128, 156)
+DIAL_UNIT = (255, 150, 70)
+LCD_BG = (14, 32, 28)
+LCD_LINE = (18, 40, 34)
+NEEDLE = (255, 92, 44)
+NEEDLE_LIGHT = (255, 200, 150)
+PEDAL_METAL = [(236, 238, 248), (196, 200, 216), (150, 154, 174), (108, 110, 132)]
 
 
-def dial(size, labels, minor_steps, label_text, sub_text=None):
+def arc_angle(frac):
+    """Skala zegarów deski: 0 -> 180° (lewo), 1 -> 0° (prawo), łukiem przez górę."""
+    return math.pi * (1.0 - frac)
+
+
+def dash_dial(size, bezel, ticks, labels, label_r, unit, lcd, tiny_unit=None):
+    """Tarcza zegara.
+
+    ticks: [(ułamek skali, długość kreski)], labels: [(ułamek, napis)] na promieniu label_r,
+    unit: (napis jednostki, górna krawędź wersalików względem osi), lcd: (szer., wys., y od osi)
+    — okienko wyświetlacza pod osią. Zwraca (obraz, prostokąt okienka [x, y, w, h]).
+    """
     img = new(size, size)
     p = img.load()
     c = size / 2
@@ -1862,92 +1824,284 @@ def dial(size, labels, minor_steps, label_text, sub_text=None):
                 continue
             if d > R - 1:
                 col = OUT
-            elif d > R - 4:
+            elif d > R - bezel + 1:
                 ang = math.atan2(y + 0.5 - c, x + 0.5 - c)
                 t = (math.sin(ang + math.pi * 0.75) + 1) / 2
-                col = dither_pick([(236, 238, 248), (170, 172, 190), (96, 98, 116)], t, x, y)
-            elif d > R - 5:
+                col = dither_pick(DIAL_BEZEL, t, x, y)
+            elif d > R - bezel:
                 col = OUT
             else:
-                col = (18, 16, 26) if d < R - 9 else (26, 24, 36)
+                col = DIAL_FACE_IN if d < R - bezel - 6 else DIAL_FACE
             p[x, y] = rgba(col)
     d = ImageDraw.Draw(img)
-    r_out = R - 6
-    n_major = len(labels) - 1
-    total_minor = n_major * minor_steps
-    for i in range(total_minor + 1):
-        a = gauge_angle(i / total_minor)
-        major = i % minor_steps == 0
-        r_in = r_out - (4 if major else 2)
-        x0 = c + math.cos(a) * r_in
-        y0 = c - math.sin(a) * r_in
-        x1 = c + math.cos(a) * r_out
-        y1 = c - math.sin(a) * r_out
-        d.line([(x0 - 0.5, y0 - 0.5), (x1 - 0.5, y1 - 0.5)], fill=rgba(WHITE if major else G5))
-    for i, lab in enumerate(labels):
-        if lab is None:
+    r_out = R - bezel - 1
+    for frac, length in ticks:
+        a = arc_angle(frac)
+        r_in = r_out - length
+        x0, y0 = c + math.cos(a) * r_in, c - math.sin(a) * r_in
+        x1, y1 = c + math.cos(a) * r_out, c - math.sin(a) * r_out
+        d.line([(x0 - 0.5, y0 - 0.5), (x1 - 0.5, y1 - 0.5)],
+               fill=rgba(WHITE if length >= 3 else DIAL_MINOR))
+    major_len = max(length for _, length in ticks)
+    for frac, text in labels:
+        tw = pf.text_width(text)
+        if frac in (0, 1):
+            # Napisy na końcach skali: nad poziomą kreską, wsunięte do środka tarczy.
+            edge = r_out - major_len - 1
+            x0 = int(c - edge) if frac == 0 else int(c + edge) - tw
+            pf.draw(img, x0, int(c) - 10, text, DIAL_TEXT)
             continue
-        a = gauge_angle(i / n_major)
-        rl = r_out - 10
-        lx = c + math.cos(a) * rl
-        ly = c - math.sin(a) * rl
-        tiny_text(img, int(round(lx)) - tiny_width(lab) // 2 + (1 if tiny_width(lab) % 2 == 0 else 0) - 0,
-                  int(round(ly)) - 2, lab, WHITE)
-    ly = int(c) + 5
-    tiny_text(img, int(c), ly, label_text, (255, 120, 90), center=True)
-    if sub_text:
-        tiny_text(img, int(c), ly + 7, sub_text, G5, center=True)
+        a = arc_angle(frac)
+        lx = c + math.cos(a) * label_r
+        ly = c - math.sin(a) * label_r
+        pf.draw(img, int(round(lx - tw / 2)), int(round(ly)) - 6, text, DIAL_TEXT)
+    if unit:
+        pf.draw(img, int(c), int(c) + unit[1] - 3, unit[0], DIAL_UNIT, center=True)
+    if tiny_unit:
+        tiny_text(img, int(c), int(c) + tiny_unit[1], tiny_unit[0], DIAL_MINOR, center=True)
+    if not lcd:
+        return img, None
+    lw, lh, ly0 = lcd
+    lx0 = int(c) - lw // 2
+    ly0 = int(c) + ly0
+    rect(img, lx0, ly0, lx0 + lw - 1, ly0 + lh - 1, OUT)
+    rect(img, lx0 + 1, ly0 + 1, lx0 + lw - 2, ly0 + lh - 2, LCD_BG)
+    for yy in range(ly0 + 2, ly0 + lh - 1, 2):
+        hline(img, lx0 + 1, lx0 + lw - 2, yy, LCD_LINE)
+    hline(img, lx0 + 1, lx0 + lw - 2, ly0 + lh - 1, (70, 68, 96))
+    return img, [lx0 + 1, ly0 + 1, lw - 2, lh - 2]
+
+
+def dash_needle(length, tail):
+    """Wskazówka 4 px szerokości; oś obrotu w punkcie (2, length) (róg piksela)."""
+    n = new(4, length + tail + 1)
+    rect(n, 1, 1, 2, length + tail - 1, NEEDLE)
+    vline(n, 1, 1, length - 3, NEEDLE_LIGHT)
+    rect(n, 1, length + 1, 2, length + tail - 1, (70, 66, 90))
+    return outline(n)
+
+
+def dash_hub(size=8):
+    hub = new(size, size)
+    r = size / 2
+    for y in range(size):
+        for x in range(size):
+            dd = circle_px(r, r, x, y)
+            if dd <= r:
+                col = OUT if dd > r - 1 else ((178, 182, 204) if x + y < size - 1 else (96, 98, 122))
+                if dd < 1.5:
+                    col = NEEDLE
+                put(hub, x, y, col)
+    return hub
+
+
+def scale_ticks(n_minor, major_every, major_len=4, minor_len=2):
+    return [(i / n_minor, major_len if i % major_every == 0 else minor_len) for i in range(n_minor + 1)]
+
+
+def dash_pedal(w, plate_h, arm_h, pressed, sink, slots="h"):
+    """Metalowy pedał (pionowa płyta z otworami) na ramieniu u góry albo z zawiasem u dołu.
+
+    Wciśnięty pedał „zapada się”: płyta jest o sink px niższa (odchylona od kierowcy),
+    ciemniejsza, a jej górna krawędź leży niżej. Oba stany mają ten sam rozmiar obrazka.
+    """
+    H = arm_h + plate_h
+    img = new(w, H)
+    top = arm_h + (sink if pressed else 0)
+    bottom = H - 1
+    metal = PEDAL_METAL
+    if pressed:
+        metal = [lerp(m, (34, 32, 54), 0.45) for m in metal]
+        # Cień w miejscu, z którego płyta zjechała (płyta „zapada się” w podłogę).
+        rect(img, 1, arm_h, w - 2, top - 1, (0, 0, 0, 120))
+    if arm_h:
+        ax = w // 2
+        rect(img, ax - 2, 0, ax + 1, top, OUT)
+        vline(img, ax - 1, 0, top, (120, 122, 146) if not pressed else (88, 88, 110))
+        vline(img, ax, 0, top, (70, 70, 92))
+    ph = bottom - top + 1
+    rect(img, 0, top, w - 1, bottom, OUT)
+    for y in range(top + 1, bottom):
+        t = (y - top) / max(1, ph - 1)
+        for x in range(1, w - 1):
+            put(img, x, y, dither_pick(metal, t * 0.85 + (0.12 if x > w * 0.7 else 0.0), x, y))
+    hline(img, 1, w - 2, top + 1, metal[0] if not pressed else metal[1])
+    vline(img, 1, top + 1, bottom - 1, metal[0] if not pressed else metal[1])
+    hline(img, 1, w - 2, bottom - 1, metal[3])
+    vline(img, w - 2, top + 2, bottom - 1, metal[3])
+    if pressed:
+        # Cień górnej krawędzi: płyta odchyla się od kierowcy.
+        hline(img, 1, w - 2, top + 1, lerp(metal[3], OUT, 0.4))
+    hole = (16, 14, 26) if not pressed else (10, 9, 18)
+    lip = (78, 78, 100) if not pressed else (58, 58, 76)
+    if slots == "h":
+        n = max(3, (ph - 12) // 7)
+        span = (ph - 10) / n
+        for i in range(n):
+            y0 = top + 6 + int(round(i * span))
+            rect(img, 5, y0, w - 6, y0 + 2, hole)
+            hline(img, 5, w - 6, y0 + 3, lip)
+            put(img, 5, y0, metal[2])
+            put(img, w - 6, y0, metal[2])
+    else:
+        rows = max(3, (ph - 10) // 8)
+        span = (ph - 10) / rows
+        for i in range(rows):
+            y0 = top + 5 + int(round(i * span))
+            for x0 in range(5, w - 8, 8):
+                rect(img, x0 + 1, y0, x0 + 4, y0 + 4, hole)
+                rect(img, x0, y0 + 1, x0 + 5, y0 + 3, hole)
+                hline(img, x0 + 1, x0 + 4, y0 + 5, lip)
+    for (bx, by) in ((3, top + 3), (w - 4, top + 3)):
+        put(img, bx, by, metal[3])
+    for (cx_, cy_) in ((0, top), (w - 1, top), (0, bottom), (w - 1, bottom)):
+        img.putpixel((cx_, cy_), T)
     return img
 
 
+def dash_shift_button(up, pressed):
+    """Przycisk zmiany biegu 46x44: strzałka i podpis BIEG + / BIEG −; wciśnięty zjeżdża o 2 px."""
+    W, H = 46, 44
+    img = new(W, H)
+    oy = 2 if pressed else 0
+    if not pressed:
+        rect(img, 2, 2, W - 1, H - 1, (0, 0, 0, 150))
+    x0, y0, x1, y1 = 0, oy, W - 3, oy + H - 3
+    if pressed:
+        x0, x1 = 1, W - 2
+    rect(img, x0, y0, x1, y1, OUT)
+    fill = G1 if pressed else G2
+    rect(img, x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill)
+    if pressed:
+        hline(img, x0 + 1, x1 - 1, y0 + 1, G0)
+        hline(img, x0 + 2, x1 - 2, y0 + 2, ORANGE)
+    else:
+        hline(img, x0 + 1, x1 - 1, y0 + 1, ORANGE if up else G4)
+        if up:
+            hline(img, x0 + 1, x1 - 1, y0 + 2, (200, 90, 20))
+        vline(img, x0 + 1, y0 + 2, y1 - 2, G3)
+        hline(img, x0 + 1, x1 - 1, y1 - 1, G1)
+        hline(img, x0 + 1, x1 - 1, y1 - 2, G1)
+        vline(img, x1 - 1, y0 + 2, y1 - 1, G1)
+    for (cx_, cy_) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        img.putpixel((cx_, cy_), T)
+    for (cx_, cy_, ix, iy) in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+        img.putpixel((cx_ + ix, cy_ + iy), rgba(OUT))
+    # Strzałka 18x9 z obrysem.
+    cx = (x0 + x1 + 1) // 2
+    arrow = new(W, H)
+    col = YELLOW if pressed else WHITE
+    for k in range(9):
+        row = k if up else 8 - k
+        half = k + 1
+        hline(arrow, cx - half, cx + half - 1, oy + 7 + row, col)
+    img.alpha_composite(outline(arrow))
+    text = "BIEG +" if up else "BIEG −"
+    pf.draw(img, cx, oy + 22, text, YELLOW if pressed else (236, 236, 246), center=True)
+    return img
+
+
+SHIFTER = {"pitch": 10, "x0": 9, "top": 13, "mid": 28, "bottom": 43, "knob": 10, "height": 56}
+
+
+def dash_shifter_plate(gears):
+    """Kulisa lewarka (widok z góry) dla 6–8 biegów: nieparzyste u góry, parzyste u dołu."""
+    S = SHIFTER
+    cols = (gears + 1) // 2
+    W = 2 * S["x0"] + S["pitch"] * (cols - 1)
+    H = S["height"]
+    img = new(W, H)
+    rect(img, 0, 0, W - 1, H - 1, OUT)
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            put(img, x, y, (58, 56, 78) if (y // 2) % 2 else (52, 50, 70))
+    hline(img, 1, W - 2, 1, (98, 96, 124))
+    vline(img, 1, 1, H - 2, (84, 82, 108))
+    hline(img, 1, W - 2, H - 2, (34, 32, 48))
+    vline(img, W - 2, 2, H - 2, (34, 32, 48))
+    for (cx_, cy_) in ((0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1)):
+        img.putpixel((cx_, cy_), T)
+    for (sx, sy) in ((3, 3), (W - 5, 3), (3, H - 5), (W - 5, H - 5)):
+        rect(img, sx, sy, sx + 1, sy + 1, (120, 120, 146))
+        put(img, sx + 1, sy + 1, (40, 38, 56))
+
+    def groove(x0, y0, x1, y1):
+        rect(img, x0, y0, x1, y1, (8, 8, 14))
+
+    xs = [S["x0"] + S["pitch"] * i for i in range(cols)]
+    groove(xs[0] - 2, S["mid"] - 2, xs[-1] + 1, S["mid"] + 1)
+    for i, x in enumerate(xs):
+        top_g = 2 * i + 1
+        bot_g = 2 * i + 2
+        y0 = S["top"] - 2 if top_g <= gears else S["mid"] - 2
+        y1 = S["bottom"] + 1 if bot_g <= gears else S["mid"] + 1
+        groove(x - 2, y0, x + 1, y1)
+        if top_g <= gears:
+            tiny_text(img, x, 2, str(top_g), (196, 196, 216), center=True)
+        if bot_g <= gears:
+            tiny_text(img, x, H - 8, str(bot_g), (196, 196, 216), center=True)
+    # Dolna i prawa krawędź rowków jaśniejsza (wycięcie w płycie).
+    px = img.load()
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            if px[x, y][:3] == (8, 8, 14):
+                if px[x, y + 1][:3] != (8, 8, 14) and px[x, y + 1][3]:
+                    px[x, y + 1] = rgba((110, 108, 136))
+    return img
+
+
+def dash_knob():
+    k = new(10, 10)
+    for y in range(10):
+        for x in range(10):
+            dd = circle_px(5, 5, x, y)
+            if dd <= 5:
+                if dd > 4.1:
+                    col = OUT
+                else:
+                    t = ((x + 0.5) + (y + 0.5)) / 10.0
+                    col = dither_pick([(250, 250, 255), (196, 198, 214), (120, 122, 146), (76, 76, 98)], t * 0.9, x, y)
+                put(k, x, y, col)
+    put(k, 3, 3, WHITE)
+    return k
+
+
 def gen_hud():
-    # Obrotomierz 72x72: pole czerwone rysowane w grze (zależy od auta) w pasie r=27..30.
-    save(dial(72, [str(i) for i in range(11)], 2, "x1000", "RPM"), "hud/tacho.png")
-    save(dial(64, ["0", "100", "200", "300"], 4, "KM/H"), "hud/speedo_kmh.png")
-    save(dial(64, ["0", "50", "100", "150", "200"], 5, "MPH"), "hud/speedo_mph.png")
+    layout = {"height": DASH_H}
 
-    # Wskazówki (szer. 4 px, oś obrotu w punkcie (2, dł-4) — patrz hud json).
-    def needle(length):
-        n = new(4, length)
-        rect(n, 1, 1, 2, length - 4, (236, 40, 40))
-        vline(n, 1, 1, length - 4, (255, 120, 100))
-        rect(n, 1, length - 4, 2, length - 2, (60, 60, 70))
-        return outline(n)
+    # Prędkościomierz 76x76 (największy zegar): km/h do 300 albo mph do 200, prędkość w LCD.
+    speedo_ticks_kmh = scale_ticks(30, 5, 5, 2)
+    speedo_ticks_mph = scale_ticks(20, 5, 5, 2)
+    img, lcd = dash_dial(76, 5, speedo_ticks_kmh, [(0, "0"), (1 / 3, "100"), (2 / 3, "200"), (1, "300")],
+                         22, ("KM/H", 22), (44, 18, 3))
+    save(img, "hud/speedo_kmh.png")
+    img, _ = dash_dial(76, 5, speedo_ticks_mph, [(0, "0"), (0.25, "50"), (0.5, "100"), (0.75, "150"), (1, "200")],
+                       22, ("MPH", 22), (44, 18, 3))
+    save(img, "hud/speedo_mph.png")
+    layout["speedo"] = {"size": 76, "lcd": lcd, "needle_pivot": [2, 28], "zone_radius": [0, 0]}
 
-    save(needle(32), "hud/needle_tacho.png")
-    save(needle(26), "hud/needle_speedo.png")
-    hub = new(8, 8)
-    hp = hub.load()
-    for y in range(8):
-        for x in range(8):
-            dd = circle_px(4, 4, x, y)
-            if dd <= 4:
-                hp[x, y] = rgba(OUT if dd > 3 else ((150, 150, 166) if x + y < 7 else (90, 90, 104)))
-    save(hub, "hud/gauge_hub.png")
+    # Obrotomierz 64x64: 0–10 tys. obr./min (opisy 2–8), czerwone pole i okno startu rysuje gra
+    # w pierścieniu zone_radius (pod jasnymi kreskami), bieg w okienku pod osią.
+    img, lcd = dash_dial(64, 4, scale_ticks(20, 2, 4, 2),
+                         [(i / 10, str(i)) for i in range(2, 9, 2)], 19, None, (18, 20, 3))
+    save(img, "hud/tacho.png")
+    layout["tacho"] = {"size": 64, "lcd": lcd, "needle_pivot": [2, 23], "zone_radius": [23.5, 27.5]}
 
-    # Wyświetlacz LCD 56x22 i okienko biegu 24x26.
-    def lcd(w, h):
-        img = new(w, h)
-        rect(img, 0, 0, w - 1, h - 1, OUT)
-        rect(img, 1, 1, w - 2, h - 2, (70, 70, 84))
-        hline(img, 1, w - 2, 1, (110, 110, 128))
-        rect(img, 3, 3, w - 4, h - 4, OUT)
-        rect(img, 4, 4, w - 5, h - 5, (22, 40, 34))
-        for y in range(4, h - 4, 2):
-            hline(img, 4, w - 5, y, (26, 46, 38))
-        img.putpixel((0, 0), T)
-        img.putpixel((w - 1, 0), T)
-        img.putpixel((0, h - 1), T)
-        img.putpixel((w - 1, h - 1), T)
-        return img
+    # Doładowanie turbo 44x44: 0–2 bar.
+    img, lcd = dash_dial(44, 3, scale_ticks(8, 4, 3, 1), [(0, "0"), (0.5, "1"), (1, "2")], 10,
+                         ("BAR", 4), None)
+    save(img, "hud/turbo.png")
+    layout["turbo"] = {"size": 44, "needle_pivot": [2, 15], "max_bar": 2.0}
 
-    save(lcd(60, 24), "hud/lcd_speed.png")
-    save(lcd(24, 26), "hud/lcd_gear.png")
-    save(lcd(72, 16), "hud/lcd_timer.png")
+    save(dash_needle(28, 4), "hud/needle_speedo.png")
+    save(dash_needle(23, 3), "hud/needle_tacho.png")
+    save(dash_needle(15, 3), "hud/needle_turbo.png")
+    save(dash_hub(8), "hud/gauge_hub.png")
+    save(dash_hub(6), "hud/gauge_hub_small.png")
 
-    # Diody zmiany biegu 6x6.
-    for name, col in (("off", (52, 52, 62)), ("green", (60, 240, 90)), ("yellow", (255, 220, 60)),
-                      ("red", (255, 50, 50))):
+    # Diody zmiany biegu 6x6 na listwie 66x10 (8 diod co 8 px).
+    for name, col in (("off", (46, 44, 64)), ("green", (60, 240, 90)), ("yellow", (255, 214, 64)),
+                      ("red", (255, 56, 56))):
         led = new(6, 6)
         rect(led, 1, 0, 4, 5, OUT)
         rect(led, 0, 1, 5, 4, OUT)
@@ -1955,79 +2109,56 @@ def gen_hud():
         if name != "off":
             put(led, 1, 1, lerp(col, WHITE, 0.6))
         save(led, f"hud/led_{name}.png")
+    strip = new(66, 10)
+    rect(strip, 0, 0, 65, 9, OUT)
+    rect(strip, 1, 1, 64, 8, (10, 9, 18))
+    hline(strip, 1, 64, 8, (60, 58, 84))
+    for (cx_, cy_) in ((0, 0), (65, 0), (0, 9), (65, 9)):
+        strip.putpixel((cx_, cy_), T)
+    save(strip, "hud/led_strip.png")
+    layout["leds"] = {"count": 8, "x0": 2, "y": 2, "pitch": 8}
 
-    # Tło deski 480x72 (kafelek) — ciemny "karbon".
-    db = new(BG_W, 72)
+    # Tło deski 480x82 (kafelek): ciemny fiolet z drobną kratką, u góry linia jak w pasku górnym.
+    db = new(BG_W, DASH_H)
     dp = db.load()
-    for y in range(72):
+    for y in range(DASH_H):
         for x in range(BG_W):
-            dp[x, y] = rgba((30, 30, 38) if ((x // 2) + (y // 2)) % 2 else (24, 24, 32))
+            dp[x, y] = rgba((27, 25, 42) if ((x // 2) + (y // 2)) % 2 else (22, 20, 35))
     hline(db, 0, BG_W - 1, 0, OUT)
-    hline(db, 0, BG_W - 1, 1, (86, 86, 104))
-    hline(db, 0, BG_W - 1, 2, (54, 54, 66))
+    hline(db, 0, BG_W - 1, 1, (70, 58, 104))
+    hline(db, 0, BG_W - 1, 2, (40, 34, 62))
     save(db, "hud/dash_bg.png")
 
-    # Pedały.
-    def ribbed_plate(w, h, pressed):
-        img = new(w, h)
-        metal = [(214, 218, 230), (168, 172, 188), (120, 124, 140)]
-        if pressed:
-            metal = [lerp(m, OUT, 0.25) for m in metal]
-        rect(img, 1, 1, w - 2, h - 2, metal[1])
-        hline(img, 1, w - 2, 1, metal[0])
-        vline(img, 1, 1, h - 2, metal[0])
-        hline(img, 1, w - 2, h - 2, metal[2])
-        vline(img, w - 2, 1, h - 2, metal[2])
-        rubber = (30, 30, 36) if not pressed else (22, 22, 28)
-        for y in range(5, h - 5, 5):
-            rect(img, 4, y, w - 5, y + 2, rubber)
-            hline(img, 4, w - 5, y, (64, 64, 74) if not pressed else (48, 48, 56))
-        for (cx, cy) in ((3, 2), (w - 4, 2), (3, h - 3), (w - 4, h - 3)):
-            put(img, cx, cy, metal[2])
-        return outline(img)
+    # Pedały: sprzęgło i hamulec na ramieniu, gaz z zawiasem u dołu (dłuższy, otwory okrągłe).
+    pedals = {"clutch": (36, 56, 6, 6, "h"), "brake": (36, 56, 6, 6, "h"), "gas": (38, 62, 0, 8, "o")}
+    for name, (w, ph, arm, sink, slots) in pedals.items():
+        save(dash_pedal(w, ph, arm, False, sink, slots), f"hud/pedal_{name}.png")
+        save(dash_pedal(w, ph, arm, True, sink, slots), f"hud/pedal_{name}_down.png")
+        layout[f"pedal_{name}"] = {"size": [w, ph + arm], "sink": sink}
 
-    for name, (w, h) in {"gas": (34, 64), "brake": (48, 40), "clutch": (40, 40)}.items():
-        save(ribbed_plate(w, h, False), f"hud/pedal_{name}.png")
-        pr = ribbed_plate(w, h - 6, True)
-        full = new(w + 2, h + 2)
-        full.alpha_composite(pr, (0, 6))
-        save(full, f"hud/pedal_{name}_down.png")
+    # Przyciski zmiany biegów.
+    for up, nm in ((True, "up"), (False, "down")):
+        save(dash_shift_button(up, False), f"hud/shift_{nm}.png")
+        save(dash_shift_button(up, True), f"hud/shift_{nm}_down.png")
 
-    # Łopatki zmiany biegów 40x44.
-    def paddle(sign, pressed):
-        img = new(42, 46)
-        if sign == "-":
-            poly = [(6, 2), (36, 6), (38, 40), (2, 42), (1, 20)]
-        else:
-            poly = [(34, 2), (4, 6), (2, 40), (38, 42), (39, 20)]
-        m = Image.new("L", img.size, 0)
-        ImageDraw.Draw(m).polygon(poly, fill=255)
-        mp = m.load()
-        p = img.load()
-        for y in range(img.height):
-            for x in range(img.width):
-                if mp[x, y]:
-                    cf = (44, 44, 54) if ((x // 2) + (y // 2)) % 2 else (30, 30, 38)
-                    if pressed:
-                        cf = lerp(cf, (120, 120, 140), 0.35)
-                    p[x, y] = rgba(cf)
-                    if y > 0 and not mp[x, y - 1]:
-                        p[x, y] = rgba(ORANGE if pressed else (150, 150, 170))
-                    elif y + 1 < img.height and not mp[x, y + 1]:
-                        p[x, y] = rgba((18, 18, 24))
-        col = YELLOW if pressed else WHITE
-        cx, cy = 20, 22
-        rect(img, cx - 7, cy - 2, cx + 6, cy + 1, OUT)
-        rect(img, cx - 6, cy - 1, cx + 5, cy, col)
-        if sign == "+":
-            rect(img, cx - 2, cy - 7, cx + 1, cy + 6, OUT)
-            rect(img, cx - 1, cy - 6, cx, cy + 5, col)
-            rect(img, cx - 6, cy - 1, cx + 5, cy, col)
-        return outline(img)
+    # Lewarek: kulisy dla 6, 7 i 8 biegów i gałka.
+    for g in (6, 7, 8):
+        save(dash_shifter_plate(g), f"hud/shifter_{g}.png")
+    save(dash_knob(), "hud/shifter_knob.png")
+    layout["shifter"] = dict(SHIFTER)
 
-    for sign, nm in (("-", "minus"), ("+", "plus")):
-        save(paddle(sign, False), f"hud/paddle_{nm}.png")
-        save(paddle(sign, True), f"hud/paddle_{nm}_down.png")
+    # Stoper nakładki wyścigu 72x16.
+    lt = new(72, 16)
+    rect(lt, 0, 0, 71, 15, OUT)
+    rect(lt, 1, 1, 70, 14, (70, 70, 84))
+    hline(lt, 1, 70, 1, (110, 110, 128))
+    rect(lt, 3, 3, 68, 12, OUT)
+    rect(lt, 4, 4, 67, 11, (22, 40, 34))
+    for y in range(4, 12, 2):
+        hline(lt, 4, 67, y, (26, 46, 38))
+    for (cx_, cy_) in ((0, 0), (71, 0), (0, 15), (71, 15)):
+        lt.putpixel((cx_, cy_), T)
+    save(lt, "hud/lcd_timer.png")
 
     # Paski (temperatura opon, postęp): ramka 104x10 + wypełnienia o tym samym rozmiarze.
     bu = new(104, 10)
@@ -2036,7 +2167,7 @@ def gen_hud():
     rect(bu, 2, 2, 101, 7, (16, 16, 24))
     save(bu, "hud/bar_under.png")
 
-    def bar_fill(cols, banded=True):
+    def bar_fill(cols):
         b = new(104, 10)
         for x in range(2, 102):
             t = (x - 2) / 99
@@ -2054,12 +2185,7 @@ def gen_hud():
     save(bar_fill([(40, 200, 90), (80, 240, 120)]), "hud/bar_fill_green.png")
     save(bar_fill([(200, 30, 40), (255, 80, 70)]), "hud/bar_fill_red.png")
 
-    save_json({
-        "tacho": {"size": 72, "redzone_radius": [27, 30], "needle": "needle_tacho", "needle_pivot": [2, 28],
-                  "angle_min_deg": 225, "angle_max_deg": -45, "max_value": 10000},
-        "speedo_kmh": {"size": 64, "needle": "needle_speedo", "needle_pivot": [2, 22], "max_value": 300},
-        "speedo_mph": {"size": 64, "needle": "needle_speedo", "needle_pivot": [2, 22], "max_value": 200},
-    }, "hud/gauges.json")
+    save_json(layout, "hud/dash.json")
 
 
 # ---------------------------------------------------------------------------

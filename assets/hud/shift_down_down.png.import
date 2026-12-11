@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqbtrjoctiku5"
-path="res://.godot/imported/ind_engine.png-6a0691bde743da36081456a45a92d26d.ctex"
+uid="uid://dk0a1jsue314r"
+path="res://.godot/imported/shift_down_down.png-cfe8250f6a6ca43a133ff0661f2bead0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/ind_engine.png"
-dest_files=["res://.godot/imported/ind_engine.png-6a0691bde743da36081456a45a92d26d.ctex"]
+source_file="res://assets/hud/shift_down_down.png"
+dest_files=["res://.godot/imported/shift_down_down.png-cfe8250f6a6ca43a133ff0661f2bead0.ctex"]
 
 [params]
 

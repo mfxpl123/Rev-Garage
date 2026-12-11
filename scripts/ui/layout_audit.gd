@@ -48,7 +48,8 @@ static func issues(root: Window, safe: Rect2, touch_min := 0.0) -> PackedStringA
 
 
 ## Widoczne przyciski i pedały: [{"path", "text", "rect" (piksele widoku, przycięty do listy
-## przewijanej), "full" (cały), "button", "icon_only", "disabled", "layer"}].
+## przewijanej), "full" (cały), "hit" (obszar dotyku pedału albo przycisku deski, inaczej "full"),
+## "button", "icon_only", "disabled", "layer"}].
 ## Przykryte oknem (np. przyciski ekranu pod pauzą) też są na liście; "layer" mówi, na jakiej
 ## warstwie leżą (ścieżka węzła top_level albo CanvasLayer, "" = ekran).
 static func touch_targets(root: Window) -> Array:
@@ -66,6 +67,7 @@ static func touch_targets(root: Window) -> Array:
 			"text": str(c.text).replace("\n", " ") if c is Button else "",
 			"rect": r,
 			"full": c.get_global_rect(),
+			"hit": hit_rect(c),
 			"button": c is BaseButton,
 			"icon_only": c is TextureButton or (c is Button and c.text == ""),
 			"disabled": c is BaseButton and c.disabled,
@@ -74,14 +76,32 @@ static func touch_targets(root: Window) -> Array:
 	return out
 
 
+## Obszar dotyku w pikselach widoku: dla [TouchPad] jego hit_rect, dla reszty cała kontrolka.
+static func hit_rect(c: Control) -> Rect2:
+	if c is TouchPad:
+		var parent := c.get_parent() as CanvasItem
+		var xf := parent.get_global_transform() if parent else Transform2D.IDENTITY
+		return xf * (c as TouchPad).hit_rect
+	return c.get_global_rect()
+
+
 static func is_touch_target(c: Control) -> bool:
 	return c is BaseButton or c is TouchPad
 
 
 ## Przycisk niższy niż [param touch_min] (a bez napisu także węższy): opis rozmiaru, inaczej "".
-## Liczy się cały przycisk, także część schowana w liście przewijanej.
+## Liczy się cały przycisk, także część schowana w liście przewijanej. Pedały i przyciski deski
+## ([TouchPad]) mierzy się obszarem dotyku (hit_rect), w obu wymiarach.
 static func too_small(c: Control, touch_min: float) -> String:
-	if touch_min <= 0.0 or not c is BaseButton or c.has_meta(&"no_touch_min"):
+	if touch_min <= 0.0 or c.has_meta(&"no_touch_min"):
+		return ""
+	if c is TouchPad:
+		var hit: Vector2 = c.hit_rect.size * c.get_global_transform().get_scale()
+		if hit.x < touch_min - 0.5 or hit.y < touch_min - 0.5:
+			return "obszar dotyku %dx%d px, potrzeba %dx%d px" % [roundi(hit.x), roundi(hit.y),
+				roundi(touch_min), roundi(touch_min)]
+		return ""
+	if not c is BaseButton:
 		return ""
 	var sz := c.get_global_rect().size
 	var icon_only: bool = c is TextureButton or (c is Button and c.text == "")

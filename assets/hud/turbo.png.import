@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://s5726ep4jadx"
-path="res://.godot/imported/paddle_minus.png-74fb7d6d76e0fb911159ea7aa6e5e806.ctex"
+uid="uid://bvwcvwq3c3lex"
+path="res://.godot/imported/turbo.png-165a1592aeb8bf7c3a7b388087d6d849.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/paddle_minus.png"
-dest_files=["res://.godot/imported/paddle_minus.png-74fb7d6d76e0fb911159ea7aa6e5e806.ctex"]
+source_file="res://assets/hud/turbo.png"
+dest_files=["res://.godot/imported/turbo.png-165a1592aeb8bf7c3a7b388087d6d849.ctex"]
 
 [params]
 

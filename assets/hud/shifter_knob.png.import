@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bf8up1g5hkcv5"
-path="res://.godot/imported/ind_warning.png-a5525963bf64154f961ade9b2c781fd3.ctex"
+uid="uid://5q2rphqc2bte"
+path="res://.godot/imported/shifter_knob.png-5502aac6f8475c9146d9cd26b523ffb7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/ind_warning.png"
-dest_files=["res://.godot/imported/ind_warning.png-a5525963bf64154f961ade9b2c781fd3.ctex"]
+source_file="res://assets/hud/shifter_knob.png"
+dest_files=["res://.godot/imported/shifter_knob.png-5502aac6f8475c9146d9cd26b523ffb7.ctex"]
 
 [params]
 

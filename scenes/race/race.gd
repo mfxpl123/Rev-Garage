@@ -105,7 +105,7 @@ func _setup_race() -> void:
 		str(spec["drive"]), str(rival.car.spec["drive"]))
 	_launch_window = CarPhysics.launch_window(spec)
 	dash.set_tacho_zones(player.redline_rpm, Vector2(_launch_window.y, _launch_window.z))
-	dash.falstart = false
+	dash.set_car(player)
 	hud.setup(rival.nick, level, "DRAG 1/4 MILI")
 	hud.show_hint(_prep_hint())
 	hud.set_tree_visible(false)
@@ -120,7 +120,7 @@ func _prep_hint() -> String:
 		"1. GAZ + HAMULEC: burnout, nagrzej opony (pasek OPONY na zielono)",
 		"2. Wciśnij i trzymaj SPRZĘGŁO: podjazd do startu",
 		"3. Trzymaj obroty w zielonym polu i puść SPRZĘGŁO na zielonym",
-		"4. Zmieniaj bieg łopatką + przy zapalonych diodach",
+		"4. Gdy diody nad obrotomierzem migają: BIEG +",
 	]
 	if not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")):
 		lines.append("Klawiatura: ↑ gaz, ↓ hamulec, spacja sprzęgło, → ← biegi, Esc pauza")
@@ -242,7 +242,6 @@ func _launch_player() -> void:
 	_spin_time = 0.0
 	if _clock < _green_at:
 		_falstart = true
-		dash.falstart = true
 		hud.show_message("FALSTART!", RED, 2.0)
 		hud.set_sub("Sprzęgło puszczone przed zielonym", RED, false, 3.0)
 		_vibrate(250)
@@ -420,6 +419,8 @@ func _update_view(delta: float) -> void:
 	dash.update_car(player, player.optimal_shift_rpm(player.gear), delta)
 	hud.set_progress(player.distance / RACE_DISTANCE, rival.car.distance / RACE_DISTANCE)
 	hud.set_temp(player.tire_temp)
+	var racing := _clock >= _green_at and phase != Phase.FINISHED
+	hud.set_gap(rival.car.distance - player.distance, racing)
 	if _player_finish < INF:
 		hud.set_timer(_player_finish - _green_at)
 	elif _green_at < INF:

@@ -183,6 +183,12 @@ async function check(page, scn, shot, opts = {}) {
 						fail(scn, shot, `przycisk za mały do dotyku: ${t.text || t.path} ${w.toFixed(1)}x${h.toFixed(1)} px CSS`);
 				}
 				if (low < Infinity) opts.lowest = low;
+				// Pedały i przyciski deski: obszar dotyku (hit) co najmniej 44 px CSS w obu wymiarach.
+				for (const t of s.targets.filter((x) => x.pad && x.hit)) {
+					const [w, h] = [t.hit[2] / p.dpr, t.hit[3] / p.dpr];
+					if (w < 43.5 || h < 43.5)
+						fail(scn, shot, `obszar dotyku za mały: ${t.path} ${w.toFixed(1)}x${h.toFixed(1)} px CSS`);
+				}
 			}
 		}
 	}
@@ -258,6 +264,29 @@ async function run(browsers, scn, base) {
 	await page.keyboard.down('ArrowDown');
 	s = await check(page, scn.name, 'wyscig', { wait: 1200 });
 	await page.keyboard.up('ArrowDown');
+	await page.keyboard.up('ArrowUp');
+	// Jazda: sprzęgło (podjazd i choinka), gaz, start na zielonym, zmiany biegów z klawiatury.
+	await page.keyboard.down('Space');
+	await waitFor(page, (x) => x.race && x.race.phase >= 3, 'odliczanie', 10000);
+	await page.keyboard.down('ArrowUp');
+	await waitFor(page, (x) => x.race && x.race.phase >= 4, 'zielone', 5000);
+	await page.keyboard.up('Space');
+	// BIEG + przy obrotach zmiany biegu (jak diody nad obrotomierzem), do 3. biegu;
+	// zrzut w trakcie jazdy, gdy na 3. biegu zapalają się diody (4. bieg to już okolice mety).
+	for (let g = 1; g < 3; g++) {
+		// Obroty z prędkości kół (jak boty): przy starcie silnik jest na odcięciu, zanim auto
+		// ruszy. BIEG + w trakcie zmiany biegu nic nie robi.
+		await waitFor(page, (x) => x.race && x.race.gear >= g && !x.race.shifting && x.race.drive_rpm >= x.race.shift_rpm - 150, `obroty na ${g}. biegu`, 15000);
+		await page.keyboard.press('ArrowRight');
+		await waitFor(page, (x) => x.race && x.race.gear > g, `bieg ${g + 1}`, 5000);
+	}
+	// Obroty silnika tuż po zmianie biegu jeszcze opadają, więc też obroty z prędkości kół.
+	const leds = (x) => x.race && x.race.gear >= 3 && !x.race.shifting && x.race.kmh > 60
+		&& Math.min(x.race.rpm, x.race.drive_rpm) >= x.race.shift_rpm - 1000;
+	await waitFor(page, leds, 'diody na 3. biegu', 15000);
+	s = await check(page, scn.name, 'jazda', { wait: 0 });
+	if (s && !(s.race && s.race.phase === 4 && s.race.gear >= 3 && s.race.kmh > 60))
+		fail(scn.name, 'jazda', `auto nie jedzie: ${JSON.stringify(s.race)}`);
 	await page.keyboard.up('ArrowUp');
 	await tap(page, touch, s, (t) => /PauseButton$/.test(t.path), 'pauza');
 	await waitFor(page, (x) => x.targets.some((t) => /WZNÓW/.test(t.text)), 'okno pauzy');

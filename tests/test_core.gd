@@ -631,15 +631,64 @@ func _test_rivals() -> void:
 func _test_dashboard_touch() -> void:
 	var dash := Dashboard.new()
 	root.add_child(dash)
-	dash.position = Vector2(0, 198)
-	dash.size = Vector2(480, 72)
+	dash.position = Vector2(0, 270 - Dashboard.HEIGHT)
+	dash.size = Vector2(480, Dashboard.HEIGHT)
 	await process_frame
 	for pad in Dashboard.PAD_NAMES:
 		var r: Control = dash.pads[pad]
 		_check(dash.pad_at(r.get_global_rect().get_center()) == pad, "dotyk trafia w: %s" % pad)
+		var hit: Rect2 = r.hit_rect
+		_check(hit.size.x >= 44.0 and hit.size.y >= 44.0, "obszar dotyku %s co najmniej 44x44 px" % pad)
+	var up: Control = dash.pads["up"]
+	var down: Control = dash.pads["down"]
+	var clutch: Control = dash.pads["clutch"]
+	_check(up.get_global_rect().end.y <= dash.global_position.y and up.global_position.x < down.global_position.x
+		and absf(up.get_global_rect().get_center().x - clutch.get_global_rect().get_center().x) < 2.0,
+		"▲ nad sprzęgłem, ▼ obok, oba nad deską")
 	_check(dash.pad_at(dash.tacho.get_global_rect().get_center()) == "", "obrotomierz nie jest przyciskiem")
-	_check(dash.pad_at(Vector2(470, 160)) == "gas", "gaz: obszar dotyku nad deską")
-	_check(dash.pad_at(Vector2(170, 150)) == "up", "łopatka +: obszar dotyku nad deską")
+	_check(dash.pad_at(dash.speedo.get_global_rect().get_center()) == "", "prędkościomierz nie jest przyciskiem")
+	_check(absf(dash.speedo.get_global_rect().get_center().x - 240.0) <= 1.0, "prędkościomierz na środku ekranu")
+	_check(dash.tacho.get_global_rect().end.x <= dash.speedo.global_position.x, "obrotomierz z lewej")
+	_check(dash.pad_at(Vector2(470, dash.global_position.y - 40)) == "gas", "gaz: obszar dotyku nad deską")
+	_check(dash.pad_at(Vector2(4, 269)) == "clutch" and dash.pad_at(Vector2(476, 269)) == "gas",
+		"skrajne pedały do krawędzi ekranu")
+
+	# Diody: kolejno do optymalnego momentu, potem migają; na najwyższym biegu nie migają.
+	_check(Dashboard.led_state(0, 5000.0, 7000.0, true, true) == "off", "dioda: za niskie obroty")
+	_check(Dashboard.led_state(0, 5500.0, 7000.0, true, true) == "green", "dioda zielona")
+	_check(Dashboard.led_state(4, 6300.0, 7000.0, true, true) == "yellow", "dioda żółta")
+	_check(Dashboard.led_state(7, 6850.0, 7000.0, true, true) == "red", "dioda czerwona przed zmianą")
+	_check(Dashboard.led_state(0, 7100.0, 7000.0, false, true) == "off"
+		and Dashboard.led_state(0, 7100.0, 7000.0, true, true) == "green", "diody migają przy zmianie")
+	_check(Dashboard.led_state(0, 7100.0, 7000.0, false, false) == "green", "najwyższy bieg: bez migania")
+	_check(Dashboard.gear_text(0) == "N" and Dashboard.gear_text(3) == "3", "bieg w okienku")
+
+	# Turbo: tylko auta z doładowaniem; lewarek jedzie przy zmianie biegu.
+	var hayate := CarPhysics.new(CarDB.build_spec("hayate_epr"))
+	dash.set_car(hayate)
+	_check(not dash.turbo.is_visible_in_tree(), "Hayate bez turbo: bez wskaźnika")
+	var knob_start: Vector2 = dash._knob.position
+	hayate.gear = 2
+	dash.update_car(hayate, 7000.0, 0.05)
+	for i in 12:
+		await process_frame
+	_check(dash._knob.position.y > knob_start.y + 20.0, "gałka lewarka zjeżdża na 2 bieg")
+	dash.set_car(CarPhysics.new(CarDB.build_spec("hayate_epr", {"turbo": 1})))
+	_check(dash.turbo.is_visible_in_tree(), "Hayate z częścią turbo: wskaźnik widoczny")
+	var k140 := CarPhysics.new(CarDB.build_spec("kessler_k140"))
+	dash.set_car(k140)
+	_check(dash.turbo.is_visible_in_tree(), "Kessler K140: seryjne turbo")
+	k140.rpm = 5000.0
+	k140.throttle = 1.0
+	for i in 60:
+		dash.update_car(k140, 6500.0, 1.0 / 30.0)
+	_check(absf(dash.boost - 0.9) < 0.05 and dash.turbo.value > 0.8, "doładowanie rośnie do 0,9 bar")
+	k140.throttle = 0.0
+	for i in 15:
+		dash.update_car(k140, 6500.0, 1.0 / 30.0)
+	_check(dash.boost < 0.1, "bez gazu doładowanie spada")
+	_check(dash.turbo.get_global_rect().position.x >= dash.speedo.get_global_rect().end.x
+		and dash.turbo.get_global_rect().end.x <= dash._shifter.global_position.x, "turbo między prędkościomierzem a lewarkiem")
 	dash.queue_free()
 
 
@@ -772,6 +821,15 @@ func _test_parts(gs: Node) -> void:
 	# Efekty części.
 	var base := CarDB.build_spec("hayate_epr")
 	_check(CarDB.build_spec("hayate_epr", {}) == base and PartsDB.apply(base, {}) == base, "bez części: dane seryjne")
+	_check(CarDB.turbo_bar(base) == 0.0 and CarDB.turbo_bar(CarDB.build_spec("kessler_k140")) > 0.0,
+		"turbo seryjnie tylko w Kessler K140")
+	var t1 := CarDB.build_spec("hayate_epr", {"turbo": 1})
+	var t5k := CarDB.build_spec("kessler_k140", {"turbo": 5})
+	_check(is_equal_approx(CarDB.turbo_bar(t1), PartsDB.TURBO_BAR_BASE + PartsDB.TURBO_BAR_STEP)
+		and CarDB.turbo_bar(t5k) > CarDB.turbo_bar(CarDB.build_spec("kessler_k140")) and CarDB.turbo_bar(t5k) <= 2.0,
+		"część turbo: doładowanie na wskaźniku do 2 bar")
+	_check(CarDB.boost_target(t1, 1000.0, 1.0) == 0.0 and CarDB.boost_target(t1, 5000.0, 0.0) == 0.0
+		and is_equal_approx(CarDB.boost_target(t1, 5000.0, 1.0), CarDB.turbo_bar(t1)), "doładowanie od obrotów i gazu")
 	var turbo := CarDB.build_spec("hayate_epr", {"turbo": 5})
 	_check(CarDB.torque_at(turbo, 5000.0) > CarDB.torque_at(base, 5000.0) * 1.2
 		and CarDB.torque_at(turbo, 1200.0) < CarDB.torque_at(base, 1200.0) * 1.05, "turbo: moment od średnich obrotów")

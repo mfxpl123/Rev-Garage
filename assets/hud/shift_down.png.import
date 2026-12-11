@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8pdb0oille5i"
-path="res://.godot/imported/lcd_speed.png-25805be21c5684b008b1bc38e52e013a.ctex"
+uid="uid://dpece0vyfqf4m"
+path="res://.godot/imported/shift_down.png-c71d6b83b00eed34fae5bbf4de05e0ab.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/lcd_speed.png"
-dest_files=["res://.godot/imported/lcd_speed.png-25805be21c5684b008b1bc38e52e013a.ctex"]
+source_file="res://assets/hud/shift_down.png"
+dest_files=["res://.godot/imported/shift_down.png-c71d6b83b00eed34fae5bbf4de05e0ab.ctex"]
 
 [params]
 

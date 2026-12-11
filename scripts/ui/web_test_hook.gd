@@ -3,8 +3,8 @@ extends Node
 ## Web, gdy adres strony ma ?rgtest; zwykły gracz go nie uruchamia.
 ##
 ## Co 0,2 s zapisuje w window.rgTestState (JSON): scenę, rozmiar okna i widoku, skalę, wcięcia,
-## przyciski i pedały z prostokątami w pikselach canvasu (test klika w nie jak gracz) oraz wynik
-## audytu układu (LayoutAudit) dla bieżącego ekranu.
+## przyciski i pedały z prostokątami w pikselach canvasu (test klika w nie jak gracz; pedały także
+## z obszarem dotyku), stan wyścigu (faza, bieg, prędkość) oraz wynik audytu układu (LayoutAudit).
 
 const INTERVAL := 0.2
 
@@ -29,11 +29,22 @@ func _process(delta: float) -> void:
 	for t in LayoutAudit.touch_targets(root):
 		var r: Rect2 = to_window * t.rect
 		var full: Rect2 = to_window * t.full
+		var hit: Rect2 = to_window * t.hit
 		targets.append({"path": t.path, "text": t.text, "disabled": t.disabled, "layer": t.layer,
-			"button": t.button, "icon_only": t.icon_only,
-			"rect": [r.position.x, r.position.y, r.size.x, r.size.y], "size": [full.size.x, full.size.y]})
+			"button": t.button, "icon_only": t.icon_only, "pad": not t.button,
+			"rect": [r.position.x, r.position.y, r.size.x, r.size.y], "size": [full.size.x, full.size.y],
+			"hit": [hit.position.x, hit.position.y, hit.size.x, hit.size.y]})
 	var scene := get_tree().current_scene
 	var view := root.get_visible_rect().size
+	# Wyścig: faza (race.gd Phase), bieg, prędkość, obroty silnika i z prędkości kół
+	# (drive_rpm, według nich zmieniają biegi boty), obroty zmiany biegu (jak diody na desce)
+	# i trwająca zmiana biegu — test prowadzi auto klawiaturą.
+	var race := {}
+	if scene and scene.get("player") is CarPhysics:
+		var p: CarPhysics = scene.get("player")
+		race = {"phase": int(scene.get("phase")), "gear": p.gear, "kmh": p.speed * 3.6,
+			"rpm": p.rpm, "drive_rpm": p.drive_rpm(), "shift_rpm": p.optimal_shift_rpm(p.gear),
+			"shifting": p.shift_timer > 0.0}
 	var ins: Vector4 = scaler.insets
 	var state := {
 		"scene": scene.scene_file_path if scene else "",
@@ -44,6 +55,7 @@ func _process(delta: float) -> void:
 		"touch_min": scaler.touch_min,
 		"paused": get_tree().paused,
 		"targets": targets,
+		"race": race,
 		"issues": Array(LayoutAudit.issues(root, scaler.ui_rect(), scaler.touch_min)),
 		"frame": Engine.get_process_frames(),
 	}

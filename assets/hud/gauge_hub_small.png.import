@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2ctdwxt4dc42"
-path="res://.godot/imported/paddle_plus_down.png-7e47e2fb25f1d51e7505256ccfe5a762.ctex"
+uid="uid://d2pnoi6jt41hg"
+path="res://.godot/imported/gauge_hub_small.png-5c17e0bc8f11677a775e78cd42ae05fa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/paddle_plus_down.png"
-dest_files=["res://.godot/imported/paddle_plus_down.png-7e47e2fb25f1d51e7505256ccfe5a762.ctex"]
+source_file="res://assets/hud/gauge_hub_small.png"
+dest_files=["res://.godot/imported/gauge_hub_small.png-5c17e0bc8f11677a775e78cd42ae05fa.ctex"]
 
 [params]
 

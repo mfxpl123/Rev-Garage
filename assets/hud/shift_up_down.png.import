@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cl2m3nanan3h0"
-path="res://.godot/imported/ind_tire.png-0871d35dfb6a882c2f1b2942bb81050c.ctex"
+uid="uid://dn2ss8mw8unna"
+path="res://.godot/imported/shift_up_down.png-8334a9789ca9a5a64e5ae1386f0e0e52.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/ind_tire.png"
-dest_files=["res://.godot/imported/ind_tire.png-0871d35dfb6a882c2f1b2942bb81050c.ctex"]
+source_file="res://assets/hud/shift_up_down.png"
+dest_files=["res://.godot/imported/shift_up_down.png-8334a9789ca9a5a64e5ae1386f0e0e52.ctex"]
 
 [params]
 

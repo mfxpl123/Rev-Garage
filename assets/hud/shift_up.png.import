@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjbch1fisi3vb"
-path="res://.godot/imported/ind_shift.png-6af1c3a0ba3555272ccf43439aa71365.ctex"
+uid="uid://cfyeev5hav3vl"
+path="res://.godot/imported/shift_up.png-8835eb63a0039530dc62bd392f12c067.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/ind_shift.png"
-dest_files=["res://.godot/imported/ind_shift.png-6af1c3a0ba3555272ccf43439aa71365.ctex"]
+source_file="res://assets/hud/shift_up.png"
+dest_files=["res://.godot/imported/shift_up.png-8835eb63a0039530dc62bd392f12c067.ctex"]
 
 [params]
 
