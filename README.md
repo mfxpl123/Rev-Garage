@@ -3,7 +3,9 @@
 Gra mobilna na Androida: retro wyścigi drag w nocnym mieście. Pixel art z widokiem z boku,
 grube czarne obrysy, mocne kolory. Silnik **Godot 4** (GDScript), cały interfejs po polsku.
 
-Wszystkie grafiki są oryginalne i powstają ze skryptu `tools/generate_sprites.py`.
+Grafiki gry są oryginalne i powstają ze skryptu `tools/generate_sprites.py`. Wyjątek to
+kupione grafiki na licencji w `assets/licensed/`: nie mogą trafić do żadnego publicznego
+miejsca (patrz „Kupione grafiki”), dlatego repozytorium jest prywatne.
 Auta i marki są fikcyjne (Hayate EP-R, Kessler K140, Falke R9 RS); nazwy i opisy aut są
 w jednym pliku: `config/cars.json`.
 
@@ -238,8 +240,9 @@ ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
 config/cars.json         nazwy i opisy aut (jedyne miejsce z nazwami aut)
 tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu, zrzuty do docs/
 tests/                   testy logiki
+assets/licensed/         kupione grafiki na licencji (tylko w prywatnym repozytorium, patrz niżej)
 export_presets.cfg       preset eksportu Web
-.github/workflows/       budowanie wersji Web i publikacja na GitHub Pages
+.github/workflows/       budowanie wersji Web i publikacja na Cloudflare Pages
 ```
 
 ### Autoloady
@@ -311,7 +314,7 @@ Preset eksportu **Web** (`export_presets.cfg`):
 
 - renderer **Compatibility** (WebGL 2 — działa w Safari na iOS 15+),
 - eksport **jednowątkowy** (`variant/thread_support=false`) — nie wymaga `SharedArrayBuffer`
-  ani nagłówków COOP/COEP, więc działa na zwykłym hostingu, w tym GitHub Pages,
+  ani nagłówków COOP/COEP, więc działa na zwykłym hostingu statycznym (Cloudflare Pages),
 - sterowanie **dotykiem** z obsługą wielu palców (pedały i łopatki),
 - dodatki dla iPhone'a w `html/head_include`: blokada zoomu i przewijania strony, tryb
   pełnoekranowy po *Udostępnij → Do ekranu początkowego*, plansza „Obróć telefon poziomo”
@@ -327,15 +330,50 @@ godot --headless --path . --export-release "Web" build/web/index.html
 python3 -m http.server 8000 --directory build/web    # http://localhost:8000
 ```
 
-### GitHub Pages (automatycznie)
+### Cloudflare Pages (automatycznie)
 
 Workflow `.github/workflows/web.yml` po **każdym pushu** (na dowolną gałąź): pobiera
 Godota 4.7.2 i jednowątkowy szablon Web (z pamięcią podręczną), importuje zasoby, uruchamia
-testy logiki i eksportuje grę. Wersja z gałęzi **main** trafia na GitHub Pages:
-**https://mfxpl123.github.io/Rev-Garage/**.
+testy logiki i eksportuje grę. Wersja z gałęzi **main** trafia na **Cloudflare Pages**
+(projekt `rev-garage`; przy pierwszym wdrożeniu workflow sam zakłada projekt). Link do gry
+jest na górze tego pliku i w podsumowaniu każdego uruchomienia workflow (zakładka *Actions*).
 
-Jednorazowo w repozytorium: *Settings → Pages → Build and deployment → Source:*
-**GitHub Actions**. Na darmowym koncie GitHub Pages wymaga repozytorium publicznego.
+Workflow potrzebuje dwóch sekretów repozytorium (*Settings → Secrets and variables → Actions*):
+
+| Sekret | Co to jest |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | token API Cloudflare z jednym uprawnieniem: *Account → Cloudflare Pages → Edit* |
+| `CLOUDFLARE_ACCOUNT_ID` | identyfikator konta Cloudflare (*Account ID*) |
+
+Bez sekretów gra się buduje i testuje, ale nie trafia na Cloudflare (w *Actions* widać
+ostrzeżenie). Token wpisuje się tylko w GitHub Secrets: nie wklejaj go do plików, czatu
+ani commitów. Workflow publikuje wyłącznie pliki `index.*` z eksportu; inne pliki w `build/web`
+zatrzymują publikację.
+
+Na czas przenosin gra trafia też na GitHub Pages (https://mfxpl123.github.io/Rev-Garage/);
+ta publikacja zostanie wyłączona po sprawdzeniu wersji na Cloudflare.
+
+## Kupione grafiki (`assets/licensed/`)
+
+Do folderu `assets/licensed/` trafiają kupione grafiki, których licencja zabrania publicznego
+udostępniania surowych plików. Zasady:
+
+- **Grafiki z `assets/licensed/` nie mogą trafić do żadnego publicznego miejsca**: publicznego
+  repozytorium ani forka, gista, zgłoszenia (issue) czy komentarza, czatu, forum, artefaktu,
+  strony internetowej (także jako osobne pliki obok gry), paczki z zasobami.
+- Repozytorium musi być **prywatne**, dopóki w `assets/licensed/` są kupione pliki.
+  Zmiana na publiczne wymaga najpierw usunięcia ich także z historii gita.
+- W grze (wersja Web, APK) grafiki są tylko wewnątrz spakowanego pliku gry (`index.pck`).
+  Taki plik da się rozpakować, więc licencja musi pozwalać na użycie grafik w opublikowanej grze
+  (zwykle pozwala; zabrania rozpowszechniania samych plików).
+- W `assets/licensed/` trzymaj tylko pliki używane w grze: eksport Web dołącza do gry wszystkie
+  zasoby projektu. Całe paczki, pliki źródłowe (np. PSD) i nieużywane grafiki odkładaj do
+  `assets/licensed/zrodla/`: ten folder ma plik `.gdignore`, więc Godot go pomija i nic z niego
+  nie trafia do gry.
+- Każdą paczkę wpisz do spisu w `assets/licensed/README.md` (skąd, licencja, data zakupu).
+- Generator (`tools/generate_sprites.py`) nie tworzy ani nie zmienia kupionych grafik.
+- Workflow zatrzymuje build, jeśli repozytorium jest publiczne, a w `assets/licensed/` leżą
+  kupione pliki (ostatnia linia obrony, gdy ktoś zmieni widoczność repozytorium).
 
 ## Budowanie APK
 

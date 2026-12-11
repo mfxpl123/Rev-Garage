@@ -6,6 +6,9 @@ Niżej jest stan prac, wprowadzone poprawki i ustalenia techniczne.
 
 Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs po polsku.
 
+**Ważne:** grafiki z `assets/licensed/` (kupione, na licencji) nie mogą trafić do żadnego
+publicznego miejsca. Repozytorium jest przez to prywatne. Zasady: „Kupione grafiki” w ustaleniach technicznych.
+
 ## Zasady pracy
 
 - Pracuj etapami (lista niżej). Zrób TYLKO etap, o który poprosi użytkownik.
@@ -22,12 +25,15 @@ Gra mobilna na Androida „Rev Garage” w Godot 4.x (GDScript). Cały interfejs
   - przyciski jak ciemnoszare klocki z pikselowym cieniem.
 - Rozdzielczość bazowa 480x270, poziomo, skalowanie całkowite, filtr Nearest.
 - Wszystkie grafiki ORYGINALNE.
+  - Wyjątek (decyzja użytkownika): kupione grafiki na licencji w `assets/licensed/`
+    (zasady w „Kupione grafiki”).
   - Nie kopiuj grafik, nazw, logo ani układu z istniejących gier.
   - Żadnych prawdziwych marek aut: tylko fikcyjne modele (obecnie „Hayate EP-R”, „Kessler K140”, „Falke R9 RS”).
   - Auta mogą być wzorowane wyglądem i osiągami na prawdziwych, ale w kodzie, plikach i opisach
     nie piszemy prawdziwych marek ani modeli (także wzorów). Nazwy i opisy aut są tylko
     w `config/cars.json`.
-- Grafiki generuje skrypt Python + Pillow (`tools/generate_sprites.py`) do `assets/`:
+- Grafiki generuje skrypt Python + Pillow (`tools/generate_sprites.py`) do `assets/`
+  (poza kupionymi w `assets/licensed/`):
   - auta z boku (ok. 96x32 px, osobne koła do obracania, 4–6 kolorów lakieru);
   - tło miasta nocą (paralaksa);
   - tor drag z trybunami, opony-bandy;
@@ -462,7 +468,7 @@ na prawdziwych autach, ale nazwy są fikcyjne; prawdziwych marek i modeli nie pi
   - renderer Compatibility, eksport jednowątkowy (bez SharedArrayBuffer), sterowanie dotykiem;
   - nakładka „Obróć telefon poziomo” w pionie;
   - GitHub Actions (`.github/workflows/web.yml`) po każdym pushu buduje wersję Web, uruchamia
-    testy i publikuje na GitHub Pages: https://mfxpl123.github.io/Rev-Garage/
+    testy i publikuje grę; hosting przenoszony na Cloudflare Pages (sekcja niżej).
   - Autoload `PixelScaler` poszerza widok do proporcji ekranu, żeby skalowanie całkowite
     nie zostawiało czarnych pasów.
 
@@ -516,6 +522,33 @@ Zrzuty: `docs/zrzut_wyscig_4x3.png`, `docs/zrzut_pauza_4x3.png`, `docs/zrzut_wys
   na siebie przycisków. Także: zmiana okna z 20:9 na 4:3 w trakcie wyścigu i pauza po niej,
   monitor 1366x768 (okno 960x540).
 
+### Hosting wersji testowej: Cloudflare Pages i prywatne repozytorium (w toku)
+
+Repozytorium stanie się prywatne (kupione grafiki w `assets/licensed/`), a GitHub Pages
+na darmowym koncie wymaga repozytorium publicznego. Wersja testowa przenosi się na Cloudflare Pages.
+
+- **Workflow** `.github/workflows/web.yml` (job „Budowanie i publikacja wersji Web”):
+  - jak dotąd: Godot 4.7.2 + jednowątkowy szablon Web, import, testy, eksport do `build/web`;
+  - kontrola licencji: w publicznym repozytorium build się zatrzymuje, jeśli w `assets/licensed/`
+    są pliki inne niż `README.md` i `.gdignore`;
+  - kontrola publikacji: w `build/web` mogą być tylko pliki `index.*`;
+  - z gałęzi `main`: projekt `rev-garage` na Cloudflare Pages (zakładany przez API Cloudflare,
+    jeśli go nie ma; adres gry z pola `subdomain`), potem `wrangler pages deploy` przez
+    `cloudflare/wrangler-action@v4` (Node 22 z `actions/setup-node@v7`, Wrangler 4 wymaga Node ≥ 22);
+  - link do gry w logu kroku „Link do gry” i w podsumowaniu uruchomienia;
+  - sekrety: `CLOUDFLARE_API_TOKEN` (token z jednym uprawnieniem *Account → Cloudflare Pages → Edit*)
+    i `CLOUDFLARE_ACCOUNT_ID`. Bez nich krok Cloudflare jest pomijany z ostrzeżeniem.
+    Token wpisuje tylko użytkownik, w GitHub Secrets; nigdy nie prosić o niego w czacie.
+- **Kolejność przenosin** (ustalona z użytkownikiem):
+  1. workflow z Cloudflare (GitHub Pages działa równolegle) — zrobione;
+  2. użytkownik zakłada konto Cloudflare, token i sekrety; pierwsze wdrożenie, link do gry
+     w README i tutaj;
+  3. użytkownik potwierdza, że gra działa;
+  4. dopiero wtedy: wyłączenie publikacji na GitHub Pages (job `deploy` i strona Pages)
+     i informacja, że repozytorium można zmienić na prywatne.
+- Ta sesja nie ma dostępu sieciowego do `*.pages.dev`: adres i wynik wdrożenia czyta się
+  z logów GitHub Actions (API repozytorium), a działanie gry sprawdza użytkownik.
+
 ---
 
 ## Ustalenia techniczne
@@ -553,6 +586,27 @@ godot --headless --path . --export-release "Web" build/web/index.html
   `LockedButton` (wygląda na wyłączony, ale da się go kliknąć i pokazać komunikat),
   `SmallButton` (czcionka 12, np. pauza).
 - **Obracane sprite'y** (koła, wskazówki) mają parzyste rozmiary, żeby oś obrotu leżała na rogu piksela.
+
+### Kupione grafiki (`assets/licensed/`)
+
+- **Grafiki z `assets/licensed/` nie mogą trafić do żadnego publicznego miejsca.** Nie wolno ich
+  umieszczać (ani ich kopii, wycinków, arkuszy sprite'ów) w: publicznym repozytorium lub forku,
+  gistach, zgłoszeniach i komentarzach, artefaktach i stronach (także claude.ai), czatach,
+  forach, paczkach do pobrania, na stronie z grą jako osobne pliki. Nie wysyłaj ich też do
+  zewnętrznych usług (np. narzędzi online do grafiki).
+- Repozytorium musi zostać prywatne, dopóki są w nim kupione pliki; zmiana na publiczne wymaga
+  usunięcia ich także z historii gita. Workflow zatrzymuje build w publicznym repozytorium
+  z kupionymi plikami.
+- Do gry trafiają tylko wewnątrz `index.pck` (Web) albo APK. Eksport (`all_resources`) dołącza
+  wszystkie zasoby projektu, więc w `assets/licensed/` leżą tylko pliki używane w grze.
+  Całe paczki, pliki źródłowe i licencje (PDF/TXT) są w `assets/licensed/zrodla/`: ma `.gdignore`
+  (Godot go nie importuje) i jest w `exclude_filter` presetu Web. Sprawdzone: plik z `zrodla/`
+  nie trafia do `index.pck`.
+- Każda paczka ma wpis w spisie w `assets/licensed/README.md` (skąd, licencja, data zakupu, pliki).
+- Generator (`tools/generate_sprites.py`) nie tworzy ani nie zmienia tych plików; grafik
+  z `assets/licensed/` nie edytuje się w generatorze ani skryptami.
+- Zrzuty ekranu do `docs/` mogą pokazywać grę z tymi grafikami (to nie surowe pliki), ale
+  nie dodawaj do `docs/` podglądów samych kupionych grafik.
 
 ### Ekran
 
@@ -714,6 +768,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
 
 ### Git
 
-- Repozytorium: https://github.com/mfxpl123/Rev-Garage (gałąź `main`).
+- Repozytorium: https://github.com/mfxpl123/Rev-Garage (gałąź `main`); po przenosinach
+  hostingu prywatne.
 - Commity piszemy po polsku, jeden commit na etap lub poprawkę.
-- Każdy push uruchamia build Web i publikację na Pages.
+- Każdy push uruchamia build Web i testy; push na `main` publikuje grę na Cloudflare Pages
+  (na czas przenosin także na GitHub Pages).
