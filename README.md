@@ -235,13 +235,14 @@ scenes/common/           tło nocnego miasta (wielokrotnego użytku)
 scenes/ui/               pasek górny, żeton waluty
 scripts/autoload/        GameState, Economy, AdManager, AudioManager
 scripts/car/car_view.gd  auto z obracającymi się kołami
-scripts/ui/              warstwa paralaksy, wykres hamowni, okno potwierdzenia, logika elementów UI
+scripts/ui/              warstwa paralaksy, wykres hamowni, okno potwierdzenia, logika elementów UI, audyt układu
 ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
 config/cars.json         nazwy i opisy aut (jedyne miejsce z nazwami aut)
-tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu, zrzuty do docs/, cięcie eksportu Web dla Cloudflare
+tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu, zrzuty do docs/, cięcie eksportu Web dla Cloudflare, test układu w przeglądarkach
 tests/                   testy logiki
 assets/licensed/         kupione grafiki na licencji (tylko w prywatnym repozytorium, patrz niżej)
 export_presets.cfg       preset eksportu Web
+web/shell.html           szablon strony wersji Web (rozmiar gry, plansza obrotu, wczytywanie)
 .github/workflows/       budowanie wersji Web i publikacja na Cloudflare Pages
 ```
 
@@ -316,10 +317,18 @@ Preset eksportu **Web** (`export_presets.cfg`):
 - eksport **jednowątkowy** (`variant/thread_support=false`) — nie wymaga `SharedArrayBuffer`
   ani nagłówków COOP/COEP, więc działa na zwykłym hostingu statycznym (Cloudflare Pages),
 - sterowanie **dotykiem** z obsługą wielu palców (pedały i łopatki),
-- dodatki dla iPhone'a w `html/head_include`: blokada zoomu i przewijania strony, tryb
-  pełnoekranowy po *Udostępnij → Do ekranu początkowego*, plansza „Obróć telefon poziomo”
-  w pionie (przeglądarka nie pozwala zablokować orientacji), `viewport-fit=cover` (gra rysuje
-  się na cały ekran, a przyciski omijają wcięcie na kamerę i pasek gestów).
+- własny szablon strony **`web/shell.html`** (`html/custom_html_shell`):
+  - **rozmiar gry liczy strona**: canvas ma `position: fixed` i dokładnie rozmiar widocznego
+    obszaru (najmniejsza z miar: okno, `100dvh`, `window.visualViewport`), liczony przy obrocie,
+    pokazaniu i schowaniu pasków Safari, zmianie okna i dodatkowo co 0,5 s; Godot ma
+    `html/canvas_resize_policy=0` i tylko odczytuje rozmiar canvasu,
+  - strona się nie przewija ani nie powiększa (Safari ignoruje `user-scalable=no`, więc gesty
+    powiększania są blokowane osobno, a `maximum-scale=1` wyłącza powiększanie po obrocie),
+  - bezpieczne strefy ekranu (`env(safe-area-inset-*)`, wcięcie na kamerę i pasek gestów)
+    trafiają do gry jako `window.rgSafeArea`; `viewport-fit=cover` pozwala rysować tło na cały
+    ekran, a przyciski i pedały omijają wcięcia,
+  - plansza „Obróć telefon poziomo” na urządzeniach dotykowych w pionie (przeglądarka nie
+    pozwala zablokować orientacji), tryb pełnoekranowy po *Udostępnij → Do ekranu początkowego*.
 
 Budowanie lokalne (potrzebne szablony eksportu Godota 4.7.2, w edytorze:
 *Editor → Manage Export Templates*):
@@ -329,6 +338,31 @@ mkdir -p build/web
 godot --headless --path . --export-release "Web" build/web/index.html
 python3 -m http.server 8000 --directory build/web    # http://localhost:8000
 ```
+
+### Test układu w przeglądarkach
+
+`tools/web_layout_test.js` (Node + Playwright) uruchamia eksport w **WebKit** (silnik Safari)
+z emulacją iPhone'a 15 i iPada (poziomo, pionowo, obrót w obie strony i o 180°, paski Safari) oraz
+w **Chromium** przy 16:9, 4:3 i 20:9. W każdym przypadku przechodzi menu → garaż → wyścig →
+pauza, dotykając przycisków jak gracz, robi zrzuty i sprawdza: strona się nie przewija, gra
+wypełnia dokładnie widoczny obszar bez czarnych pasów, w pionie widać planszę obrotu, a audyt
+układu w grze nie zgłasza elementów poza ekranem ani poza bezpieczną strefą.
+
+```bash
+npx playwright install chromium webkit   # raz (WebKit potrzebuje też: npx playwright install-deps webkit)
+node tools/web_layout_test.js build/web /tmp/zrzuty_web          # wszystkie scenariusze
+node tools/web_layout_test.js build/web /tmp/zrzuty_web iphone   # tylko te z „iphone” w nazwie
+```
+
+Test otwiera grę z `?rgtest` w adresie: wtedy gra podaje stronie położenie przycisków i wynik
+audytu (`scripts/ui/web_test_hook.gd`). `?rgsafe=lewo,góra,prawo,dół` (px CSS) udaje wcięcia
+telefonu. Zwykły gracz tych parametrów nie używa.
+
+Zrzuty z testu (WebKit, emulacja iPhone'a 15 z wcięciem na kamerę i iPada):
+
+![Wersja Web na iPhonie 15](docs/zrzut_web_iphone.png)
+
+![Wersja Web na iPadzie](docs/zrzut_web_ipad.png)
 
 ### Cloudflare Pages (automatycznie)
 
@@ -353,7 +387,7 @@ zatrzymują publikację.
 Cloudflare Pages przyjmuje pliki do 25 MiB, a silnik gry (`index.wasm`) ma ok. 38 MiB.
 Dlatego workflow kopiuje eksport do `build/cloudflare` i tnie tam za duże pliki na części
 (`tools/split_web_build.py`: `index.0.wasm`, `index.1.wasm`; lista części trafia do `index.html`).
-Strona pobiera części i skleja je w przeglądarce (skrypt w *html/head_include* presetu Web).
+Strona pobiera części i skleja je w przeglądarce (skrypt w szablonie `web/shell.html`).
 Bez listy części, np. przy eksporcie lokalnym albo na innym hostingu, gra wczytuje się jak zwykle.
 
 Na czas przenosin gra trafia też na GitHub Pages (https://mfxpl123.github.io/Rev-Garage/);

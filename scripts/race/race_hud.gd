@@ -79,6 +79,7 @@ func _ready() -> void:
 	_mode_label.modulate = Color(0.75, 0.75, 0.85)
 
 	_pause_btn = Button.new()
+	_pause_btn.name = "PauseButton"
 	_pause_btn.theme_type_variation = &"SmallButton"
 	_pause_btn.icon = preload("res://assets/ui/icon_pause.png")
 	_pause_btn.focus_mode = Control.FOCUS_NONE

@@ -467,6 +467,8 @@ na prawdziwych autach, ale nazwy są fikcyjne; prawdziwych marek i modeli nie pi
 - **Wersja Web do testów na iPhonie** (`79c9d04`, `e4857b9`):
   - renderer Compatibility, eksport jednowątkowy (bez SharedArrayBuffer), sterowanie dotykiem;
   - nakładka „Obróć telefon poziomo” w pionie;
+  - od poprawki dla Safari własny szablon strony `web/shell.html` (sekcja „Wersja Web na iPhonie
+    i iPadzie”);
   - GitHub Actions (`.github/workflows/web.yml`) po każdym pushu buduje wersję Web, uruchamia
     testy i publikuje grę na Cloudflare Pages: https://rev-garage.pages.dev (sekcja „Hosting”).
     Do końca przenosin gra jest też na GitHub Pages.
@@ -545,11 +547,11 @@ ma też własny adres `https://<hash>.rev-garage.pages.dev`, widoczny w logu „
     `build/cloudflare` i woła `tools/split_web_build.py`: pliki `.wasm` / `.pck` ponad 24 MiB
     są cięte na `index.0.wasm`, `index.1.wasm`…, oryginał znika, a przed `</head>` trafia
     `window.rgParts = {"index.wasm": [...]}`. Inny za duży plik zatrzymuje build.
-    Skrypt w `html/head_include` presetu Web podmienia `window.fetch`: gdy nazwa pliku jest
+    Skrypt w szablonie `web/shell.html` podmienia `window.fetch`: gdy nazwa pliku jest
     w `rgParts`, pobiera części i skleja je w jeden strumień (`application/wasm`, więc działa
     `instantiateStreaming`). Bez `rgParts` (eksport lokalny) fetch działa normalnie.
-    Sprawdzone w Chromium: 2 części wasm oraz 126 części wasm + 2 części pck (limit 0,3 MiB).
-    Pisząc skrypty w `head_include`, używaj tylko apostrofów (tekst siedzi w cudzysłowie w `.cfg`);
+    Sprawdzone w Chromium: 2 części wasm oraz 126 części wasm + 2 części pck (limit 0,3 MiB),
+    a od poprawki dla Safari także w WebKit (`tools/web_layout_test.js` testuje pocięty eksport);
   - sekrety: `CLOUDFLARE_API_TOKEN` (token z jednym uprawnieniem *Account → Cloudflare Pages → Edit*)
     i `CLOUDFLARE_ACCOUNT_ID`. Bez nich krok Cloudflare jest pomijany z ostrzeżeniem.
     Token wpisuje tylko użytkownik, w GitHub Secrets; nigdy nie prosić o niego w czacie.
@@ -563,6 +565,38 @@ ma też własny adres `https://<hash>.rev-garage.pages.dev`, widoczny w logu „
      i informacja, że repozytorium można zmienić na prywatne.
 - Ta sesja nie ma dostępu sieciowego do `*.pages.dev`: adres i wynik wdrożenia czyta się
   z logów GitHub Actions (API repozytorium), a działanie gry sprawdza użytkownik.
+
+### Wersja Web na iPhonie i iPadzie: ucięta gra w Safari
+
+Zgłoszenie: na iPhonie i iPadzie w Safari (rev-garage.pages.dev) logo u góry i przyciski menu
+po prawej były prawie całe poza ekranem.
+Zrzuty z emulacji: `docs/zrzut_web_iphone.png`, `docs/zrzut_web_ipad.png`.
+
+- **Przyczyny:**
+  - domyślna strona Godota (`canvas_resize_policy=2`) ustawiała canvas jako `position: absolute`
+    o rozmiarze `innerWidth × innerHeight`; w Safari to bywa więcej niż widoczny obszar (paski,
+    obrót), więc strona mogła się przewinąć albo powiększyć;
+  - po obrocie telefonu Godot przyczepiał obraz do ekranu ze starymi liczbami skalowania
+    (opis w „Ekran”, `PixelScaler`): z pionu do poziomu gra była pomniejszona z czarną ramką
+    albo powiększona i ucięta (WebKit z emulacją iPhone'a odtwarza to: z pionu przy skali 1
+    zostawał tylko prawy dolny fragment miasta, bez logo i przycisków). Błąd był też w starej
+    wersji; po obrocie zostawał do następnej zmiany rozmiaru okna.
+- **Szablon strony `web/shell.html`** (`html/custom_html_shell`, `head_include` pusty, `web/*`
+  w `exclude_filter`): canvas `position: fixed` w rozmiarze widocznego obszaru (najmniejsza z miar
+  `clientWidth`/`innerWidth`/`visualViewport.width` i `innerHeight`/`100dvh`/`visualViewport.height`,
+  przy powiększonej stronie tylko miary układu), położenie z `visualViewport.offset*`; pomiar przy
+  `resize`, `orientationchange` (kilka razy w pierwszej sekundzie), zdarzeniach `visualViewport`,
+  `pageshow`, `visibilitychange` i co 0,5 s. Strona `position: fixed` bez przewijania, blokada
+  gestów powiększania (`gesture*`, `dblclick`, `touchmove`), `maximum-scale=1`; gdy strona jednak
+  jest powiększona, ponowne ustawienie znacznika viewport wraca do skali 1. Wcięcia
+  `env(safe-area-inset-*)` liczone względem canvasu → `window.rgSafeArea` + `window.rgOnLayout`.
+  Plansza obrotu, ekran wczytywania i sklejanie części `index.wasm` przeniesione do szablonu.
+- **Godot:** `PixelScaler` czyta wcięcia z `rgSafeArea`, reaguje na `rgOnLayout` (obrót o 180°
+  przenosi wcięcie bez zmiany rozmiaru) i na `size_changed` z opóźnieniem. Skalowanie jak dotąd
+  (`aspect expand`, skala całkowita z bezpiecznego obszaru); układ i okna na środku bez zmian.
+- **Testy** (`tools/web_layout_test.js`, opis w „Zrzuty ekranu i testy”): 9 scenariuszy, po 4–7
+  ekranów, wszystkie bez uwag; zrzuty wszystkich ekranów obejrzane. Dla porównania przed poprawką
+  test wykrywa czarną ramkę po obrocie na każdym ekranie.
 
 ---
 
@@ -639,6 +673,17 @@ godot --headless --path . --export-release "Web" build/web/index.html
   - Nakładki na cały ekran (pauza, `ConfirmDialog`, `ResultScreen`) są `top_level` i mają panel
     na środku (`CenterContainer`); nowe okna dialogowe rób tak samo.
   - Na komputerze `--safe-area=lewo,góra,prawo,dół` (px okna) udaje wcięcia telefonu.
+- **`PixelScaler` reaguje na `size_changed` z opóźnieniem** (`CONNECT_DEFERRED`). Godot emituje
+  ten sygnał w trakcie przeliczania skalowania okna; zmiana `content_scale_size` w tym momencie
+  sprawia, że obraz trafia na ekran ze starymi liczbami (po obrocie: czarna ramka albo powiększony,
+  ucięty obraz), choć dotyk i audyt układu wyglądają dobrze. Nie zmieniaj ustawień skalowania okna
+  synchronicznie w obsłudze `size_changed`.
+- **Wersja Web:** rozmiar canvasu ustala strona `web/shell.html` (canvas `position: fixed`,
+  najmniejsza z miar: okno, `100dvh`, `visualViewport`), Godot ma `html/canvas_resize_policy=0`
+  i tylko odczytuje rozmiar. Strona podaje wcięcia w pikselach canvasu w `window.rgSafeArea`
+  i woła `window.rgOnLayout` (ustawia go `PixelScaler`) po każdej zmianie. Nie wracaj do
+  `canvas_resize_policy=2` (Godot brał `innerWidth/innerHeight` i canvas `position: absolute`).
+  Dodatki do strony (meta, style, skrypty) dopisuj w `web/shell.html`, nie w `html/head_include`.
 
 ### Auta
 
@@ -771,6 +816,24 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   2532x1170 z `--safe-area=141,0,141,63`, 2400x1080 z `--safe-area=90,0,0,0`. Wyścig prowadzi skrypt:
   `Input.action_press("race_gas")` / `"race_clutch"`, gaz trzyma obroty w zielonej strefie,
   biegi zmienia `race._on_shift_up()` według `drive_rpm()`.
+- Audyt układu jest w `scripts/ui/layout_audit.gd` (klasa `LayoutAudit`): używają go
+  `tools/screenshots.gd` i hak testów przeglądarkowych.
+- **Test wersji Web w przeglądarkach:** `node tools/web_layout_test.js <eksport Web> <katalog na zrzuty> [filtr]`
+  (Playwright z chromium i webkit; webkit instaluje się `npx playwright install webkit` +
+  `npx playwright install-deps webkit`, w tej sesji przez środowisko „Rev-Garage” z dozwolonymi hostami
+  Playwrighta). Scenariusze: WebKit iPhone 15 (poziomo z paskami Safari i obrotem o 180°, czyli
+  wcięciem przeniesionym na drugą stronę bez zmiany rozmiaru; obrót z pionu z wcięciami i bez), iPad (gen 11) poziomo i obrót, iPad Pro 11, Chromium 1280x720, 1024x768, 960x432 @2,5.
+  Przechodzi menu → WYŚCIG → garaż → DRAG → wyścig (burnout z klawiatury) → pauza, dotykając przycisków,
+  i sprawdza: brak przewijania, canvas = widoczny obszar (także przy pasku zasłaniającym dół:
+  udawany `visualViewport` niższy o `window.rgFakeBar`), piksele canvasu = CSS × DPR, brak czysto
+  czarnych krawędzi na zrzucie (obraz Godota wypełnia canvas), plansza obrotu tylko w pionie,
+  audyt `LayoutAudit` bez uwag. Pocięty eksport testuj tak samo (po `tools/split_web_build.py`).
+  - Gra z `?rgtest` w adresie tworzy hak `scripts/ui/web_test_hook.gd`: co 0,2 s `window.rgTestState`
+    (JSON: scena, okno, widok, skala, wcięcia, przyciski i pedały w px canvasu, audyt).
+    `?rgsafe=l,t,r,b` albo w trakcie gry `window.rgForceSafe = [l, t, r, b]` (px CSS) udaje wcięcia.
+    Przycisk pauzy wyścigu ma nazwę `PauseButton`.
+  - Emulacja nie odtwarza wszystkiego z prawdziwego Safari (pasków, powiększenia po obrocie):
+    ostatecznie sprawdza użytkownik na telefonie.
 - Symulowane wejście: `Input.parse_input_event`. Dotyk podaje się w pikselach okna:
   `root.get_final_transform() * pozycja_w_grze`.
 - Skrypt testów (`-s tests/test_core.gd`) kompiluje się przed autoloadami: klasy, do których

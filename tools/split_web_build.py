@@ -4,8 +4,8 @@
 Cloudflare Pages nie przyjmuje plików większych niż 25 MiB, a silnik Godota (index.wasm)
 ma ok. 38 MiB. Skrypt dzieli każdy za duży plik .wasm albo .pck na części (index.wasm → index.0.wasm,
 index.1.wasm, ...; rozszerzenie zostaje, więc Cloudflare kompresuje części jak wasm),
-usuwa oryginał i dopisuje do index.html listę części (window.rgParts). Skrypt w
-html/head_include presetu Web podmienia wtedy fetch() tych plików na pobranie części
+usuwa oryginał i dopisuje do index.html listę części (window.rgParts). Skrypt w szablonie
+strony web/shell.html podmienia wtedy fetch() tych plików na pobranie części
 i sklejenie ich w przeglądarce. Bez listy części (lokalnie, inne hostingi) nic się nie zmienia.
 
 Użycie: python3 tools/split_web_build.py build/cloudflare [--limit-mib 24]

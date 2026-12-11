@@ -8,7 +8,8 @@ extends Node
 ## Pasy mają wtedy najwyżej (skala - 1) pikseli urządzenia. Gdy okno jest mniejsze niż
 ## 480x270, skala jest ułamkowa: obraz traci ostrość pikseli, ale cała gra jest widoczna.
 ##
-## Bezpieczny obszar: wcięcie na kamerę, pasek gestów (z systemu albo z CSS env() w przeglądarce)
+## Bezpieczny obszar: wcięcie na kamerę, pasek gestów (z systemu albo w przeglądarce ze strony
+## web/shell.html, która czyta CSS env(safe-area-inset-*))
 ## i zaokrąglone rogi szerokich telefonów (stały margines [constant CORNER_MARGIN], tylko gdy
 ## ekran ma zapas szerokości). Ekrany wołają [method fit_screen]: interfejs zostaje w bezpiecznym
 ## obszarze, a tła sięgają krawędzi ekranu.
@@ -33,6 +34,9 @@ var scale := 1.0
 ## --safe-area=l,t,r,b (zrzuty, testy) albo [method set_debug_insets]; null = z systemu.
 var _forced_insets: Variant = null
 var _screens: Array = []
+## Funkcja JS window.rgOnLayout (strona woła ją po zmianie wcięć); trzymamy referencję,
+## inaczej Godot by ją zwolnił.
+var _js_layout_cb: JavaScriptObject
 
 
 func _ready() -> void:
@@ -41,7 +45,14 @@ func _ready() -> void:
 			var p := arg.trim_prefix("--safe-area=").split(",")
 			if p.size() == 4:
 				_forced_insets = Vector4i(p[0].to_int(), p[1].to_int(), p[2].to_int(), p[3].to_int())
-	get_tree().root.size_changed.connect(_update)
+	# Z opóźnieniem: Godot emituje size_changed w trakcie przeliczania skalowania okna. Zmiana
+	# content_scale_size w tym momencie przelicza je drugi raz (dobrze), ale potem pierwsze
+	# przeliczanie kończy się ze starymi liczbami i przyczepia obraz do ekranu w złym miejscu:
+	# po obrocie telefonu gra była pomniejszona z czarną ramką albo powiększona i ucięta
+	# (logo i przyciski poza ekranem), choć dotyk i układ działały jak należy.
+	get_tree().root.size_changed.connect(_update, CONNECT_DEFERRED)
+	if OS.has_feature("web"):
+		_connect_web()
 	_fit_window_to_screen()
 	_update()
 
@@ -145,9 +156,33 @@ func _screen_insets(screen: Vector2i) -> Vector4i:
 	return Vector4i.ZERO
 
 
-## W przeglądarce: CSS env(safe-area-inset-*) w pikselach urządzenia (Safari na iPhonie,
-## Chrome na Androidzie w trybie pełnoekranowym). Bez obsługi env() wychodzi 0.
+## W przeglądarce rozmiar canvasu ustawia strona (web/shell.html); Godot dostaje zmianę rozmiaru
+## sam, ale obrót telefonu o 180° przenosi tylko wcięcie na drugą stronę bez zmiany rozmiaru.
+## Dlatego strona woła window.rgOnLayout po każdej zmianie wcięć. Adres z ?rgtest włącza hak
+## do testów w przeglądarce (web_test_hook.gd).
+func _connect_web() -> void:
+	var win := JavaScriptBridge.get_interface("window")
+	if win == null:
+		return
+	_js_layout_cb = JavaScriptBridge.create_callback(_on_web_layout)
+	win.rgOnLayout = _js_layout_cb
+	var search := str(JavaScriptBridge.eval("location.search", true))
+	if "rgtest" in search:
+		add_child(preload("res://scripts/ui/web_test_hook.gd").new())
+
+
+func _on_web_layout(_args: Array) -> void:
+	_update.call_deferred()
+
+
+## W przeglądarce: wcięcia w pikselach canvasu (= okna gry) z window.rgSafeArea, które liczy
+## strona z CSS env(safe-area-inset-*) (Safari na iPhonie, Chrome na Androidzie na pełnym
+## ekranie). Bez tej strony (inny szablon HTML) mierzymy env() sami. Bez obsługi env() wychodzi 0.
 func _web_insets() -> Vector4i:
+	var shell: Variant = JavaScriptBridge.eval("window.rgSafeArea ? window.rgSafeArea.join(',') : ''", true)
+	if typeof(shell) == TYPE_STRING and str(shell).split(",").size() == 4:
+		var q := str(shell).split(",")
+		return Vector4i(q[0].to_int(), q[1].to_int(), q[2].to_int(), q[3].to_int())
 	var js := """(function () {
 		var d = document.getElementById('rg-safe');
 		if (!d) {

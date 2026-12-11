@@ -109,7 +109,7 @@ jobs:
           path: build/web
 
       # Cloudflare Pages przyjmuje pliki do 25 MiB, a index.wasm ma ok. 38 MiB. Skrypt tnie go
-      # na części, a strona skleja je przy wczytaniu (fetch w head_include presetu Web).
+      # na części, a strona skleja je przy wczytaniu (fetch w szablonie web/shell.html).
       # Krok działa przy każdym pushu, żeby błąd cięcia wyszedł też na innych gałęziach.
       - name: Paczka dla Cloudflare Pages (pliki do 25 MiB)
         run: |

@@ -37,74 +37,11 @@ func _shot(name: String) -> void:
 
 
 ## Sprawdza widoczne przyciski, pedały, napisy i panele: czy mieszczą się na ekranie,
-## czy elementy do dotykania są w bezpiecznej strefie i czy przyciski nie nachodzą na siebie.
+## czy elementy do dotykania są w bezpiecznej strefie i czy przyciski nie nachodzą na siebie
+## (LayoutAudit, ten sam audyt co w testach przeglądarkowych).
 func _audit(shot: String) -> void:
-	var view := root.get_visible_rect()
-	var safe: Rect2 = root.get_node("PixelScaler").ui_rect()
-	var touch: Array = []
-	for entry in _visible_controls(root, Rect2(-1e6, -1e6, 2e6, 2e6)):
-		var c: Control = entry[0]
-		var r: Rect2 = c.get_global_rect()
-		var clip: Rect2 = entry[1]
-		if r.size.x < 1.0 or r.size.y < 1.0 or not clip.intersects(r):
-			continue
-		# Część przycięta przez listę przewijaną nie liczy się (tak ma być).
-		r = r.intersection(clip)
-		var interactive: bool = c is BaseButton or c is TouchPad
-		var text_like: bool = c is Label or c is PanelContainer or c is Panel
-		if not interactive and not text_like:
-			continue
-		if c is Label and str(c.text).strip_edges() == "":
-			continue
-		var limit: Rect2 = safe if interactive else view
-		if not limit.grow(0.5).encloses(r):
-			_issue(shot, "%s poza %s: %s, granica %s" % [_path(c),
-				"bezpieczną strefą" if interactive else "ekranem", r, limit])
-		if interactive:
-			touch.append([c, r])
-	for i in touch.size():
-		for j in range(i + 1, touch.size()):
-			var a: Control = touch[i][0]
-			var b: Control = touch[j][0]
-			if a.is_ancestor_of(b) or b.is_ancestor_of(a) or _layer(a) != _layer(b):
-				continue
-			var inter: Rect2 = touch[i][1].intersection(touch[j][1])
-			if inter.size.x > 1.0 and inter.size.y > 1.0:
-				_issue(shot, "nachodzą na siebie: %s i %s" % [_path(a), _path(b)])
-
-
-## Warstwa rysowania: najbliższy przodek top_level (okna nad ekranem) albo CanvasLayer.
-## Okno zasłaniające przyciski ekranu pod spodem to nie błąd.
-func _layer(c: Node) -> Node:
-	var n := c
-	while n != null and n != root:
-		if (n is CanvasItem and n.top_level) or n is CanvasLayer:
-			return n
-		n = n.get_parent()
-	return root
-
-
-## Widoczne kontrolki z prostokątem przycięcia od przodków (clip_contents, np. listy).
-func _visible_controls(n: Node, clip: Rect2) -> Array:
-	var out: Array = []
-	for ch in n.get_children():
-		if ch is CanvasItem and not ch.visible:
-			continue
-		var child_clip := clip
-		if ch is Control:
-			if ch.modulate.a > 0.05:
-				out.append([ch, clip])
-			if ch.clip_contents:
-				child_clip = clip.intersection(ch.get_global_rect())
-		out.append_array(_visible_controls(ch, child_clip))
-	return out
-
-
-func _path(c: Node) -> String:
-	var s := str(current_scene.get_path_to(c)) if current_scene and current_scene.is_ancestor_of(c) else str(c.get_path())
-	if c is Label or c is Button:
-		s += " „%s”" % str(c.text).replace("\n", " ").left(24)
-	return s
+	for msg in LayoutAudit.issues(root, root.get_node("PixelScaler").ui_rect()):
+		_issue(shot, msg)
 
 
 func _issue(shot: String, msg: String) -> void:
