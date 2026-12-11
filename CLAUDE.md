@@ -598,7 +598,7 @@ Zrzuty z emulacji: `docs/zrzut_web_iphone.png`, `docs/zrzut_web_ipad.png`.
   ekranów, wszystkie bez uwag; zrzuty wszystkich ekranów obejrzane. Dla porównania przed poprawką
   test wykrywa czarną ramkę po obrocie na każdym ekranie.
 
-### Czytelne ikony i przyciski na telefonie (`COMMIT_IKONY`)
+### Czytelne ikony i przyciski na telefonie (`f2f5396`)
 
 Zgłoszenie: ikony (przyciski menu, waluty w górnym pasku, garaż, sklep) i liczby walut były
 za małe i słabo widoczne na telefonie. Zrzuty z emulacji: `docs/zrzut_ikony_iphone.png`,
