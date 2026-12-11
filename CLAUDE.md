@@ -934,7 +934,7 @@ podpisów pod paskiem OPONY) i `zrzut_wyscig_instrukcja.png` (panel podpowiedzi 
   Androidzie 20:9, Androidzie 16:9 i iPadzie (zrzuty wszystkich kroków obejrzane); test
   w przeglądarkach: 9 scenariuszy bez uwag.
 
-### Eksport iOS na własnego iPhone'a (darmowe Apple ID) (`<hash>`)
+### Eksport iOS na własnego iPhone'a (darmowe Apple ID) (`265f619`)
 
 Zgłoszenie: eksport iOS do testów na iPhonie użytkownika, bez App Store, z darmowym Apple ID
 (Personal Team); poziomo; ikona; instrukcja krok po kroku dla Maca. Instrukcja jest w README
