@@ -522,7 +522,7 @@ Zrzuty: `docs/zrzut_wyscig_4x3.png`, `docs/zrzut_pauza_4x3.png`, `docs/zrzut_wys
   na siebie przycisków. Także: zmiana okna z 20:9 na 4:3 w trakcie wyścigu i pauza po niej,
   monitor 1366x768 (okno 960x540).
 
-### Hosting wersji testowej: Cloudflare Pages i prywatne repozytorium (w toku)
+### Hosting wersji testowej: Cloudflare Pages i prywatne repozytorium (`9d8c269`, w toku)
 
 Repozytorium stanie się prywatne (kupione grafiki w `assets/licensed/`), a GitHub Pages
 na darmowym koncie wymaga repozytorium publicznego. Wersja testowa przenosi się na Cloudflare Pages.
