@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ucq4pynn7eec"
-path="res://.godot/imported/needle_turbo.png-a7aaf5b03e6ff52df9a6bf9afe91128d.ctex"
+uid="uid://jol7uiydsyu2"
+path="res://.godot/imported/icon_help.png-a3328e9ce6e1ce00c6817221e52acda0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hud/needle_turbo.png"
-dest_files=["res://.godot/imported/needle_turbo.png-a7aaf5b03e6ff52df9a6bf9afe91128d.ctex"]
+source_file="res://assets/ui/icon_help.png"
+dest_files=["res://.godot/imported/icon_help.png-a3328e9ce6e1ce00c6817221e52acda0.ctex"]
 
 [params]
 

@@ -1,23 +1,23 @@
 {
   "columns_x": [
-    5,
-    19
+    3,
+    13
   ],
-  "prestage_y": 4,
-  "stage_y": 10,
+  "prestage_y": 3,
+  "stage_y": 7,
   "amber_y": [
-    17,
-    28,
-    39
+    11,
+    18,
+    25
   ],
-  "green_y": 50,
-  "red_y": 61,
+  "green_y": 32,
+  "red_y": 39,
   "small_size": [
-    8,
-    4
+    6,
+    3
   ],
   "big_size": [
-    8,
-    8
+    6,
+    6
   ]
 }

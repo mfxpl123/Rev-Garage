@@ -21,6 +21,9 @@ extends Control
 @export var angle_span := 180.0
 ## Wewnętrzny i zewnętrzny promień pierścienia stref (px).
 @export var zone_radius := Vector2(27, 30)
+## Oś wskazówki i środek skali na tarczy (px); ujemne = środek obrazka. Tarcze deski mają
+## płaski dół, więc oś leży wyżej niż środek obrazka.
+@export var center := Vector2(-1, -1)
 
 ## Wartość wskazywana (np. obroty albo km/h).
 var value := 0.0:
@@ -62,7 +65,7 @@ func _build() -> void:
 	_needle.texture = needle
 	_needle.centered = false
 	_needle.offset = -needle_pivot
-	_needle.position = (dial.get_size() / 2.0).floor()
+	_needle.position = _center()
 	add_child(_needle)
 	move_child(_needle, 2)
 	_hub = null
@@ -74,6 +77,12 @@ func _build() -> void:
 		move_child(_hub, 3)
 	_redraw_zones()
 	_update_needle()
+
+
+func _center() -> Vector2:
+	if center.x >= 0.0 and center.y >= 0.0:
+		return center
+	return (dial.get_size() / 2.0).floor() if dial else Vector2.ZERO
 
 
 ## Strefy: tablica [od, do, kolor] w jednostkach wartości zegara.
@@ -109,7 +118,7 @@ func _redraw_zones() -> void:
 	var w := src.get_width()
 	var h := src.get_height()
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var c := Vector2(w, h) / 2.0
+	var c := _center()
 	for y in h:
 		for x in w:
 			var p := Vector2(x + 0.5, y + 0.5) - c

@@ -22,6 +22,18 @@ extends Node
 ## przycisk ma tam 44 px widoku; na Androidzie 1080p ok. 29 px. Przyciski bez napisu (strzałki,
 ## pauza, próbki lakieru) dostają też tyle szerokości. Ekrany muszą to zmieścić (audyt układu
 ## sprawdza rozmiar). Wyłączenie dla jednego przycisku: metadana "no_touch_min".
+##
+## Powiększenie ([member zoom]): ekran, który o nie prosi ([method set_zoom_wanted], wyścig),
+## rysuje swoją scenę w pikselach [member zoom] razy większych niż piksel widoku (całkowicie,
+## więc piksele zostają ostre). Skala widoku i powiększenie dają razem największy iloczyn
+## (pikseli urządzenia na piksel sceny), przy którym bezpieczny obszar sceny ma co najmniej
+## [constant ZOOM_MIN_SIZE] px na telefonie albo [constant ZOOM_MIN_LARGE] px na większym
+## ekranie, więc na telefonie scena jest względnie większa (deska ok. 40% wysokości zamiast 30%).
+## Telefon rozpoznajemy po fizycznym rozmiarze ekranu: ekran dotykowy, którego krótszy bok ma
+## mniej niż [constant PHONE_MAX_PT] punktów (ok. 9 cm). Przykłady: iPhone w Safari i Android
+## 20:9: 2× (scena ok. 300–370 x 135–170); telefon 16:9 i komputer 1920x1080: widok 640x360,
+## scena 320x180; komputer 1440x1080: scena 360x270; iPad: scena 398x278. Gdy nie ma miejsca
+## (np. okno 960x540), [member zoom] = 1.
 
 signal layout_changed
 
@@ -34,6 +46,15 @@ const WINDOW_DECOR := Vector2i(16, 64)
 ## Najmniejszy rozmiar przycisku dotykowego w punktach ekranu (zalecenie Apple: 44 pt;
 ## Android zaleca 48 dp).
 const TOUCH_MIN_PT := 44.0
+## Najmniejszy bezpieczny obszar powiększonej sceny (px sceny); układ wyścigu jest pod niego
+## zaprojektowany (Android 20:9 z wcięciem na kamerę: 282x135).
+const ZOOM_MIN_SIZE := Vector2i(280, 135)
+## To samo na komputerze i tablecie: deska zajmuje najwyżej 30% wysokości (1920x1080: scena
+## 320x180 bez 2 x 6 px marginesu na rogi).
+const ZOOM_MIN_LARGE := Vector2i(300, 180)
+## Telefon: krótszy bok ekranu poniżej tylu punktów (pt / dp / px CSS, ok. 0,16 mm każdy).
+## Telefony poziomo mają 320–430, tablety od ok. 740.
+const PHONE_MAX_PT := 560.0
 
 ## Wcięcia interfejsu w pikselach widoku: x = lewo, y = góra, z = prawo, w = dół.
 var insets := Vector4.ZERO
@@ -42,6 +63,11 @@ var scale := 1.0
 ## Najmniejsza wysokość przycisku w pikselach widoku: [constant TOUCH_MIN_PT] przeliczone
 ## przez gęstość ekranu i skalę; 0 bez ekranu dotykowego (komputer z myszą).
 var touch_min := 0.0
+## Powiększenie sceny, która o nie prosi (piksele widoku na piksel sceny); 1 = bez powiększenia.
+var zoom := 1
+## Ekran telefonu (dotykowy i mały, patrz [constant PHONE_MAX_PT]).
+var is_phone := false
+var _zoom_wanted := false
 ## Piksele urządzenia na punkt ekranu wymuszone parametrem --touch-dpr=x (zrzuty, testy):
 ## udaje telefon z ekranem dotykowym o takiej gęstości. 0 = z systemu.
 var _forced_dpr := 0.0
@@ -76,10 +102,29 @@ func _ready() -> void:
 	_update()
 
 
+## Telefon albo tablet (także udawany parametrem --touch-dpr). Na komputerze Godot zgłasza ekran
+## dotykowy, bo mysz udaje dotyk (pointing/emulate_touch_from_mouse), więc [member touch_min]
+## tego nie rozstrzyga.
+func is_touch_device() -> bool:
+	return _forced_dpr > 0.0 or OS.has_feature("mobile") or OS.has_feature("web_android") \
+		or OS.has_feature("web_ios")
+
+
 ## Wymusza wcięcia ekranu w pikselach urządzenia (null = z systemu). Do zrzutów i testów.
 func set_debug_insets(px: Variant) -> void:
 	_forced_insets = px
 	_update()
+
+
+## Ekran prosi o powiększenie na telefonie (wyścig: true w _ready, false przy wyjściu).
+## Wynik w [member zoom]; zmiana ogłasza [signal layout_changed].
+func set_zoom_wanted(on: bool) -> void:
+	if _zoom_wanted == on:
+		return
+	_zoom_wanted = on
+	if is_inside_tree():
+		_update()
+
 
 
 ## Prostokąt interfejsu w pikselach widoku (cały widok bez wcięć).
@@ -127,6 +172,13 @@ func _update() -> void:
 	var px := _screen_insets(screen)
 	var safe := Vector2i(maxi(1, screen.x - px.x - px.z), maxi(1, screen.y - px.y - px.w))
 	var s := mini(floori(float(safe.x) / BASE_SIZE.x), floori(float(safe.y) / BASE_SIZE.y))
+	var dpr := _touch_dpr()
+	is_phone = dpr > 0.0 and minf(safe.x, safe.y) / dpr < PHONE_MAX_PT
+	var z := 1
+	if s >= 1 and _zoom_wanted:
+		var best := _best_zoom(screen, px, s, ZOOM_MIN_SIZE if is_phone else ZOOM_MIN_LARGE)
+		s = best.x
+		z = best.y
 	var content: Vector2i
 	var stretch := Window.CONTENT_SCALE_STRETCH_INTEGER
 	if s >= 1:
@@ -142,20 +194,17 @@ func _update() -> void:
 	if window.content_scale_size != content:
 		window.content_scale_size = content
 
-	var touch := _touch_min_px()
+	var touch := ceilf(TOUCH_MIN_PT * maxf(dpr, 0.5) / scale) if dpr > 0.0 else 0.0
 	var touch_changed := touch != touch_min
 	touch_min = touch
 	if touch_changed:
 		for b in get_tree().root.find_children("*", "BaseButton", true, false):
 			fit_touch(b)
 
-	var e := Vector4(ceilf(px.x / scale), ceilf(px.y / scale), ceilf(px.z / scale), ceilf(px.w / scale))
-	# Zaokrąglone rogi: margines z lewej i prawej tylko z nadmiaru szerokości.
-	var room := float(content.x) - e.x - e.z - BASE_SIZE.x
-	var corner := clampf(floorf(room / 2.0), 0.0, CORNER_MARGIN)
-	e.x = maxf(e.x, corner)
-	e.z = maxf(e.z, corner)
-	if e != insets or touch_changed:
+	var e := _view_insets(px, content, scale)
+	var zoom_changed := z != zoom
+	zoom = z
+	if e != insets or touch_changed or zoom_changed:
 		insets = e
 		for entry in _screens.duplicate():
 			var root: Control = entry[0].get_ref()
@@ -164,6 +213,40 @@ func _update() -> void:
 			else:
 				_apply_fit(root, entry[1])
 		layout_changed.emit()
+
+
+## Wcięcia w pikselach widoku przy danej skali: wcięcia ekranu i zaokrąglone rogi (margines
+## z lewej i prawej tylko z nadmiaru szerokości ponad 480 px).
+func _view_insets(px: Vector4i, content: Vector2i, s: float) -> Vector4:
+	var e := Vector4(ceilf(px.x / s), ceilf(px.y / s), ceilf(px.z / s), ceilf(px.w / s))
+	var room := float(content.x) - e.x - e.z - BASE_SIZE.x
+	var corner := clampf(floorf(room / 2.0), 0.0, CORNER_MARGIN)
+	e.x = maxf(e.x, corner)
+	e.z = maxf(e.z, corner)
+	return e
+
+
+## Skala widoku i powiększenie sceny: największy iloczyn (piksele urządzenia na piksel sceny),
+## przy którym bezpieczny obszar sceny ma co najmniej [param min_size]; przy równym iloczynie
+## większa skala widoku. Skala widoku spada najwyżej do 2/3 zwykłej (okna bez powiększenia, np.
+## pauza i wynik, nie robią się o połowę mniejsze). Zwraca (skala, powiększenie); bez miejsca
+## (s_max, 1).
+func _best_zoom(screen: Vector2i, px: Vector4i, s_max: int, min_size: Vector2i) -> Vector2i:
+	var best := Vector2i(s_max, 1)
+	var best_k := s_max
+	for s in range(s_max, maxi(1, ceili(s_max * 2.0 / 3.0)) - 1, -1):
+		var content := Vector2i(floori(float(screen.x) / s), floori(float(screen.y) / s))
+		var e := _view_insets(px, content, s)
+		for z in range(2, 5):
+			if s * z <= best_k:
+				continue
+			var ez := (e / float(z)).ceil()
+			var room := Vector2(floorf(float(content.x) / z) - ez.x - ez.z,
+				floorf(float(content.y) / z) - ez.y - ez.w)
+			if room.x >= min_size.x and room.y >= min_size.y:
+				best = Vector2i(s, z)
+				best_k = s * z
+	return best
 
 
 ## Ustawia przyciskowi najmniejszy rozmiar do dotyku ([member touch_min]); własne
@@ -191,24 +274,22 @@ func _on_node_added(n: Node) -> void:
 		fit_touch.call_deferred(n)
 
 
-## [constant TOUCH_MIN_PT] w pikselach widoku: punkty × piksele urządzenia na punkt / skala.
-func _touch_min_px() -> float:
-	var dpr := _forced_dpr
-	if dpr <= 0.0:
-		if OS.has_feature("web"):
-			if not DisplayServer.is_touchscreen_available():
-				return 0.0
-			var v: Variant = JavaScriptBridge.eval("window.devicePixelRatio || 1", true)
-			dpr = float(v) if typeof(v) in [TYPE_FLOAT, TYPE_INT] else 1.0
-		elif OS.has_feature("android"):
-			dpr = DisplayServer.screen_get_dpi() / 160.0
-		elif OS.has_feature("ios"):
-			dpr = DisplayServer.screen_get_scale()
-		elif DisplayServer.is_touchscreen_available():
-			dpr = DisplayServer.screen_get_scale()
-		else:
+## Piksele urządzenia na punkt ekranu (devicePixelRatio w przeglądarce, dpi/160 na Androidzie,
+## skala ekranu na iOS); 0 bez ekranu dotykowego. Wersja na komputer zawsze daje 0: Godot zgłasza
+## tam ekran dotykowy, bo mysz udaje dotyk (pointing/emulate_touch_from_mouse).
+func _touch_dpr() -> float:
+	if _forced_dpr > 0.0:
+		return _forced_dpr
+	if OS.has_feature("web"):
+		if not DisplayServer.is_touchscreen_available():
 			return 0.0
-	return ceilf(TOUCH_MIN_PT * maxf(dpr, 0.5) / scale)
+		var v: Variant = JavaScriptBridge.eval("window.devicePixelRatio || 1", true)
+		return float(v) if typeof(v) in [TYPE_FLOAT, TYPE_INT] else 1.0
+	if OS.has_feature("android"):
+		return DisplayServer.screen_get_dpi() / 160.0
+	if OS.has_feature("ios"):
+		return DisplayServer.screen_get_scale()
+	return 0.0
 
 
 ## Wcięcia ekranu w pikselach urządzenia: x = lewo, y = góra, z = prawo, w = dół.

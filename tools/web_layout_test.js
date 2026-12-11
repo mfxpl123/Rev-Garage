@@ -7,8 +7,8 @@
 //   np. node tools/web_layout_test.js build/web /tmp/zrzuty iphone
 // Potrzebne: pakiet playwright z przeglądarkami chromium i webkit.
 //
-// Dla każdego scenariusza: menu → WYŚCIG → garaż → DRAG → wyścig (burnout) → pauza, z dotykiem
-// tam, gdzie urządzenie go ma. Strona dostaje ?rgtest (hak web_test_hook.gd podaje położenie
+// Dla każdego scenariusza: menu → WYŚCIG → garaż → DRAG → wyścig (instrukcja przed pierwszym
+// wyścigiem, burnout, odliczanie, jazda) → pauza, z dotykiem tam, gdzie urządzenie go ma. Strona dostaje ?rgtest (hak web_test_hook.gd podaje położenie
 // przycisków i wynik audytu układu) i opcjonalnie ?rgsafe (udawane wcięcia telefonu w px CSS).
 // Na każdym ekranie sprawdzamy:
 //   - strona się nie przewija i nie jest szersza ani wyższa niż okno,
@@ -192,7 +192,7 @@ async function check(page, scn, shot, opts = {}) {
 			}
 		}
 	}
-	let info = s ? `widok ${s.view.map(Math.round).join('x')}, skala ${s.scale}, wcięcia ${s.insets}` : '';
+	let info = s ? `widok ${s.view.map(Math.round).join('x')}, skala ${s.scale}, powiększenie ${s.zoom}, wcięcia ${s.insets}` : '';
 	if (opts.lowest) info += `, najniższy przycisk ${opts.lowest.toFixed(1)} px CSS`;
 	console.log(`  ${shot}: okno ${iw}x${ih} @${p.dpr}, canvas ${p.px.join('x')} ${info}`);
 	return s;
@@ -258,7 +258,12 @@ async function run(browsers, scn, base) {
 	s = await check(page, scn.name, 'garaz');
 	await tap(page, touch, s, (t) => /DRAG/.test(t.text), 'DRAG');
 	await waitFor(page, (x) => /race\.tscn/.test(x.scene), 'wyścig');
-	await sleep(800);
+	// Pierwszy wyścig (nowy zapis): przed startem otwiera się okno instrukcji, zamyka je OK.
+	s = await waitFor(page, (x) => x.race && x.race.help, 'okno instrukcji', 10000);
+	s = await check(page, scn.name, 'instrukcja');
+	await tap(page, touch, s, (t) => /HelpOk$/.test(t.path), 'OK w instrukcji');
+	await waitFor(page, (x) => x.race && !x.race.help, 'zamknięcie instrukcji', 5000);
+	await sleep(500);
 	// Burnout: gaz + hamulec z klawiatury (dym spod kół, deska w ruchu).
 	await page.keyboard.down('ArrowUp');
 	await page.keyboard.down('ArrowDown');
@@ -269,6 +274,7 @@ async function run(browsers, scn, base) {
 	await page.keyboard.down('Space');
 	await waitFor(page, (x) => x.race && x.race.phase >= 3, 'odliczanie', 10000);
 	await page.keyboard.down('ArrowUp');
+	await check(page, scn.name, 'start', { wait: 300 });
 	await waitFor(page, (x) => x.race && x.race.phase >= 4, 'zielone', 5000);
 	await page.keyboard.up('Space');
 	// BIEG + przy obrotach zmiany biegu (jak diody nad obrotomierzem), do 3. biegu;

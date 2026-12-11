@@ -4,16 +4,18 @@ extends Control
 ## linie startu i mety, tablice odległości, dwa auta i dym spod kół.
 ##
 ## Świat liczymy w metrach (dystans przodu auta od linii startu), a na ekranie
-## w pikselach: [constant PPM] px na metr. „Kamera” trzyma auto gracza w 30% szerokości
-## ekranu. Tor leży nad deską rozdzielczą ([constant DASH_H] px od dołu).
+## w pikselach: [constant PPM] px na metr. „Kamera” trzyma środek auta gracza w [member anchor_x]
+## (na telefonie tuż za przyciskami biegów, czyli mniej więcej na środku ekranu; domyślnie 30%
+## szerokości). Widok kończy się nad deską: nawierzchnia leży przy jego dolnej krawędzi,
+## nad nią trybuny, miasto i niebo. Na telefonie (scena powiększona 2×) z trybun widać tylko
+## barierkę i bandy reklamowe, na wysokim ekranie (4:3, tablet) także rzędy widzów.
 
 const PPM := 9.0
-const DASH_H := Dashboard.HEIGHT
-const ROAD_H := 96
-const STANDS_H := 100
+const ROAD_H := 60
+const STANDS_H := 106
 ## Ziemia pod kołami na pasach (y względem górnej krawędzi nawierzchni).
-const FAR_GROUND := 44
-const NEAR_GROUND := 82
+const FAR_GROUND := 28
+const NEAR_GROUND := 54
 const BARRIER_M := 560.0
 
 const SKY := preload("res://assets/sprites/bg/sky.png")
@@ -27,11 +29,12 @@ const BARRIER := preload("res://assets/sprites/track/barrier_tires.png")
 
 var race_distance := 402.0
 var cam_x := 0.0
+## Położenie środka auta gracza na ekranie (px od lewej krawędzi widoku); < 0 = 30% szerokości.
+var anchor_x := -1.0
 var player_view: CarView
 var rival_view: CarView
 
 var _layers: Array[ScrollLayer] = []
-var _far_decor: Node2D
 var _road_decor: Node2D
 var _smoke_rival: SmokeLayer
 var _smoke_player: SmokeLayer
@@ -43,13 +46,10 @@ func _ready() -> void:
 	clip_contents = true
 	for d in [100, 200, 300]:
 		_dist_signs[d] = load("res://assets/sprites/track/dist_%d.png" % d)
-	_add_layer(SKY, DASH_H + ROAD_H + 92, 0.0)
-	_add_layer(CITY_FAR, DASH_H + ROAD_H + 92, 0.04)
-	_add_layer(STANDS, DASH_H + ROAD_H, 0.5)
-	_far_decor = Node2D.new()
-	_far_decor.draw.connect(_draw_far_decor)
-	add_child(_far_decor)
-	_add_layer(ROAD, DASH_H, 1.0)
+	_add_layer(SKY, ROAD_H + STANDS_H - 8, 0.0)
+	_add_layer(CITY_FAR, ROAD_H + STANDS_H - 8, 0.04)
+	_add_layer(STANDS, ROAD_H, 0.5)
+	_add_layer(ROAD, 0, 1.0)
 	_road_decor = Node2D.new()
 	_road_decor.draw.connect(_draw_road_decor)
 	add_child(_road_decor)
@@ -89,7 +89,11 @@ static func _driven_name(drive: String) -> String:
 
 
 func road_top() -> float:
-	return size.y - DASH_H - ROAD_H
+	return size.y - ROAD_H
+
+
+func car_anchor() -> float:
+	return anchor_x if anchor_x >= 0.0 else roundf(size.x * 0.3)
 
 
 ## Pozycja przodu auta na ekranie (x) dla dystansu w metrach.
@@ -98,13 +102,11 @@ func screen_x(distance_m: float) -> float:
 
 
 func update_view(player: CarPhysics, rival: CarPhysics, delta: float) -> void:
-	cam_x = roundf(_center_world(player_view, player) - size.x * 0.3)
+	cam_x = roundf(_center_world(player_view, player) - car_anchor())
 	for l in _layers:
 		l.scroll = cam_x * l.factor
 	var top := road_top()
-	_far_decor.position = Vector2(-cam_x, 0)
 	_road_decor.position = Vector2(-cam_x, 0)
-	_far_decor.queue_redraw()
 	_road_decor.queue_redraw()
 	_smoke_player.position = Vector2(-cam_x, 0)
 	_smoke_rival.position = Vector2(-cam_x, 0)
@@ -141,30 +143,25 @@ func _emit_smoke(layer: SmokeLayer, view: CarView, car: CarPhysics, ground_y: fl
 		layer.emit(wpos, 55.0 * slip, delta, drift)
 
 
-func _draw_far_decor() -> void:
+## Tablice odległości i META na ścianie toru, linie startu i mety przez oba pasy, ściana z opon.
+func _draw_road_decor() -> void:
 	var top := road_top()
 	var view_l := cam_x - 64.0
 	var view_r := cam_x + size.x + 64.0
 	for d in _dist_signs:
 		var x := float(d) * PPM - 16.0
 		if x > view_l and x < view_r:
-			_far_decor.draw_texture(_dist_signs[d], Vector2(x, top + 2 - 34))
-	var fx := race_distance * PPM - 10.0
-	if fx > view_l and fx < view_r:
-		_far_decor.draw_texture(SIGN_META, Vector2(fx, top + 4 - SIGN_META.get_height()))
-
-
-func _draw_road_decor() -> void:
-	var top := road_top()
-	var view_l := cam_x - 64.0
-	var view_r := cam_x + size.x + 64.0
+			_road_decor.draw_texture(_dist_signs[d], Vector2(x, top - 3))
 	if view_l < 16.0 and view_r > 0.0:
-		_road_decor.draw_texture(START_LINE, Vector2(0, top + 14))
+		_road_decor.draw_texture(START_LINE, Vector2(0, top + 8))
 	var fx := race_distance * PPM
 	if fx > view_l and fx < view_r:
-		_road_decor.draw_texture(FINISH_LINE, Vector2(fx, top + 14))
+		_road_decor.draw_texture(FINISH_LINE, Vector2(fx, top + 8))
+	var mx := race_distance * PPM - 8.0
+	if mx > view_l and mx < view_r:
+		_road_decor.draw_texture(SIGN_META, Vector2(mx, top - 5))
 	# Ściana z opon na końcu strefy hamowania.
 	var bx := BARRIER_M * PPM
 	if bx > view_l and bx < view_r:
-		for row in 4:
-			_road_decor.draw_texture(BARRIER, Vector2(bx + (row % 2) * 6, top + 6 + row * 20))
+		for row in 3:
+			_road_decor.draw_texture(BARRIER, Vector2(bx + (row % 2) * 6, top - 4 + row * 20))

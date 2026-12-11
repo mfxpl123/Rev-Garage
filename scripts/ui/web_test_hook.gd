@@ -37,20 +37,22 @@ func _process(delta: float) -> void:
 	var scene := get_tree().current_scene
 	var view := root.get_visible_rect().size
 	# Wyścig: faza (race.gd Phase), bieg, prędkość, obroty silnika i z prędkości kół
-	# (drive_rpm, według nich zmieniają biegi boty), obroty zmiany biegu (jak diody na desce)
-	# i trwająca zmiana biegu — test prowadzi auto klawiaturą.
+	# (drive_rpm, według nich zmieniają biegi boty), obroty zmiany biegu (jak diody na desce),
+	# trwająca zmiana biegu i otwarte okno instrukcji — test prowadzi auto klawiaturą.
 	var race := {}
 	if scene and scene.get("player") is CarPhysics:
 		var p: CarPhysics = scene.get("player")
+		var hud: Node = scene.get("hud")
 		race = {"phase": int(scene.get("phase")), "gear": p.gear, "kmh": p.speed * 3.6,
 			"rpm": p.rpm, "drive_rpm": p.drive_rpm(), "shift_rpm": p.optimal_shift_rpm(p.gear),
-			"shifting": p.shift_timer > 0.0}
+			"shifting": p.shift_timer > 0.0, "help": hud != null and hud.is_help_visible()}
 	var ins: Vector4 = scaler.insets
 	var state := {
 		"scene": scene.scene_file_path if scene else "",
 		"window": [root.size.x, root.size.y],
 		"view": [view.x, view.y],
 		"scale": scaler.scale,
+		"zoom": scaler.zoom,
 		"insets": [ins.x, ins.y, ins.z, ins.w],
 		"touch_min": scaler.touch_min,
 		"paused": get_tree().paused,

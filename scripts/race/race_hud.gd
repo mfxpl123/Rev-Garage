@@ -1,15 +1,23 @@
 class_name RaceHud
 extends Control
-## Nakładka wyścigu: pasek postępu obu aut, stoper, choinka, komunikaty,
-## temperatura opon, odległość do rywala, podpowiedzi i pauza. Ekran wyniku to osobna scena (scenes/result/).
-## Logika wyścigu jest w race.gd — tutaj tylko wyświetlanie i przyciski.
+## Nakładka wyścigu: pasek postępu obu aut, stoper, choinka, komunikaty, temperatura opon,
+## odległość do rywala, okno instrukcji (przycisk „?”) i pauza. Ekran wyniku to osobna scena
+## (scenes/result/). Logika wyścigu jest w race.gd — tutaj tylko wyświetlanie i przyciski.
+##
+## Nakładka leży w powiększonej scenie wyścigu (na telefonie 2×), w bezpiecznym obszarze;
+## wymiary są w pikselach sceny. Okno pauzy jest top_level: zawsze na cały ekran, bez powiększenia.
 
 signal pause_pressed
 signal resume_pressed
 signal retry_pressed
 signal garage_pressed
+signal help_pressed
+signal help_closed
 
-const TOP_H := 28
+const TOP_H := 20
+## Najmniejszy przycisk paska górnego (px sceny); na telefonie więcej, jeśli wymaga tego
+## minimum dotykowe ([member touch_min]).
+const TOP_BUTTON := 20
 const LCD_FONT := preload("res://assets/fonts/PressStart2P-Regular.ttf")
 const LCD_COLOR := Color(0.45, 1.0, 0.55)
 const COLD := Color(0.45, 0.7, 1.0)
@@ -17,8 +25,15 @@ const GOOD := Color(0.45, 1.0, 0.5)
 const HOT := Color(1.0, 0.4, 0.3)
 const YELLOW := Color(1.0, 0.84, 0.25)
 const RIVAL_AHEAD := Color(1.0, 0.5, 0.45)
+const BACK := Color(0.03, 0.02, 0.07, 0.78)
 
 var tree: StartTree
+## Wcięcia ekranu w pikselach sceny (tła sięgają pod nie). Ustawia scena wyścigu.
+var edge_insets := Vector4.ZERO
+## Najmniejszy przycisk dotykowy w pikselach sceny (0 = komputer z myszą). Ustawia scena wyścigu.
+var touch_min := 0.0
+## Środek auta gracza na ekranie (x w układzie nakładki): choinka stoi tuż za linią startu.
+var car_x := 144.0
 
 var _top_bg: NinePatchRect
 var _bar_player: TextureProgressBar
@@ -29,6 +44,7 @@ var _timer_lcd: TextureRect
 var _timer_label: Label
 var _mode_label: Label
 var _pause_btn: Button
+var _help_btn: Button
 var _ribbon: PanelContainer
 var _ribbon_style: StyleBoxFlat
 var _message: Label
@@ -39,12 +55,18 @@ var _sub_blink := false
 var _sub_time := 0.0
 var _sub_left := 0.0
 var _temp_box: Control
+var _temp_back: ColorRect
 var _temp_bar: TextureProgressBar
 var _temp_state: Label
 var _gap_box: PanelContainer
 var _gap_label: Label
-var _hint: PanelContainer
-var _hint_label: Label
+var _gap_on := false
+var _help_layer: Control
+var _help_dim: ColorRect
+var _help_panel: PanelContainer
+var _help_steps: Label
+var _help_extra: Label
+var _help_ok: Button
 var _pause_layer: Control
 
 
@@ -80,14 +102,11 @@ func _ready() -> void:
 	_mode_label = _make_label("")
 	_mode_label.modulate = Color(0.75, 0.75, 0.85)
 
-	_pause_btn = Button.new()
-	_pause_btn.name = "PauseButton"
-	_pause_btn.theme_type_variation = &"SmallButton"
-	_pause_btn.icon = preload("res://assets/ui/icon_pause.png")
-	_pause_btn.focus_mode = Control.FOCUS_NONE
-	_pause_btn.tooltip_text = "Pauza (Esc)"
+	_pause_btn = _make_top_button("PauseButton", preload("res://assets/ui/icon_pause.png"), "Pauza (Esc)")
 	_pause_btn.pressed.connect(func() -> void: pause_pressed.emit())
-	add_child(_pause_btn)
+	_help_btn = _make_top_button("HelpButton", preload("res://assets/ui/icon_help.png"), "Instrukcja")
+	_help_btn.pressed.connect(func() -> void: help_pressed.emit())
+	_help_btn.visible = false
 
 	tree = StartTree.new()
 	add_child(tree)
@@ -97,10 +116,10 @@ func _ready() -> void:
 	_ribbon_style.bg_color = Color(0.03, 0.02, 0.07, 0.82)
 	_ribbon_style.border_width_top = 1
 	_ribbon_style.border_width_bottom = 1
-	_ribbon_style.content_margin_left = 10
-	_ribbon_style.content_margin_right = 10
-	_ribbon_style.content_margin_top = 1
-	_ribbon_style.content_margin_bottom = 1
+	_ribbon_style.content_margin_left = 8
+	_ribbon_style.content_margin_right = 8
+	_ribbon_style.content_margin_top = 0
+	_ribbon_style.content_margin_bottom = 0
 	_ribbon.add_theme_stylebox_override("panel", _ribbon_style)
 	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ribbon.modulate.a = 0.0
@@ -121,11 +140,10 @@ func _ready() -> void:
 
 	_build_temp_box()
 	_build_gap()
-	_build_hint()
+	_build_help()
 	_build_pause()
 
 	resized.connect(_layout)
-	PixelScaler.layout_changed.connect(_layout)
 	_layout()
 
 
@@ -149,32 +167,59 @@ func _make_label(text: String) -> Label:
 	return l
 
 
+## Kwadratowy przycisk z ikoną 18x18 w pasku górnym. Rozmiar ustawia [method _layout]
+## (minimum dotykowe liczone w pikselach powiększonej sceny), dlatego "no_touch_min".
+func _make_top_button(node_name: String, icon_tex: Texture2D, tip: String) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.set_meta(&"no_touch_min", true)
+	b.icon = icon_tex
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = tip
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb := get_theme_stylebox(st, "Button").duplicate() as StyleBox
+		sb.content_margin_left = 1
+		sb.content_margin_right = 1
+		sb.content_margin_top = 0
+		sb.content_margin_bottom = 2 if st in ["normal", "hover", "disabled"] else 0
+		if st in ["pressed", "hover_pressed"]:
+			sb.content_margin_top = 2
+		b.add_theme_stylebox_override(st, sb)
+	add_child(b)
+	return b
+
+
+## Pasek OPONY w jednym wierszu (12 px): napis, pasek temperatury ze znacznikiem optymalnego
+## zakresu nad nim i stan (ZIMNE / OK / ZA GORĄCE). Widoczny do startu (potem opon już
+## nie da się nagrzać, a miejsce zajmują komunikaty).
 func _build_temp_box() -> void:
 	_temp_box = Control.new()
 	_temp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_temp_box)
-	var back := ColorRect.new()
-	back.color = Color(0.03, 0.02, 0.07, 0.75)
-	back.position = Vector2(-4, -3)
-	back.size = Vector2(212, 14)
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_temp_box.add_child(back)
+	_temp_back = ColorRect.new()
+	_temp_back.color = BACK
+	_temp_back.position = Vector2(-3, -1)
+	_temp_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_temp_box.add_child(_temp_back)
 	var l := Label.new()
 	l.text = "OPONY"
-	l.position = Vector2(0, -1)
+	l.position = Vector2(0, 0)
 	_temp_box.add_child(l)
+	var bar_x := ceilf(l.get_minimum_size().x) + 3.0
 	_temp_bar = TextureProgressBar.new()
-	_temp_bar.texture_under = preload("res://assets/hud/bar_under.png")
+	_temp_bar.texture_under = preload("res://assets/hud/temp_under.png")
 	_temp_bar.texture_progress = preload("res://assets/hud/bar_fill_temp.png")
 	_temp_bar.max_value = 1.0
 	_temp_bar.step = 0.0
-	_temp_bar.position = Vector2(36, 0)
+	_temp_bar.position = Vector2(bar_x, 3)
 	_temp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_temp_box.add_child(_temp_bar)
 	# Znaczniki zakresu optymalnej temperatury nad paskiem.
-	var x0 := 36.0 + 2.0 + roundf(100.0 * CarPhysics.TEMP_OPT_MIN)
-	var x1 := 36.0 + 2.0 + roundf(100.0 * CarPhysics.TEMP_OPT_MAX)
-	for rect in [Rect2(x0, -3, x1 - x0, 1), Rect2(x0, -3, 1, 3), Rect2(x1 - 1, -3, 1, 3)]:
+	var bw := float(_temp_bar.texture_under.get_width())
+	var x0 := bar_x + roundf(bw * CarPhysics.TEMP_OPT_MIN)
+	var x1 := bar_x + roundf(bw * CarPhysics.TEMP_OPT_MAX)
+	for rect in [Rect2(x0, 1, x1 - x0, 1), Rect2(x0, 1, 1, 2), Rect2(x1 - 1, 1, 1, 2)]:
 		var c := ColorRect.new()
 		c.color = GOOD
 		c.position = rect.position
@@ -182,21 +227,22 @@ func _build_temp_box() -> void:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_temp_box.add_child(c)
 	_temp_state = Label.new()
-	_temp_state.position = Vector2(144, -1)
+	_temp_state.position = Vector2(bar_x + bw + 4.0, 0)
 	_temp_box.add_child(_temp_state)
+	_temp_box.size = Vector2(bar_x + bw, 12)
 
 
-## Odległość do rywala przy prawej krawędzi toru, nad pasem gracza (auto gracza stoi
-## w 0,3 szerokości ekranu, więc prawa część jego pasa jest wolna).
+## Odległość do rywala przy prawej krawędzi toru, nad pasem gracza (prawa część jego pasa
+## jest wolna: auto gracza stoi przed środkiem ekranu).
 func _build_gap() -> void:
 	_gap_box = PanelContainer.new()
 	_gap_box.name = "RivalGap"
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03, 0.02, 0.07, 0.78)
+	st.bg_color = BACK
 	st.border_color = Color(0.0, 0.0, 0.0, 0.9)
 	st.border_width_bottom = 1
-	st.content_margin_left = 5
-	st.content_margin_right = 5
+	st.content_margin_left = 4
+	st.content_margin_right = 4
 	st.content_margin_top = -3
 	st.content_margin_bottom = -3
 	_gap_box.add_theme_stylebox_override("panel", st)
@@ -209,17 +255,52 @@ func _build_gap() -> void:
 	_gap_box.add_child(_gap_label)
 
 
-func _build_hint() -> void:
-	_hint = PanelContainer.new()
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hint)
-	_hint_label = Label.new()
-	_hint.add_child(_hint_label)
+## Okno instrukcji: przyciemnienie sceny i panel na środku bezpiecznego obszaru (w powiększonej
+## scenie, więc na telefonie duże). Zamyka je przycisk OK.
+func _build_help() -> void:
+	_help_layer = Control.new()
+	_help_layer.name = "Help"
+	_help_layer.visible = false
+	_help_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_help_layer)
+	_help_dim = ColorRect.new()
+	_help_dim.color = Color(0.02, 0.02, 0.06, 0.66)
+	_help_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help_layer.add_child(_help_dim)
+	_help_panel = PanelContainer.new()
+	_help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help_layer.add_child(_help_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	_help_panel.add_child(v)
+	var t := Label.new()
+	t.text = "INSTRUKCJA"
+	t.theme_type_variation = &"TitleLabel"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.modulate = YELLOW
+	v.add_child(t)
+	_help_steps = Label.new()
+	_help_steps.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_help_steps)
+	_help_extra = Label.new()
+	_help_extra.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_help_extra.modulate = Color(0.75, 0.75, 0.85)
+	v.add_child(_help_extra)
+	_help_ok = Button.new()
+	_help_ok.name = "HelpOk"
+	_help_ok.text = "OK"
+	_help_ok.theme_type_variation = &"PrimaryButton"
+	_help_ok.add_theme_font_size_override("font_size", 12)
+	_help_ok.set_meta(&"no_touch_min", true)
+	_help_ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_help_ok.focus_mode = Control.FOCUS_ALL
+	_help_ok.pressed.connect(func() -> void: help_closed.emit())
+	v.add_child(_help_ok)
 
 
 ## Pauza: przyciemnienie na cały ekran (także pod wcięciami) i panel zawsze na środku ekranu.
-## Warstwa jest top_level (kotwice względem widoku), a środek trzyma CenterContainer, więc
-## panel nadąża za każdą zmianą rozmiaru okna.
+## Warstwa jest top_level (kotwice względem widoku, bez powiększenia sceny), a środek trzyma
+## CenterContainer, więc panel nadąża za każdą zmianą rozmiaru okna.
 func _build_pause() -> void:
 	_pause_layer = Control.new()
 	_pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -265,57 +346,81 @@ func _make_button(parent: Control, text: String, primary: bool) -> Button:
 	return b
 
 
-## Nakładka leży w bezpiecznym obszarze ekranu (scena wyścigu woła PixelScaler.fit_screen);
-## tło górnego paska sięga krawędzi ekranu.
+## Nakładka leży w bezpiecznym obszarze ekranu; tło górnego paska i przyciemnienie okna
+## instrukcji sięgają krawędzi ekranu.
 func _layout() -> void:
 	var w := size.x
 	var h := size.y
-	var e := PixelScaler.insets
+	var e := edge_insets
 	_top_bg.position = Vector2(-e.x, -e.y)
 	_top_bg.size = Vector2(w + e.x + e.z, TOP_H + e.y)
-	_bar_player.position = Vector2(4, 3)
-	_bar_rival.position = Vector2(4, 15)
-	_name_player.position = Vector2(112, 1)
-	_name_rival.position = Vector2(112, 13)
-	var tx := floorf(maxf(w / 2.0 + 10.0, 250.0))
-	_timer_lcd.position = Vector2(tx, 6)
+
+	# Przyciski: pauza w prawym rogu, „?” obok (tylko przed startem).
+	var b := maxf(TOP_BUTTON, ceilf(touch_min))
+	for btn in [_pause_btn, _help_btn]:
+		btn.custom_minimum_size = Vector2(b, b)
+		btn.size = Vector2(b, b)
+	_pause_btn.position = Vector2(w - b, 0)
+	_help_btn.position = Vector2(w - 2.0 * b - 3.0, 0)
+
+	# Stoper przed przyciskami, paski i nazwy z lewej (dwa wiersze, Rev Pixel 12).
+	var tx := floorf(w - 2.0 * b - 3.0 - 4.0 - _timer_lcd.size.x)
+	_timer_lcd.position = Vector2(tx, 2)
+	_bar_player.position = Vector2(2, 1)
+	_bar_rival.position = Vector2(2, 11)
+	var names_x := _bar_player.position.x + _bar_player.size.x + 4.0
+	var names_end := tx - 4.0
+	_mode_label.size = Vector2.ZERO
+	var mode_w := _mode_label.get_minimum_size().x
+	_mode_label.visible = _mode_label.text != "" and names_end - names_x - mode_w - 8.0 >= 120.0
+	if _mode_label.visible:
+		names_end -= mode_w + 8.0
+		_mode_label.position = Vector2(names_end + 8.0, 2)
+	_name_player.position = Vector2(names_x, 0)
+	_name_rival.position = Vector2(names_x, 8)
 	for l in [_name_player, _name_rival]:
 		l.clip_text = true
-		l.size = Vector2(tx - 116.0, 12)
-	_mode_label.position = Vector2(tx + 78, 7)
-	_pause_btn.size = Vector2.ZERO
-	var pb := _pause_btn.get_combined_minimum_size()
-	_pause_btn.position = Vector2(w - pb.x - 3, 3)
-	# Choinka nad linią startu: tor sięga krawędzi ekranu, a kamera trzyma auto w 0,3 jego szerokości.
-	tree.position = Vector2(floorf((w + e.x + e.z) * 0.3 + 72.0 - e.x), TOP_H + 4)
-	_layout_texts()
-	var dash_top := h - Dashboard.HEIGHT
-	# Pasek opon na krawężniku pod pasem gracza, tuż pod kołami auta (nie zasłania ich),
-	# na prawo od przycisków biegów.
-	_temp_box.position = Vector2(Dashboard.LEFT_W + 8, dash_top - 11)
+		l.size = Vector2(maxf(0.0, names_end - names_x), 12)
+
+	# Choinka tuż za linią startu (przód auta gracza stoi na niej po podjeździe), słupek na
+	# dalszym pasie; na niskim ekranie telefonu pod samym paskiem górnym.
+	var road_top := size.y - Dashboard.HEIGHT - TrackView.ROAD_H
+	tree.position = Vector2(floorf(car_x + 56.0), maxf(TOP_H + 1, road_top + 31.0 - tree.size.y))
+	# Pasek opon pod paskiem górnym, z lewej (auta stoją dalej w prawo, przyciski biegów niżej).
+	_temp_box.position = Vector2(3, TOP_H + 3)
 	_layout_gap()
-	_layout_hint()
+	_layout_texts()
+	_layout_help()
 
 
 func _layout_gap() -> void:
-	var ground := size.y - Dashboard.HEIGHT - TrackView.ROAD_H + TrackView.NEAR_GROUND
+	var dash_top := size.y - Dashboard.HEIGHT
+	var ground := dash_top - TrackView.ROAD_H + TrackView.NEAR_GROUND
 	_gap_box.size = Vector2.ZERO
 	var s := _gap_box.get_combined_minimum_size()
 	_gap_box.size = s
-	_gap_box.position = Vector2(floorf(size.x - s.x - 4.0), ground - s.y - 8.0)
+	_gap_box.position = Vector2(floorf(size.x - s.x - 2.0), ground - s.y - 4.0)
 
 
-## Napisy na środku ekranu albo — gdy widać choinkę — w pasie po jej lewej stronie.
+## Duży komunikat pod paskiem górnym, mniejszy pod nim (przed startem pod paskiem OPONY).
+## Oba na środku wolnego pasa: po lewej stronie choinki, gdy ją widać; mniejszy omija też
+## przyciski biegów i odległość do rywala, gdy leży na ich wysokości (niski ekran telefonu).
 func _layout_texts() -> void:
-	var region_w := size.x
-	if tree.visible:
-		region_w = tree.position.x - 6.0
+	var region := Vector2(0.0, size.x)
+	var sub_y := TOP_H + 16.0 if _temp_box.visible else TOP_H + 30.0
+	if tree.visible and tree.position.y < sub_y + 13.0:
+		region.y = tree.position.x - 4.0
 	_ribbon.size = Vector2.ZERO
 	var rs := _ribbon.get_combined_minimum_size()
 	_ribbon.size = rs
-	_ribbon.position = Vector2(floorf((region_w - rs.x) / 2.0), TOP_H + 16)
-	_sub.position = Vector2(0, TOP_H + 46)
-	_sub.size = Vector2(region_w, 12)
+	_ribbon.position = Vector2(floorf(region.x + (region.y - region.x - rs.x) / 2.0), TOP_H + 3)
+	var shift_top := size.y - Dashboard.HEIGHT - Dashboard.SHIFT_SIZE.y - Dashboard.SHIFT_GAP
+	if sub_y + 13.0 > shift_top:
+		region.x = Dashboard.LEFT_W + 4.0
+	if _gap_box.visible and sub_y + 13.0 > _gap_box.position.y:
+		region.y = minf(region.y, _gap_box.position.x - 4.0)
+	_sub.position = Vector2(region.x, sub_y)
+	_sub.size = Vector2(maxf(0.0, region.y - region.x), 12)
 	_update_sub_back()
 
 
@@ -323,15 +428,31 @@ func _update_sub_back() -> void:
 	var tw := _sub.get_theme_font("font").get_string_size(_sub.text, HORIZONTAL_ALIGNMENT_LEFT,
 		-1, _sub.get_theme_font_size("font_size")).x
 	_sub_back.visible = _sub.text != "" and _sub.visible
-	_sub_back.size = Vector2(ceilf(tw) + 12.0, 13)
-	_sub_back.position = Vector2(floorf((_sub.size.x - _sub_back.size.x) / 2.0), _sub.position.y)
+	_sub_back.size = Vector2(ceilf(tw) + 10.0, 12)
+	_sub_back.position = Vector2(_sub.position.x + floorf((_sub.size.x - _sub_back.size.x) / 2.0),
+		_sub.position.y + 1.0)
 
 
-func _layout_hint() -> void:
-	_hint.size = Vector2.ZERO
-	var s := _hint.get_combined_minimum_size()
-	_hint.size = s
-	_hint.position = Vector2(floorf((size.x - s.x) / 2.0), TOP_H + 4)
+func _layout_help() -> void:
+	var e := edge_insets
+	_help_layer.position = Vector2.ZERO
+	_help_layer.size = size
+	_help_dim.position = Vector2(-e.x, -e.y)
+	_help_dim.size = size + Vector2(e.x + e.z, e.y + e.w)
+	var text_w := clampf(size.x - 28.0, 160.0, 300.0)
+	_help_steps.custom_minimum_size = Vector2(text_w, 0)
+	_help_extra.custom_minimum_size = Vector2(text_w, 0)
+	_help_extra.visible = _help_extra.text != ""
+	_help_ok.custom_minimum_size = Vector2(64, maxf(TOP_BUTTON, ceilf(touch_min)))
+	_help_panel.size = Vector2.ZERO
+	var ps := _help_panel.get_combined_minimum_size()
+	if ps.y > size.y and _help_extra.visible:
+		# Niski ekran: opis klawiatury i myszy się nie mieści, zostają same kroki.
+		_help_extra.visible = false
+		_help_panel.size = Vector2.ZERO
+		ps = _help_panel.get_combined_minimum_size()
+	_help_panel.size = ps
+	_help_panel.position = ((size - ps) / 2.0).floor()
 
 
 func _process(delta: float) -> void:
@@ -360,6 +481,14 @@ func setup(rival_nick: String, rival_level: int, mode_text: String) -> void:
 	_layout()
 
 
+## Układ od sceny wyścigu: wcięcia i minimum dotykowe w pikselach sceny, środek auta gracza.
+func set_screen(insets: Vector4, touch_px: float, player_x: float) -> void:
+	edge_insets = insets
+	touch_min = touch_px
+	car_x = player_x
+	_layout()
+
+
 func set_progress(player_frac: float, rival_frac: float) -> void:
 	_bar_player.value = clampf(player_frac, 0.0, 1.0)
 	_bar_rival.value = clampf(rival_frac, 0.0, 1.0)
@@ -380,11 +509,25 @@ func set_temp(temp: float) -> void:
 	else:
 		_temp_state.text = "ZA GORĄCE"
 		_temp_state.modulate = HOT
+	var state_w := ceilf(_temp_state.get_minimum_size().x) if _temp_state.text != "" else 0.0
+	_temp_back.size = Vector2(_temp_state.position.x + state_w + 6.0, 14)
 
 
-## Odległość do rywala [m] (dodatnia = rywal z przodu); [param on] = pokaż (po starcie).
+## Pasek OPONY (do startu).
+func set_temp_visible(on: bool) -> void:
+	if _temp_box.visible != on:
+		_temp_box.visible = on
+		_layout_texts()
+
+
+## Odległość do rywala [m] (dodatnia = rywal z przodu); [param on] = pokaż (po starcie,
+## gdy choinka już zniknęła).
 func set_gap(meters: float, on: bool) -> void:
-	_gap_box.visible = on
+	_gap_on = on
+	var vis := on and not tree.visible
+	if _gap_box.visible != vis:
+		_gap_box.visible = vis
+		_layout_texts()
 	if not on:
 		return
 	var d := roundi(absf(meters))
@@ -393,17 +536,38 @@ func set_gap(meters: float, on: bool) -> void:
 		_gap_label.text = text
 		_gap_label.modulate = RIVAL_AHEAD if meters >= 0.5 else (GOOD if meters <= -0.5 else Color.WHITE)
 		_layout_gap()
+		_layout_texts()
 
 
-func show_hint(text: String) -> void:
-	_hint.visible = text != ""
-	_hint_label.text = text
-	_layout_hint()
+## Przycisk „?” w pasku górnym (przed startem).
+func set_help_available(on: bool) -> void:
+	_help_btn.visible = on
+
+
+## Okno instrukcji: kroki i (na komputerze) opis klawiatury i myszy.
+func show_help(steps: String, extra: String = "") -> void:
+	_help_steps.text = steps
+	_help_extra.text = extra
+	_help_layer.visible = true
+	_layout_help()
+	if _help_ok.is_inside_tree() and _help_ok.focus_mode != Control.FOCUS_NONE:
+		_help_ok.grab_focus()
+
+
+func hide_help() -> void:
+	_help_layer.visible = false
+	if _help_ok.has_focus():
+		_help_ok.release_focus()
+
+
+func is_help_visible() -> bool:
+	return _help_layer.visible
 
 
 func set_tree_visible(on: bool) -> void:
 	if tree.visible != on:
 		tree.visible = on
+		_gap_box.visible = _gap_on and not on
 		_layout_texts()
 
 

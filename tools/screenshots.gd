@@ -4,14 +4,15 @@ extends SceneTree
 ## Użycie:
 ##   xvfb-run -a -s "-screen 0 3000x2000x24" godot --path . --rendering-driver opengl3 \
 ##       --resolution 1440x810 -s tools/screenshots.gd -- docs <tryby> [sufiks]
-## Tryby (po przecinku albo „all”): menu migration dealer garage shop dyno race pause loss options.
+## Tryby (po przecinku albo „all”): menu migration dealer garage shop dyno race help pause loss
+## options.
 ## Sufiks trafia do nazw plików (np. „_4x3” → zrzut_menu_4x3.png). Przy każdym zrzucie skrypt
 ## sprawdza układ i wypisuje „UKŁAD:” dla elementów poza ekranem, poza bezpieczną strefą
 ## albo nachodzących na siebie, a na udawanym telefonie także za małych przycisków.
 ## Wcięcia telefonu: --safe-area=lewo,góra,prawo,dół (piksele okna); ekran dotykowy o gęstości
 ## x pikseli na punkt: --touch-dpr=x (np. 3 jak iPhone; przyciski min. 44 pt).
-const ALL_MODES := ["menu", "migration", "dealer", "garage", "shop", "dyno", "race", "pause",
-	"loss", "options"]
+const ALL_MODES := ["menu", "migration", "dealer", "garage", "shop", "dyno", "race", "help",
+	"pause", "loss", "options"]
 
 var out_dir := ""
 var suffix := ""
@@ -159,6 +160,15 @@ func _mode(mode: String) -> void:
 			d["progress"]["rival_level"] = 35
 			d["progress"]["best_times"] = {"hayate_epr": 12.981}
 			await _race("zrzut_wyscig_start.png", "zrzut_wyscig.png", "zrzut_wynik.png")
+		"help":
+			# Pierwszy wyścig: instrukcja otwiera się sama przed startem.
+			d["garage"]["current"] = "hayate_epr"
+			d["progress"]["races"] = 0
+			d["progress"]["wins"] = 0
+			d["progress"]["rival_level"] = 1
+			change_scene_to_file("res://scenes/race/race.tscn")
+			await _wait(1.0)
+			await _shot("zrzut_wyscig_instrukcja.png")
 		"pause":
 			d["garage"]["current"] = "kessler_k140"
 			d["progress"]["rival_level"] = 35

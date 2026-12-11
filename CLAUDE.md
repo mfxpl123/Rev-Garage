@@ -639,9 +639,9 @@ za małe i słabo widoczne na telefonie. Zrzuty z emulacji: `docs/zrzut_ikony_ip
 ### Przebudowa deski rozdzielczej (`55fa364`)
 
 Zgłoszenie: nowa deska w wyścigu, czytelna na telefonie, we własnym stylu gry.
-Zrzuty w trakcie jazdy z emulacji: `docs/zrzut_deska_iphone.png` (iPhone 15, WebKit),
-`docs/zrzut_deska_android.png` (Android 20:9, Chromium); z Godota `docs/zrzut_wyscig.png`,
-`_4x3`, `_20x9` (Kessler K140 z turbo).
+Zrzuty z emulacji (`docs/zrzut_deska_iphone.png`, `docs/zrzut_deska_android.png`) i z Godota
+zastąpiła następna zmiana („Wyścig pod telefon”). Rozmiary i układ niżej to stan z `55fa364`;
+aktualne są w „Wyścig pod telefon”.
 
 - **Układ** (`scripts/race/dashboard.gd`): pas `Dashboard.HEIGHT` = 82 px (było 72; `TrackView.DASH_H`
   i `race.tscn` idą za nim), od lewej:
@@ -700,6 +700,92 @@ Zrzuty w trakcie jazdy z emulacji: `docs/zrzut_deska_iphone.png` (iPhone 15, Web
   wcięcia 177/0/177/63, dpr 3), iPhonie SE, Androidzie 20:9 (wcięcie 90, dpr 2,625),
   Androidzie 16:9 i iPadzie; test w przeglądarkach: 9 scenariuszy bez uwag.
 
+### Wyścig pod telefon: powiększenie sceny, deska 40% ekranu, instrukcja (`w toku`)
+
+Zgłoszenie: na telefonie (poziomo) wyścig był za mały (zegary, pedały i auta malutkie, deska
+z pustymi miejscami). Zrzuty z emulacji (test w przeglądarkach): przed startem i w trakcie jazdy
+`docs/zrzut_telefon_iphone_start.png`, `docs/zrzut_telefon_iphone_jazda.png` (iPhone 15, WebKit),
+`docs/zrzut_telefon_android_start.png`, `docs/zrzut_telefon_android_jazda.png` (20:9, Chromium);
+z Godota `docs/zrzut_wyscig_start.png`, `docs/zrzut_wyscig.png`, `docs/zrzut_wyscig_instrukcja.png`,
+`_4x3`, `_20x9`, pauza i wynik.
+
+- **Powiększenie sceny** (`PixelScaler.zoom`, `set_zoom_wanted()`; prosi o nie tylko wyścig):
+  scena wyścigu leży w węźle `Stage` (`race.tscn`: `Stage` → `TrackView`, `Dashboard`, `Hud`)
+  powiększonym `zoom` razy (całkowicie). Skala widoku s i powiększenie z dają razem największy
+  iloczyn s·z, przy którym bezpieczny obszar sceny ma co najmniej `ZOOM_MIN_SIZE` (280x135)
+  na telefonie albo `ZOOM_MIN_LARGE` (300x180) na komputerze i tablecie; skala widoku spada
+  najwyżej do ⌈2/3⌉ zwykłej (pauza i wynik nie robią się o połowę mniejsze).
+  - Telefon (`PixelScaler.is_phone`): ekran dotykowy, którego krótszy bok bezpiecznego obszaru
+    ma mniej niż `PHONE_MAX_PT` = 560 pt (ok. 9 cm). Dzięki temu skala zależy od fizycznego
+    rozmiaru ekranu: na telefonie deska ma ok. 40% wysokości, na komputerze i tablecie ok. 30%.
+  - Przykłady (scena w px): Android 20:9 2400x1080 → s 4, z 2, 300x135; iPhone 15 w Safari
+    (734x343 pt) → s 3, z 2, 367x172; iPhone SE → s 2, z 2, 334x160; telefon 16:9 i komputer
+    1920x1080 → s 3, z 2, 320x180; komputer 1440x810 → s 2, z 2, 360x203; 1440x1080 → 360x270;
+    iPad Pro 11 → s 3, z 2, 398x278; okno 1024x768 albo 960x540 → bez powiększenia.
+  - Wcięcia w px sceny: `ceil((PixelScaler.insets + nadmiar) / z)`, gdzie nadmiar to ułamek piksela,
+    o który zaokrąglona w górę scena wystaje poza ekran (np. widok 667 px przy z = 2;
+    `race.gd` `_apply_layout`).
+  - Pauza (`top_level`) i ekran wyniku (dziecko korzenia wyścigu) nie są powiększone.
+  - Przyciski w powiększonej scenie (pauza, „?”, OK w instrukcji) mają metadaną `no_touch_min`
+    i rozmiar max(20, `touch_min` / z) px sceny; `LayoutAudit` i `RaceInput` liczą w globalnych
+    transformacjach, więc obszary dotyku pedałów działają przy każdym powiększeniu.
+- **Ekran dotykowy na komputerze:** `_touch_dpr()` daje 0 poza przeglądarką, Androidem i iOS.
+  Godot na komputerze zgłasza ekran dotykowy, bo mysz udaje dotyk (`emulate_touch_from_mouse`);
+  wcześniej komputer miał `touch_min` ok. 11 px, a testy bez okna 330 px.
+  `PixelScaler.is_touch_device()` = telefon albo tablet (także udawany `--touch-dpr`).
+- **Rozmiary fizyczne:** 1 px sceny to ok. 0,33 mm na iPhonie 15 (6 px urządzenia) i ok. 0,48 mm
+  na Androidzie 20:9 (8 px urządzenia). Auta (te same sprite'y 96x32) i napisy są 2× większe niż
+  przed zmianą. Kolumny pedałów 48 px (iPhone ok. 1,6 cm, Android ok. 2,3 cm), obrazki pedałów
+  40x40. Zegary są fizycznie ok. 1,5× większe (prędkościomierz 58 px zamiast 76 px widoku,
+  obrotomierz 48 zamiast 64): więcej nie mieści się przy desce 40% wysokości i pedałach ≥ 1,5 cm.
+- **Tor** (`track_view.gd`, generator): nawierzchnia `ROAD_H` = 60 (ściana 0–5, pas daleki z ziemią
+  `FAR_GROUND` = 28, linia środkowa, pas bliski z ziemią `NEAR_GROUND` = 54, krawężnik);
+  trybuny `STANDS_H` = 106 (dach, 8 rzędów widzów, bandy reklamowe, barierka) leżą nad nią
+  od dołu, więc na telefonie widać tylko barierkę i bandy, a rzędy widzów na wysokich ekranach
+  (4:3, tablet); miasto i niebo nad trybunami. Linie startu i mety 48 px, tablica META 36x15,
+  tablice 100/200/300 m 33x13, choinka 22x56.
+  - Kamera: środek auta gracza w `TrackView.anchor_x` = max(0,3 szerokości, wcięcie + `LEFT_W` + 56),
+    czyli tuż za przyciskami biegów (na telefonie ok. środka ekranu).
+  - Choinka za linią startu (`car_x + 56`), słupek na dalszym pasie; na niskim ekranie tuż pod
+    paskiem górnym.
+- **Deska** (`dashboard.gd`, `Dashboard.HEIGHT` = 54 px sceny, na całą szerokość bezpiecznego
+  obszaru; wolne miejsce rozkłada się po równo między grupy, między zegarami najwyżej 6 px):
+  - lewa strona (lewy kciuk): SPRZĘGŁO i HAMULEC w kolumnach `PEDAL_COL` = 48 (`LEFT_W` = 96),
+    nad deską ▲ BIEG + i ▼ BIEG − (44x28, obszar dotyku na całą kolumnę, 34 px wysokości);
+  - środek: obrotomierz 48x46 i prędkościomierz 58x52 w kształcie „D” (płaski dół, okienko LCD
+    do dolnej krawędzi; `Gauge.center`), nad obrotomierzem listwa 8 diod 5x5;
+  - prawa strona (prawy kciuk): TURBO jako pasek 9 segmentów (30x8, 0–2 bar, tylko auta z turbo)
+    nad lewarkiem (kulisa 6/7/8 biegów, wysokość 32, gałka 6), pedał GAZ 40x40 przy prawej
+    krawędzi (obszar dotyku `GAS_W` = 42 + połowa odstępu, `GAS_REACH` = 30 px nad deskę, do
+    krawędzi ekranu).
+  - Podpisy pedałów, TURBO i liczby na skalach: Rev Pixel 12 (na telefonie 2×); cyfry w okienkach
+    zegarów Rev Pixel 24 w przycinającym pudełku okienka.
+  - Usunięte grafiki: `turbo.png`, `needle_turbo.png`, `gauge_hub_small.png`; nowe `turbo_off/on.png`,
+    `temp_under.png`, ikona `icon_help.png` (18x18).
+- **Nakładka** (`race_hud.gd`, wszystko w px sceny):
+  - pasek górny `TOP_H` = 20: paski postępu, TY i rywal (Rev Pixel 12), stoper LCD, „?” i pauza;
+  - pasek OPONY w jednym wierszu (napis, pasek, stan) pod paskiem górnym, widoczny do startu
+    (`set_temp_visible(false)` przy puszczeniu sprzęgła);
+  - duży komunikat (Rev Pixel 24) pod paskiem górnym, mniejszy pod nim (przed startem pod paskiem
+    OPONY); oba po lewej stronie choinki, gdy ją widać, a mniejszy omija przyciski biegów
+    i odległość do rywala, gdy leży na ich wysokości (niski ekran).
+- **Instrukcja** (okno `Help` w nakładce, w powiększonej scenie): „INSTRUKCJA”, 5 kroków
+  (`race.gd` `help_steps()`, każdy w jednym wierszu na Androidzie 20:9), na komputerze bez ekranu
+  dotykowego także klawiatura i mysz (`help_controls()`; znika, gdy okno się nie mieści), przycisk OK.
+  - Otwiera się sama przed pierwszym wyścigiem (`progress.races == 0`); później tylko przyciskiem
+    „?” w pasku górnym. „?” jest widoczny w fazie PREP i znika przy podjeździe do startu.
+  - Gdy okno jest otwarte, sterowanie jest wyłączone; po OK stan sprzęgła czyta się od nowa
+    (trzymane sprzęgło nie uruchamia od razu podjazdu).
+- **Testy:** `_test_dashboard_touch` dla nowych wymiarów (obszary ≥ 30 px sceny, pedały ≥ 42 px
+  obszaru i obrazki 40 px, diody nad obrotomierzem, kolejność i granice przy szerokości 480 i 282
+  z turbo), nowy `_test_race_help` (bez instrukcji po pierwszym wyścigu, „?” otwiera i zamyka,
+  okno mieści się w nakładce, „?” znika po podjeździe); razem 311 OK. Test w przeglądarkach:
+  okno instrukcji i OK przed burnoutem, zrzut `start` w trakcie odliczania; hak podaje `zoom`
+  i `race.help`. `tools/screenshots.gd` ma tryb `help` (`zrzut_wyscig_instrukcja.png`).
+- **Sprawdzone:** zrzuty `tools/screenshots.gd` (race, help, pause) bez uwag przy 16:9, 4:3,
+  iPhonie 15, iPhonie SE, Androidzie 20:9, Androidzie 16:9 i iPadzie; test w przeglądarkach:
+  9 scenariuszy bez uwag.
+
 ---
 
 ## Ustalenia techniczne
@@ -710,7 +796,7 @@ Zrzuty w trakcie jazdy z emulacji: `docs/zrzut_deska_iphone.png` (iPhone 15, Web
 python3 tools/generate_sprites.py             # grafiki, czcionka, podglądy w docs/ (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 294 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 311 OK)
 godot --headless --path . -s tools/balance_sim.gd -- --quick      # balans: ceny i kariery wszystkich aut (ok. 20 min)
 godot --headless --path . -s tools/balance_sim.gd -- --quick --sell   # to samo, gracz sprzedaje stare auto
 godot --headless --path . -s tools/balance_sim.gd                 # pełny raport: + rywale i szanse wygranej
@@ -771,6 +857,14 @@ godot --headless --path . --export-release "Web" build/web/index.html
 - Widok ma co najmniej 480x270: `stretch viewport`, `aspect expand`, skala całkowita, Nearest.
 - `PixelScaler` dobiera skalę i poszerza widok, np. iPhone 13 daje widok 750x342, 4:3 daje 480x360,
   20:9 (2400x1080) daje 600x270.
+- **Powiększenie sceny** (tylko wyścig, `PixelScaler.set_zoom_wanted(true)` w `_ready`, `false`
+  w `_exit_tree`): `PixelScaler.zoom` i węzeł `Stage` w scenie; zasady i przykłady w „Wyścig pod
+  telefon”. Ekran z powiększeniem liczy układ w px sceny (rozmiar = ⌈widok / zoom⌉), a przyciski
+  w powiększonej scenie ustawia sam (`no_touch_min`).
+- **Ekran dotykowy:** `PixelScaler.touch_min` > 0 tylko w przeglądarce z ekranem dotykowym,
+  na Androidzie i iOS (oraz z `--touch-dpr`); na komputerze 0, choć Godot zgłasza tam ekran
+  dotykowy (mysz udaje dotyk). Telefon albo tablet: `PixelScaler.is_touch_device()`;
+  mały telefon: `PixelScaler.is_phone`.
 - Interfejs zawsze kotwicz do krawędzi albo środka; nie zakładaj stałych 480x270.
 - **Bezpieczny obszar:** `PixelScaler.insets` (px widoku: x lewo, y góra, z prawo, w dół),
   `ui_rect()`, sygnał `layout_changed` (np. po obrocie telefonu).
@@ -867,8 +961,9 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   (gaz + BIEG +, sprzęgło + gaz). Przesunięty palec przejmuje pedał, na który wjechał.
 - Projekt ma `pointing/emulate_touch_from_mouse=true`: lewy przycisk myszy przychodzi jako dotyk.
 - Pedały i przyciski biegów to `TouchPad` z obszarem dotyku `hit_rect` większym niż obrazek
-  (`Dashboard.pad_at`; przy nakładaniu wygrywa bliższy obrazek). Gaz sięga 72 px nad deskę,
-  ▲/▼ leżą nad deską nad sprzęgłem i hamulcem; układ w „Przebudowa deski rozdzielczej”.
+  (`Dashboard.pad_at`; przy nakładaniu wygrywa bliższy obrazek). Gaz sięga `GAS_REACH` (30 px
+  sceny) nad deskę, ▲/▼ leżą nad deską nad sprzęgłem i hamulcem; układ w „Wyścig pod telefon”.
+- Okno instrukcji („?”) wyłącza sterowanie (`RaceInput.enabled = false`) do OK.
 - Akcje `race_*` są w sekcji `[input]` w `project.godot`.
 
 ### Wyścig: fazy i model
@@ -908,7 +1003,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   (z tabeli `RivalTable`, patrz etapy 5 i 6) oraz umiejętność (reakcja, celność obrotów startu
   i zmiany biegów, burnout). Rywal steruje tym samym modelem fizyki co gracz.
 - **Widok** (`scripts/race/track_view.gd`): bez Camera2D; `PPM` = 9 px na metr, kamera trzyma
-  auto gracza w 0,3 szerokości ekranu, warstwy przesuwają się z mnożnikiem paralaksy.
+  środek auta gracza w `anchor_x` (tuż za przyciskami biegów, co najmniej 0,3 szerokości ekranu),
+  warstwy przesuwają się z mnożnikiem paralaksy.
   `CarView.front_offset(model)` wyrównuje nos każdego auta do linii startu.
 
 ### Zrzuty ekranu i testy sterowania
@@ -921,7 +1017,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   filtrem Nearest (960x540).
 - Wszystkie zrzuty z `docs/` robi `tools/screenshots.gd` (osobny plik zapisu, prawdziwy postęp
   nietknięty): `... -s tools/screenshots.gd -- docs <tryby> [sufiks]`, tryby po przecinku albo `all`:
-  `menu migration dealer garage shop dyno race pause loss options`. Sufiks (np. `_4x3`) trafia
+  `menu migration dealer garage shop dyno race help pause loss options` (`help`: okno instrukcji
+  przed pierwszym wyścigiem). Sufiks (np. `_4x3`) trafia
   do nazw plików. Przy każdym zrzucie skrypt sprawdza układ i wypisuje `UKŁAD:` dla elementów
   poza ekranem, przycisków i pedałów poza bezpieczną strefą i nachodzących na siebie przycisków.
   Proporcje do sprawdzania: 1920x1080, 1440x1080, 1680x1050,
@@ -941,7 +1038,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   `npx playwright install-deps webkit`, w tej sesji przez środowisko „Rev-Garage” z dozwolonymi hostami
   Playwrighta). Scenariusze: WebKit iPhone 15 (poziomo z paskami Safari i obrotem o 180°, czyli
   wcięciem przeniesionym na drugą stronę bez zmiany rozmiaru; obrót z pionu z wcięciami i bez), iPad (gen 11) poziomo i obrót, iPad Pro 11, Chromium 1280x720, 1024x768, 960x432 @2,5.
-  Przechodzi menu → WYŚCIG → garaż → DRAG → wyścig (burnout z klawiatury) → jazda → pauza, dotykając przycisków,
+  Przechodzi menu → WYŚCIG → garaż → DRAG → wyścig (okno instrukcji przed pierwszym wyścigiem: zrzut
+  `instrukcja` i OK; burnout z klawiatury, zrzut `start` w trakcie odliczania) → jazda → pauza, dotykając przycisków,
   i sprawdza: brak przewijania, canvas = widoczny obszar (także przy pasku zasłaniającym dół:
   udawany `visualViewport` niższy o `window.rgFakeBar`), piksele canvasu = CSS × DPR, brak czysto
   czarnych krawędzi na zrzucie (obraz Godota wypełnia canvas), plansza obrotu tylko w pionie,
@@ -954,10 +1052,11 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
     do 3. biegu; zrzut `jazda`, gdy na 3. biegu zapalają się diody. Błąd, gdy auto nie jedzie
     (bieg < 3, ≤ 60 km/h) albo wyścig już się skończył.
   - Gra z `?rgtest` w adresie tworzy hak `scripts/ui/web_test_hook.gd`: co 0,2 s `window.rgTestState`
-    (JSON: scena, okno, widok, skala, wcięcia, przyciski i pedały w px canvasu z obszarem dotyku
-    `hit`, audyt; w wyścigu `race`: faza, bieg, km/h, `rpm`, `drive_rpm`, `shift_rpm`, `shifting`).
+    (JSON: scena, okno, widok, skala, `zoom`, wcięcia, przyciski i pedały w px canvasu z obszarem
+    dotyku `hit`, audyt; w wyścigu `race`: faza, bieg, km/h, `rpm`, `drive_rpm`, `shift_rpm`,
+    `shifting`, `help` = otwarte okno instrukcji).
     `?rgsafe=l,t,r,b` albo w trakcie gry `window.rgForceSafe = [l, t, r, b]` (px CSS) udaje wcięcia.
-    Przycisk pauzy wyścigu ma nazwę `PauseButton`.
+    Przycisk pauzy wyścigu ma nazwę `PauseButton`, przycisk „?” `HelpButton`, OK w instrukcji `HelpOk`.
   - Emulacja nie odtwarza wszystkiego z prawdziwego Safari (pasków, powiększenia po obrocie):
     ostatecznie sprawdza użytkownik na telefonie.
 - Symulowane wejście: `Input.parse_input_event`. Dotyk podaje się w pikselach okna:

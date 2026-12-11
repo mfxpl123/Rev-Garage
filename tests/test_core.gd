@@ -137,6 +137,7 @@ func _run() -> void:
 	_test_rewards()
 	_test_records(gs)
 	await _test_dashboard_touch()
+	await _test_race_help(gs)
 	await _test_race_flow(gs)
 
 	# Sprzątanie.
@@ -634,11 +635,18 @@ func _test_dashboard_touch() -> void:
 	dash.position = Vector2(0, 270 - Dashboard.HEIGHT)
 	dash.size = Vector2(480, Dashboard.HEIGHT)
 	await process_frame
+	# Wymiary w pikselach sceny wyścigu (na telefonie 2× większe): 30 px sceny to co najmniej
+	# 60 px widoku, czyli ≥ 44 pt na każdym telefonie; kolumny pedałów 46 px to ok. 1,5 cm
+	# na iPhonie (najmniejszy piksel sceny: 0,33 mm).
 	for pad in Dashboard.PAD_NAMES:
 		var r: Control = dash.pads[pad]
 		_check(dash.pad_at(r.get_global_rect().get_center()) == pad, "dotyk trafia w: %s" % pad)
 		var hit: Rect2 = r.hit_rect
-		_check(hit.size.x >= 44.0 and hit.size.y >= 44.0, "obszar dotyku %s co najmniej 44x44 px" % pad)
+		_check(hit.size.x >= 30.0 and hit.size.y >= 30.0, "obszar dotyku %s co najmniej 30x30 px sceny" % pad)
+	for pad in ["clutch", "brake", "gas"]:
+		var hit: Rect2 = dash.pads[pad].hit_rect
+		_check(hit.size.x >= 42.0 and hit.size.y >= Dashboard.HEIGHT and dash.pads[pad].size.x >= 40.0,
+			"pedał %s duży (obrazek 40 px, obszar ≥ 42 px na całą wysokość deski)" % pad)
 	var up: Control = dash.pads["up"]
 	var down: Control = dash.pads["down"]
 	var clutch: Control = dash.pads["clutch"]
@@ -647,11 +655,30 @@ func _test_dashboard_touch() -> void:
 		"▲ nad sprzęgłem, ▼ obok, oba nad deską")
 	_check(dash.pad_at(dash.tacho.get_global_rect().get_center()) == "", "obrotomierz nie jest przyciskiem")
 	_check(dash.pad_at(dash.speedo.get_global_rect().get_center()) == "", "prędkościomierz nie jest przyciskiem")
-	_check(absf(dash.speedo.get_global_rect().get_center().x - 240.0) <= 1.0, "prędkościomierz na środku ekranu")
 	_check(dash.tacho.get_global_rect().end.x <= dash.speedo.global_position.x, "obrotomierz z lewej")
-	_check(dash.pad_at(Vector2(470, dash.global_position.y - 40)) == "gas", "gaz: obszar dotyku nad deską")
+	_check(dash._led_strip.get_global_rect().end.y <= dash.tacho.global_position.y + 1.0
+		and absf(dash._led_strip.get_global_rect().get_center().x - dash.tacho.get_global_rect().get_center().x) <= 1.0,
+		"diody nad obrotomierzem")
+	_check(dash.pad_at(Vector2(470, dash.global_position.y - 20)) == "gas", "gaz: obszar dotyku nad deską")
 	_check(dash.pad_at(Vector2(4, 269)) == "clutch" and dash.pad_at(Vector2(476, 269)) == "gas",
 		"skrajne pedały do krawędzi ekranu")
+	# Deska na całą szerokość: zegary, lewarek i gaz bez nakładania, nic poza deską.
+	for w in [480.0, 282.0]:
+		dash.size = Vector2(w, Dashboard.HEIGHT)
+		dash.set_car(CarPhysics.new(CarDB.build_spec("kessler_k140")))
+		var parts: Array = [clutch, dash.pads["brake"], dash.tacho, dash.speedo, dash._turbo_box,
+			dash.pads["gas"]]
+		var ok := true
+		for i in parts.size() - 1:
+			var a: Rect2 = parts[i].get_global_rect()
+			var b: Rect2 = parts[i + 1].get_global_rect()
+			ok = ok and a.end.x <= b.position.x
+		var all_in := true
+		for c in parts + [dash._shifter, dash._led_strip]:
+			var r: Rect2 = c.get_global_rect()
+			all_in = all_in and r.position.x >= 0.0 and r.end.x <= w and r.position.y >= dash.global_position.y - 1.0
+		_check(ok and all_in, "deska %d px: pedały, zegary, turbo i gaz po kolei, w granicach deski" % int(w))
+	dash.size = Vector2(480, Dashboard.HEIGHT)
 
 	# Diody: kolejno do optymalnego momentu, potem migają; na najwyższym biegu nie migają.
 	_check(Dashboard.led_state(0, 5000.0, 7000.0, true, true) == "off", "dioda: za niskie obroty")
@@ -672,7 +699,7 @@ func _test_dashboard_touch() -> void:
 	dash.update_car(hayate, 7000.0, 0.05)
 	for i in 12:
 		await process_frame
-	_check(dash._knob.position.y > knob_start.y + 20.0, "gałka lewarka zjeżdża na 2 bieg")
+	_check(dash._knob.position.y > knob_start.y + 8.0, "gałka lewarka zjeżdża na 2 bieg")
 	dash.set_car(CarPhysics.new(CarDB.build_spec("hayate_epr", {"turbo": 1})))
 	_check(dash.turbo.is_visible_in_tree(), "Hayate z częścią turbo: wskaźnik widoczny")
 	var k140 := CarPhysics.new(CarDB.build_spec("kessler_k140"))
@@ -687,9 +714,41 @@ func _test_dashboard_touch() -> void:
 	for i in 15:
 		dash.update_car(k140, 6500.0, 1.0 / 30.0)
 	_check(dash.boost < 0.1, "bez gazu doładowanie spada")
-	_check(dash.turbo.get_global_rect().position.x >= dash.speedo.get_global_rect().end.x
-		and dash.turbo.get_global_rect().end.x <= dash._shifter.global_position.x, "turbo między prędkościomierzem a lewarkiem")
+	var tr: Rect2 = dash.turbo.get_global_rect()
+	var sh: Rect2 = dash._shifter.get_global_rect()
+	_check(tr.position.x >= dash.speedo.get_global_rect().end.x and tr.end.y <= sh.position.y
+		and tr.position.x < sh.end.x and tr.end.x > sh.position.x, "turbo nad lewarkiem, za prędkościomierzem")
 	dash.queue_free()
+
+
+# --- Instrukcja przed startem ------------------------------------------------
+
+func _test_race_help(gs: Node) -> void:
+	gs.data = gs.default_data()
+	gs.data["progress"]["races"] = 3
+	var race: Node = load("res://scenes/race/race.tscn").instantiate()
+	root.add_child(race)
+	await process_frame
+	_check(not race.hud.is_help_visible() and race.controls.enabled,
+		"po pierwszym wyścigu instrukcja nie otwiera się sama")
+	_check(race.hud._help_btn.visible, "przed startem przycisk „?” w pasku górnym")
+	race.hud._help_btn.pressed.emit()
+	_check(race.hud.is_help_visible() and not race.controls.enabled, "„?” otwiera instrukcję")
+	_check(race.hud._help_steps.text.contains("BIEG +") and race.hud._help_steps.text.contains("SPRZĘGŁO"),
+		"instrukcja: kroki startu i zmiany biegu")
+	var panel: Rect2 = race.hud._help_panel.get_global_rect()
+	_check(race.hud.get_global_rect().encloses(panel), "okno instrukcji mieści się w nakładce")
+	race.hud._help_btn.pressed.emit()
+	_check(not race.hud.is_help_visible() and race.controls.enabled, "drugie „?” zamyka instrukcję")
+	Input.action_press("race_clutch")
+	_race_step(race, 2)
+	Input.action_release("race_clutch")
+	_check(race.phase == race.Phase.STAGING and not race.hud._help_btn.visible,
+		"po podjeździe do startu bez przycisku „?”")
+	race._open_help()
+	_check(not race.hud.is_help_visible(), "instrukcja tylko przed startem")
+	race.queue_free()
+	await process_frame
 
 
 # --- Przebieg wyścigu (sterowanie jak gracz) ---------------------------------
@@ -699,11 +758,15 @@ func _race_step(race: Node, n: int = 1) -> void:
 		race._physics_process(1.0 / 60.0)
 
 
-func _start_race(gs: Node) -> Node:
+## Wyścig z nowym zapisem (pierwszy wyścig gracza: otwiera się instrukcja; [param close_help]
+## zamyka ją jak przycisk OK).
+func _start_race(gs: Node, close_help := true) -> Node:
 	gs.data = gs.default_data()
 	var race: Node = load("res://scenes/race/race.tscn").instantiate()
 	root.add_child(race)
 	await process_frame
+	if close_help:
+		race._close_help()
 	return race
 
 
@@ -713,8 +776,20 @@ func _release_all() -> void:
 
 
 func _test_race_flow(gs: Node) -> void:
+	# Pierwszy wyścig: instrukcja otwiera się sama, sterowanie czeka na OK.
+	var race: Node = await _start_race(gs, false)
+	_check(race.hud.is_help_visible() and not race.controls.enabled, "instrukcja przed pierwszym wyścigiem")
+	Input.action_press("race_clutch")
+	_race_step(race, 2)
+	_check(race.phase == race.Phase.PREP, "przy otwartej instrukcji sprzęgło nic nie robi")
+	race.hud._help_ok.pressed.emit()
+	_check(not race.hud.is_help_visible() and race.controls.enabled, "OK zamyka instrukcję")
+	_race_step(race, 2)
+	_check(race.phase == race.Phase.PREP, "spacja, która zamknęła instrukcję, nie rusza auta")
+	Input.action_release("race_clutch")
+	_race_step(race)
+
 	# Falstart: sprzęgło puszczone przy żółtym świetle.
-	var race: Node = await _start_race(gs)
 	Input.action_press("race_clutch")
 	_race_step(race, 2)
 	_check(race.phase == race.Phase.STAGING, "sprzęgło: podjazd do startu")

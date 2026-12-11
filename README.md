@@ -64,29 +64,44 @@ i pobity rekord auta. Przycisk **„Podwój nagrodę (reklama)”** dopisuje dru
 
 Tryb **ULICA** jest na razie nieaktywny (WKRÓTCE).
 
+Przed pierwszym wyścigiem otwiera się okno **INSTRUKCJA** z tymi krokami; później otworzysz je
+przyciskiem **„?”** obok pauzy (przed startem). Na komputerze okno opisuje też klawiaturę i mysz.
+
+### Wyścig na telefonie
+
+Na telefonie scena wyścigu jest powiększona 2× (auta, tor, zegary, pedały i napisy), tor z autami
+leży na środku ekranu, a deska zajmuje ok. 40% wysokości na całą szerokość. Skala zależy od
+fizycznego rozmiaru ekranu: telefon (ekran dotykowy o krótszym boku poniżej ok. 9 cm) dostaje
+większe powiększenie niż komputer i tablet (tam deska ma ok. 30% wysokości). Pedały mają
+co najmniej ok. 1,5 cm szerokości, a obszar dotyku pedałów i przycisków jest większy niż obrazek.
+
+| iPhone 15 (Safari): przed startem | iPhone 15: w trakcie jazdy |
+|---|---|
+| ![Wyścig przed startem na iPhonie](docs/zrzut_telefon_iphone_start.png) | ![Wyścig w trakcie jazdy na iPhonie](docs/zrzut_telefon_iphone_jazda.png) |
+| **Android 20:9 (Chrome): przed startem** | **Android 20:9: w trakcie jazdy** |
+| ![Wyścig przed startem na Androidzie](docs/zrzut_telefon_android_start.png) | ![Wyścig w trakcie jazdy na Androidzie](docs/zrzut_telefon_android_jazda.png) |
+
+![Okno instrukcji przed pierwszym wyścigiem](docs/zrzut_wyscig_instrukcja.png)
+
 ### Deska rozdzielcza
 
 Pasek na dole ekranu, od lewej:
 
-- pedały **SPRZĘGŁO** i **HAMULEC** (metalowe, z podpisami; wciśnięty pedał się zapada),
-  nad nimi przyciski **▲ BIEG +** i **▼ BIEG −**;
+- pedały **SPRZĘGŁO** i **HAMULEC** pod lewy kciuk (metalowe, z podpisami; wciśnięty pedał
+  się zapada), nad nimi przyciski **▲ BIEG +** i **▼ BIEG −**;
 - **obrotomierz** z czerwonym polem, zieloną strefą startu i numerem biegu (N na luzie)
   na wyświetlaczu pod wskazówką; nad nim 8 **diod zmiany biegu** (zielone → żółte → czerwone),
   które migają, gdy przyszedł idealny moment na wyższy bieg;
-- **prędkościomierz** na środku ekranu (największy zegar, km/h albo mph według opcji)
+- **prędkościomierz** obok obrotomierza (największy zegar, km/h albo mph według opcji)
   z cyfrową prędkością pod wskazówką;
 - **turbo**: doładowanie w barach, tylko w autach z turbo (Kessler K140 seryjnie, inne auta
   po zakupie turbo w sklepie części);
 - **lewarek skrzyni biegów** widziany z góry (6, 7 albo 8 biegów), gałka przesuwa się
   przy każdej zmianie biegu;
-- pedał **GAZ** po prawej.
+- pedał **GAZ** pod prawy kciuk, przy prawej krawędzi.
 
 Przy prawej krawędzi toru widać odległość do rywala: „12 m ▶”, gdy rywal jest z przodu,
-„◀ 12 m”, gdy gracz prowadzi.
-
-| iPhone 15 (Safari) | Android 20:9 (Chrome) |
-|---|---|
-| ![Wyścig w trakcie jazdy na iPhonie](docs/zrzut_deska_iphone.png) | ![Wyścig w trakcie jazdy na Androidzie](docs/zrzut_deska_android.png) |
+„◀ 12 m”, gdy gracz prowadzi. Pasek OPONY (temperatura opon) jest widoczny do startu.
 
 ### Tuning
 
@@ -294,6 +309,12 @@ Czarne pasy mają najwyżej kilka pikseli urządzenia, a cała gra jest zawsze w
 (okno mniejsze niż 480×270 dostaje skalę ułamkową; okno większe niż monitor zmniejsza się
 przy starcie).
 
+Wyścig rysuje swoją scenę dodatkowo powiększoną (całkowicie, piksele zostają ostre): skala
+i powiększenie dają razem największy rozmiar, przy którym scena ma co najmniej 280×135 px
+na telefonie albo 300×180 px na komputerze i tablecie. Przykłady: Android 20:9 → scena 300×135
+(powiększenie 2 przy skali 4), iPhone 15 w Safari → 367×172, komputer 1920×1080 → 320×180,
+iPad Pro 11 → 398×278.
+
 Interfejs jest zakotwiczony do krawędzi i środka ekranu:
 
 - **bezpieczne strefy telefonu** — wcięcie na kamerę, pasek gestów i zaokrąglone rogi: pedały,
@@ -310,7 +331,7 @@ Interfejs jest zakotwiczony do krawędzi i środka ekranu:
 |---|---|
 | ![Menu i garaż na iPhonie](docs/zrzut_ikony_iphone.png) | ![Menu i garaż na Androidzie](docs/zrzut_ikony_android.png) |
 
-| 4:3 (480×360) | 20:9 z wcięciem na kamerę z lewej (600×270) |
+| 4:3 (scena wyścigu 360×270) | 20:9 z wcięciem na kamerę z lewej (scena wyścigu 300×135) |
 |---|---|
 | ![Wyścig przy 4:3](docs/zrzut_wyscig_4x3.png) | ![Wyścig przy 20:9](docs/zrzut_wyscig_20x9.png) |
 | ![Pauza przy 4:3](docs/zrzut_pauza_4x3.png) | ![Pauza przy 20:9](docs/zrzut_pauza_20x9.png) |
@@ -378,7 +399,8 @@ python3 -m http.server 8000 --directory build/web    # http://localhost:8000
 `tools/web_layout_test.js` (Node + Playwright) uruchamia eksport w **WebKit** (silnik Safari)
 z emulacją iPhone'a 15 i iPada (poziomo, pionowo, obrót w obie strony i o 180°, paski Safari) oraz
 w **Chromium** przy 16:9, 4:3 i 20:9. W każdym przypadku przechodzi menu → garaż → wyścig
-(burnout, start i jazda do 3. biegu ze zmianami biegów przy diodach) → pauza, dotykając przycisków
+(okno instrukcji przed pierwszym wyścigiem i OK, burnout, odliczanie, start i jazda do 3. biegu
+ze zmianami biegów przy diodach) → pauza, dotykając przycisków
 jak gracz, robi zrzuty i sprawdza: strona się nie przewija, gra
 wypełnia dokładnie widoczny obszar bez czarnych pasów, w pionie widać planszę obrotu, a audyt
 układu w grze nie zgłasza elementów poza ekranem ani poza bezpieczną strefą. Na ekranach

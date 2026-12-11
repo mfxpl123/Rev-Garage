@@ -596,6 +596,19 @@ def icon_pause():
     return icon_finish(img, 18)
 
 
+def icon_help():
+    """Znak zapytania (instrukcja przed startem wyścigu), tej samej wielkości co pauza."""
+    img = new(10, 14)
+    ic_rect(img, 2, 0, 7, 1, "W")
+    ic_rect(img, 0, 2, 1, 3, "W")
+    ic_rect(img, 8, 1, 9, 5, "W")
+    ic_rect(img, 6, 5, 7, 7, "W")
+    ic_rect(img, 4, 7, 5, 9, "W")
+    ic_rect(img, 4, 12, 5, 13, "W")
+    vline(img, 9, 2, 5, IC["L"])
+    return icon_finish(img, 18)
+
+
 def icon_street():
     """Sygnalizator (tryb ULICA)."""
     img = new(12, 20)
@@ -660,7 +673,7 @@ BUTTON_ICONS = {
     "icon_crate": icon_crate, "icon_diamond": icon_diamond, "icon_cash": icon_cash,
     "icon_lock": icon_lock, "icon_flag": icon_flag, "icon_garage": icon_garage,
     "icon_dealer": icon_car, "icon_parts": icon_wrench, "icon_options": icon_options,
-    "icon_pause": icon_pause, "icon_back": icon_arrow_left,
+    "icon_pause": icon_pause, "icon_help": icon_help, "icon_back": icon_arrow_left,
     "icon_prev": lambda: icon_chevron(True), "icon_next": lambda: icon_chevron(False),
     "icon_street": icon_street, "icon_ad": icon_ad, "icon_story": icon_story, "icon_dyno": icon_dyno,
 }
@@ -1529,16 +1542,26 @@ def gen_city():
 # ---------------------------------------------------------------------------
 # Tor drag: trybuny, nawierzchnia, opony-bandy, linie, tablice
 # ---------------------------------------------------------------------------
+STANDS_H = 106                  # TrackView.STANDS_H
+STANDS_TIERS = 8
+ROAD_H = 60                     # TrackView.ROAD_H
+FAR_GROUND = 28                 # TrackView.FAR_GROUND (ziemia pod kołami na pasie dalekim)
+NEAR_GROUND = 54                # TrackView.NEAR_GROUND
+
+
 def gen_track():
-    # Trybuny 480x100.
+    # Trybuny 480x106: dach, 8 rzędów widzów, bandy reklamowe i barierka. Leżą na dole widoku
+    # toru, więc na telefonie widać tylko barierkę i bandy, a wyżej rzędy (do 8) tylko na
+    # wysokim ekranie (4:3, tablet).
     rnd = random.Random(66)
-    h = 100
+    h = STANDS_H
+    ads_y = h - 20
     st = new(BG_W, h)
-    rect(st, 0, 10, BG_W - 1, 79, (24, 22, 34))
+    rect(st, 0, 10, BG_W - 1, ads_y - 1, (24, 22, 34))
     shirt = [(220, 50, 50), (60, 110, 230), (240, 220, 80), (240, 240, 240), (60, 190, 100),
              (240, 140, 40), (170, 80, 220), (40, 40, 50)]
-    for tier in range(7):
-        ty = 14 + tier * 9
+    for tier in range(STANDS_TIERS):
+        ty = 13 + tier * 9
         rect(st, 0, ty + 6, BG_W - 1, ty + 8, (70, 70, 84))
         hline(st, 0, BG_W - 1, ty + 6, (110, 110, 128))
         rect(st, 0, ty + 4, BG_W - 1, ty + 5, (36, 46, 110))
@@ -1568,61 +1591,62 @@ def gen_track():
                     pr = st.getpixel((gx, gy))
                     st.putpixel((gx, gy), rgba(lerp(pr[:3], (255, 250, 220), 0.25)))
     for x in range(0, BG_W, 96):
-        rect(st, x + 40, 9, x + 42, 79, (54, 54, 66))
-        vline(st, x + 40, 9, 79, (80, 80, 96))
+        rect(st, x + 40, 9, x + 42, ads_y - 1, (54, 54, 66))
+        vline(st, x + 40, 9, ads_y - 1, (80, 80, 96))
     # bandy reklamowe (fikcyjne)
-    rect(st, 0, 80, BG_W - 1, 91, OUT)
+    rect(st, 0, ads_y, BG_W - 1, ads_y + 11, OUT)
     ads = [("REV GARAGE", ORANGE, OUT), ("TURBO", (40, 90, 220), WHITE), ("NOCNA LIGA", PINK, OUT),
            ("OPONY", YELLOW, OUT), ("OLEJ", (40, 170, 90), WHITE), ("1/4 MILI", RED, WHITE)]
     for i, (txt, bg, fg) in enumerate(ads):
         x0 = i * 80
-        rect(st, x0 + 1, 81, x0 + 78, 90, bg)
-        hline(st, x0 + 1, x0 + 78, 81, lerp(bg, WHITE, 0.35))
-        pf.draw(st, x0 + 40, 79, txt, fg, center=True)
+        rect(st, x0 + 1, ads_y + 1, x0 + 78, ads_y + 10, bg)
+        hline(st, x0 + 1, x0 + 78, ads_y + 1, lerp(bg, WHITE, 0.35))
+        pf.draw(st, x0 + 40, ads_y - 1, txt, fg, center=True)
     # barierka
-    rect(st, 0, 92, BG_W - 1, 99, (20, 20, 28))
-    hline(st, 0, BG_W - 1, 93, (170, 170, 186))
-    hline(st, 0, BG_W - 1, 97, (130, 130, 146))
+    rect(st, 0, h - 8, BG_W - 1, h - 1, (20, 20, 28))
+    hline(st, 0, BG_W - 1, h - 7, (170, 170, 186))
+    hline(st, 0, BG_W - 1, h - 3, (130, 130, 146))
     for x in range(0, BG_W, 16):
-        vline(st, x, 92, 99, (150, 150, 166))
+        vline(st, x, h - 8, h - 1, (150, 150, 166))
     save(st, "sprites/track/stands.png")
 
-    # Nawierzchnia 480x96: ściana, pas daleki, linia, pas bliski, krawędź.
+    # Nawierzchnia 480x60: ściana, pas daleki (ziemia FAR_GROUND), linia środkowa,
+    # pas bliski (ziemia NEAR_GROUND), krawężnik.
     rnd = random.Random(77)
-    h = 96
+    h = ROAD_H
     rd = new(BG_W, h, (48, 46, 58))
-    rect(rd, 0, 0, BG_W - 1, 11, (132, 132, 146))
+    rect(rd, 0, 0, BG_W - 1, 5, (132, 132, 146))
     hline(rd, 0, BG_W - 1, 0, (186, 186, 198))
     hline(rd, 0, BG_W - 1, 1, (160, 160, 174))
     for x in range(0, BG_W, 32):
-        vline(rd, x, 2, 11, (104, 104, 118))
+        vline(rd, x, 2, 5, (104, 104, 118))
     for i, c in enumerate([RED, (40, 90, 220), YELLOW]):
         x0 = 20 + i * 160
-        rect(rd, x0, 4, x0 + 40, 9, c)
-        hline(rd, x0, x0 + 40, 4, lerp(c, WHITE, 0.4))
-    rect(rd, 0, 12, BG_W - 1, 13, (24, 22, 30))
+        rect(rd, x0, 2, x0 + 40, 4, c)
+        hline(rd, x0, x0 + 40, 2, lerp(c, WHITE, 0.4))
+    rect(rd, 0, 6, BG_W - 1, 7, (24, 22, 30))
     rp = rd.load()
-    for y in range(14, 86):
+    for y in range(8, 55):
         for x in range(BG_W):
             r = rnd.random()
             if r < 0.07:
                 rp[x, y] = rgba((60, 58, 72))
             elif r < 0.12:
                 rp[x, y] = rgba((38, 36, 46))
-    # ślady gumy na środku pasów
-    for lane_y in (31, 69):
-        for y in range(lane_y - 4, lane_y + 5):
+    # ślady gumy na pasach, tuż nad ziemią pod kołami
+    for lane_y in (FAR_GROUND - 5, NEAR_GROUND - 5):
+        for y in range(lane_y - 3, lane_y + 4):
             for x in range(BG_W):
-                if rnd.random() < 0.5 and abs(y - lane_y) < 3 or rnd.random() < 0.15:
+                if rnd.random() < 0.5 and abs(y - lane_y) < 2 or rnd.random() < 0.15:
                     rp[x, y] = rgba((36, 34, 44))
-    rect(rd, 0, 48, BG_W - 1, 51, (40, 38, 50))
+    rect(rd, 0, 30, BG_W - 1, 33, (40, 38, 50))
     for x in range(0, BG_W, 24):
-        rect(rd, x, 49, x + 13, 50, (236, 236, 244))
-    rect(rd, 0, 86, BG_W - 1, 87, (220, 220, 232))
-    rect(rd, 0, 88, BG_W - 1, 95, (96, 96, 110))
+        rect(rd, x, 31, x + 13, 32, (236, 236, 244))
+    hline(rd, 0, BG_W - 1, 55, (220, 220, 232))
+    rect(rd, 0, 56, BG_W - 1, 58, (96, 96, 110))
     for x in range(0, BG_W, 20):
-        rect(rd, x, 88, x + 9, 95, (200, 40, 48))
-    hline(rd, 0, BG_W - 1, 95, OUT)
+        rect(rd, x, 56, x + 9, 58, (200, 40, 48))
+    hline(rd, 0, BG_W - 1, 59, OUT)
     save(rd, "sprites/track/road.png")
 
     # Opony-bandy 48x24 (kafelek).
@@ -1653,31 +1677,28 @@ def gen_track():
         tire(bt, cx, 17, paint[2] if i % 2 == 0 else (60, 60, 70))
     save(bt, "sprites/track/barrier_tires.png")
 
-    # Linia startu i mety (skośne, przez oba pasy, wys. 72 = y 14..85 nawierzchni).
-    sl = new(16, 72)
-    for y in range(72):
-        x = (71 - y) // 6
+    # Linia startu i mety (skośne, przez oba pasy: wys. 48 = asfalt y 8..55 nawierzchni).
+    sl = new(16, 48)
+    for y in range(48):
+        x = (47 - y) // 6
         rect(sl, x, y, x + 3, y, (236, 236, 244))
     save(sl, "sprites/track/start_line.png")
-    fl = new(20, 72)
-    for y in range(72):
-        x = (71 - y) // 6
+    fl = new(20, 48)
+    for y in range(48):
+        x = (47 - y) // 6
         for k in range(8):
             c = OUT if ((k // 4) + (y // 4)) % 2 else (236, 236, 244)
             put(fl, x + k, y, c)
     save(fl, "sprites/track/finish_line.png")
 
-    # Tablica "META" na słupie 40x64.
-    sg = new(40, 64)
-    rect(sg, 18, 20, 21, 63, (90, 90, 104))
-    vline(sg, 18, 20, 63, (140, 140, 156))
-    rect(sg, 1, 1, 38, 22, OUT)
-    for y in range(2, 22):
-        for x in range(2, 38):
+    # Tablica "META" 36x15 na ścianie toru (szachownica, napis na ciemnym polu).
+    sg = new(36, 15)
+    rect(sg, 1, 1, 34, 13, OUT)
+    for y in range(2, 13):
+        for x in range(2, 34):
             put(sg, x, y, WHITE if ((x // 3) + (y // 3)) % 2 else (30, 30, 36))
-    rect(sg, 6, 6, 33, 17, OUT)
-    pf.draw(sg, 20, 4, "META", YELLOW, center=True)
-    sg = outline(sg)
+    rect(sg, 5, 3, 30, 11, OUT)
+    pf.draw(sg, 18, 1, "META", YELLOW, center=True)
     save(sg, "sprites/track/sign_meta.png")
 
 
@@ -1705,29 +1726,27 @@ def gen_fx():
 
 
 def gen_track_signs():
-    """Tablice odległości 100/200/300 m na słupkach (32x34)."""
+    """Tablice odległości 100/200/300 m na ścianie toru (33x13)."""
     for dist in (100, 200, 300):
-        img = new(32, 34)
-        rect(img, 15, 14, 16, 33, (110, 110, 126))
-        vline(img, 15, 14, 33, (150, 150, 166))
-        rect(img, 0, 0, 31, 14, OUT)
-        rect(img, 1, 1, 30, 13, (236, 236, 244))
-        hline(img, 1, 30, 1, WHITE)
-        hline(img, 1, 30, 13, (176, 176, 190))
-        pf.draw(img, 16, 1, f"{dist} M", (24, 22, 34), center=True)
+        img = new(33, 13)
+        rect(img, 0, 0, 32, 12, OUT)
+        rect(img, 1, 1, 31, 11, (236, 236, 244))
+        hline(img, 1, 31, 1, WHITE)
+        hline(img, 1, 31, 11, (176, 176, 190))
+        pf.draw(img, 17, 0, f"{dist} M", (24, 22, 34), center=True)
         save(img, f"sprites/track/dist_{dist}.png")
 
 
 # ---------------------------------------------------------------------------
 # Choinka startowa (HUD) + lampki
 # ---------------------------------------------------------------------------
-TREE_W, TREE_H = 32, 90
+TREE_W, TREE_H = 22, 56
 TREE_LAYOUT = {
     # Kolumna lewa = gracz, prawa = rywal. Współrzędne lewego górnego rogu nakładki.
-    "columns_x": [5, 19],
-    "prestage_y": 4, "stage_y": 10,
-    "amber_y": [17, 28, 39], "green_y": 50, "red_y": 61,
-    "small_size": [8, 4], "big_size": [8, 8],
+    "columns_x": [3, 13],
+    "prestage_y": 3, "stage_y": 7,
+    "amber_y": [11, 18, 25], "green_y": 32, "red_y": 39,
+    "small_size": [6, 3], "big_size": [6, 6],
 }
 
 
@@ -1754,12 +1773,12 @@ def lamp(size, col, on):
 
 def gen_tree():
     t = new(TREE_W, TREE_H)
-    rect(t, 14, 70, 17, TREE_H - 1, (90, 90, 104))
-    vline(t, 14, 70, TREE_H - 1, (140, 140, 156))
-    rect(t, 1, 1, TREE_W - 2, 71, (20, 20, 26))
-    rect(t, 2, 2, TREE_W - 3, 70, (36, 36, 44))
-    vline(t, 15, 2, 70, (20, 20, 26))
-    vline(t, 16, 2, 70, (20, 20, 26))
+    rect(t, 9, 46, 12, TREE_H - 1, (90, 90, 104))
+    vline(t, 9, 46, TREE_H - 1, (140, 140, 156))
+    rect(t, 1, 1, TREE_W - 2, 46, (20, 20, 26))
+    rect(t, 2, 2, TREE_W - 3, 45, (36, 36, 44))
+    vline(t, 10, 2, 45, (20, 20, 26))
+    vline(t, 11, 2, 45, (20, 20, 26))
     L = TREE_LAYOUT
     for cx in L["columns_x"]:
         for key, col in (("prestage_y", (255, 240, 170)), ("stage_y", (255, 240, 170))):
@@ -1780,14 +1799,15 @@ def gen_tree():
 
 # ---------------------------------------------------------------------------
 # Deska rozdzielcza wyścigu (scripts/race/dashboard.gd): zegary, pedały, przyciski biegów,
-# lewarek skrzyni, diody, tło; paski i stoper dla nakładki wyścigu.
+# lewarek skrzyni, diody, doładowanie, tło; paski i stoper dla nakładki wyścigu.
 #
-# Zegary mają skalę na górnym łuku (180°: zero z lewej, maksimum z prawej), a pod osią
-# wskazówki okienko wyświetlacza (bieg w obrotomierzu, prędkość w prędkościomierzu),
-# którego wskazówka nigdy nie zasłania. Rozmiary, okienka, osie wskazówek i kulisa lewarka
-# trafiają do hud/dash.json, które czyta deska.
+# Deska ma DASH_H px (w pikselach sceny wyścigu, którą telefon powiększa 2×). Zegary mają skalę
+# na górnym łuku (180°: zero z lewej, maksimum z prawej) i płaski dół: okienko wyświetlacza
+# (bieg w obrotomierzu, prędkość w prędkościomierzu) leży pod osią wskazówki i sięga dolnej
+# krawędzi tarczy, więc zegar jest niższy niż szeroki. Rozmiary, środki tarcz, okienka, osie
+# wskazówek i kulisa lewarka trafiają do hud/dash.json, które czyta deska.
 # ---------------------------------------------------------------------------
-DASH_H = 82                     # Dashboard.HEIGHT
+DASH_H = 54                     # Dashboard.HEIGHT
 DIAL_FACE = (18, 16, 30)
 DIAL_FACE_IN = (23, 21, 38)
 DIAL_BEZEL = [(222, 226, 242), (156, 160, 184), (92, 94, 120), (62, 62, 84)]
@@ -1806,29 +1826,33 @@ def arc_angle(frac):
     return math.pi * (1.0 - frac)
 
 
-def dash_dial(size, bezel, ticks, labels, label_r, unit, lcd, tiny_unit=None):
-    """Tarcza zegara.
+def dash_dial(w, h, bezel, ticks, labels, label_r, unit, lcd_size, end_dy=-10):
+    """Tarcza zegara szerokości w (koło o promieniu w/2 i środku w (w/2, w/2)) przycięta
+    płasko na wysokości h.
 
-    ticks: [(ułamek skali, długość kreski)], labels: [(ułamek, napis)] na promieniu label_r,
-    unit: (napis jednostki, górna krawędź wersalików względem osi), lcd: (szer., wys., y od osi)
-    — okienko wyświetlacza pod osią. Zwraca (obraz, prostokąt okienka [x, y, w, h]).
+    ticks: [(ułamek skali, długość kreski)], labels: [(ułamek, napis)] na promieniu label_r
+    (napisy na końcach skali leżą nad poziomą kreską, end_dy = górna krawędź komórki względem
+    osi), unit: (napis jednostki, górna krawędź komórki napisu względem osi) albo None,
+    lcd_size: (szer., wys.) okienka wyświetlacza na dole tarczy, pod osią.
+    Zwraca (obraz, prostokąt wnętrza okienka [x, y, w, h], środek [x, y]).
     """
-    img = new(size, size)
+    img = new(w, h)
     p = img.load()
-    c = size / 2
-    R = size / 2
-    for y in range(size):
-        for x in range(size):
+    c = w / 2
+    R = w / 2
+    for y in range(h):
+        for x in range(w):
             d = circle_px(c, c, x, y)
             if d > R:
                 continue
-            if d > R - 1:
+            edge = min(R - d, h - (y + 0.5))
+            if edge < 1:
                 col = OUT
-            elif d > R - bezel + 1:
+            elif edge < bezel - 1:
                 ang = math.atan2(y + 0.5 - c, x + 0.5 - c)
                 t = (math.sin(ang + math.pi * 0.75) + 1) / 2
                 col = dither_pick(DIAL_BEZEL, t, x, y)
-            elif d > R - bezel:
+            elif edge < bezel:
                 col = OUT
             else:
                 col = DIAL_FACE_IN if d < R - bezel - 6 else DIAL_FACE
@@ -1846,30 +1870,25 @@ def dash_dial(size, bezel, ticks, labels, label_r, unit, lcd, tiny_unit=None):
     for frac, text in labels:
         tw = pf.text_width(text)
         if frac in (0, 1):
-            # Napisy na końcach skali: nad poziomą kreską, wsunięte do środka tarczy.
             edge = r_out - major_len - 1
             x0 = int(c - edge) if frac == 0 else int(c + edge) - tw
-            pf.draw(img, x0, int(c) - 10, text, DIAL_TEXT)
+            pf.draw(img, x0, int(c) + end_dy, text, DIAL_TEXT)
             continue
         a = arc_angle(frac)
         lx = c + math.cos(a) * label_r
         ly = c - math.sin(a) * label_r
         pf.draw(img, int(round(lx - tw / 2)), int(round(ly)) - 6, text, DIAL_TEXT)
     if unit:
-        pf.draw(img, int(c), int(c) + unit[1] - 3, unit[0], DIAL_UNIT, center=True)
-    if tiny_unit:
-        tiny_text(img, int(c), int(c) + tiny_unit[1], tiny_unit[0], DIAL_MINOR, center=True)
-    if not lcd:
-        return img, None
-    lw, lh, ly0 = lcd
+        pf.draw(img, int(c), int(c) + unit[1], unit[0], DIAL_UNIT, center=True)
+    lw, lh = lcd_size
     lx0 = int(c) - lw // 2
-    ly0 = int(c) + ly0
-    rect(img, lx0, ly0, lx0 + lw - 1, ly0 + lh - 1, OUT)
-    rect(img, lx0 + 1, ly0 + 1, lx0 + lw - 2, ly0 + lh - 2, LCD_BG)
-    for yy in range(ly0 + 2, ly0 + lh - 1, 2):
+    ly0 = h - lh
+    rect(img, lx0, ly0, lx0 + lw - 1, h - 1, OUT)
+    rect(img, lx0 + 1, ly0 + 1, lx0 + lw - 2, h - 3, LCD_BG)
+    for yy in range(ly0 + 2, h - 2, 2):
         hline(img, lx0 + 1, lx0 + lw - 2, yy, LCD_LINE)
-    hline(img, lx0 + 1, lx0 + lw - 2, ly0 + lh - 1, (70, 68, 96))
-    return img, [lx0 + 1, ly0 + 1, lw - 2, lh - 2]
+    hline(img, lx0 + 1, lx0 + lw - 2, h - 2, (70, 68, 96))
+    return img, [lx0 + 1, ly0 + 1, lw - 2, lh - 3], [int(c), int(c)]
 
 
 def dash_needle(length, tail):
@@ -1881,7 +1900,7 @@ def dash_needle(length, tail):
     return outline(n)
 
 
-def dash_hub(size=8):
+def dash_hub(size=6):
     hub = new(size, size)
     r = size / 2
     for y in range(size):
@@ -1889,7 +1908,7 @@ def dash_hub(size=8):
             dd = circle_px(r, r, x, y)
             if dd <= r:
                 col = OUT if dd > r - 1 else ((178, 182, 204) if x + y < size - 1 else (96, 98, 122))
-                if dd < 1.5:
+                if dd < 1.2:
                     col = NEEDLE
                 put(hub, x, y, col)
     return hub
@@ -1959,9 +1978,12 @@ def dash_pedal(w, plate_h, arm_h, pressed, sink, slots="h"):
     return img
 
 
+SHIFT_W, SHIFT_H = 44, 28       # Dashboard.SHIFT_SIZE
+
+
 def dash_shift_button(up, pressed):
-    """Przycisk zmiany biegu 46x44: strzałka i podpis BIEG + / BIEG −; wciśnięty zjeżdża o 2 px."""
-    W, H = 46, 44
+    """Przycisk zmiany biegu: strzałka i podpis BIEG + / BIEG −; wciśnięty zjeżdża o 2 px."""
+    W, H = SHIFT_W, SHIFT_H
     img = new(W, H)
     oy = 2 if pressed else 0
     if not pressed:
@@ -1981,27 +2003,26 @@ def dash_shift_button(up, pressed):
             hline(img, x0 + 1, x1 - 1, y0 + 2, (200, 90, 20))
         vline(img, x0 + 1, y0 + 2, y1 - 2, G3)
         hline(img, x0 + 1, x1 - 1, y1 - 1, G1)
-        hline(img, x0 + 1, x1 - 1, y1 - 2, G1)
         vline(img, x1 - 1, y0 + 2, y1 - 1, G1)
     for (cx_, cy_) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
         img.putpixel((cx_, cy_), T)
     for (cx_, cy_, ix, iy) in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
         img.putpixel((cx_ + ix, cy_ + iy), rgba(OUT))
-    # Strzałka 18x9 z obrysem.
+    # Strzałka 12x6 z obrysem.
     cx = (x0 + x1 + 1) // 2
     arrow = new(W, H)
     col = YELLOW if pressed else WHITE
-    for k in range(9):
-        row = k if up else 8 - k
+    for k in range(6):
+        row = k if up else 5 - k
         half = k + 1
-        hline(arrow, cx - half, cx + half - 1, oy + 7 + row, col)
+        hline(arrow, cx - half, cx + half - 1, oy + 4 + row, col)
     img.alpha_composite(outline(arrow))
     text = "BIEG +" if up else "BIEG −"
-    pf.draw(img, cx, oy + 22, text, YELLOW if pressed else (236, 236, 246), center=True)
+    pf.draw(img, cx, oy + 11, text, YELLOW if pressed else (236, 236, 246), center=True)
     return img
 
 
-SHIFTER = {"pitch": 10, "x0": 9, "top": 13, "mid": 28, "bottom": 43, "knob": 10, "height": 56}
+SHIFTER = {"pitch": 6, "x0": 4, "top": 10, "mid": 16, "bottom": 22, "knob": 6, "height": 32}
 
 
 def dash_shifter_plate(gears):
@@ -2021,9 +2042,6 @@ def dash_shifter_plate(gears):
     vline(img, W - 2, 2, H - 2, (34, 32, 48))
     for (cx_, cy_) in ((0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1)):
         img.putpixel((cx_, cy_), T)
-    for (sx, sy) in ((3, 3), (W - 5, 3), (3, H - 5), (W - 5, H - 5)):
-        rect(img, sx, sy, sx + 1, sy + 1, (120, 120, 146))
-        put(img, sx + 1, sy + 1, (40, 38, 56))
 
     def groove(x0, y0, x1, y1):
         rect(img, x0, y0, x1, y1, (8, 8, 14))
@@ -2037,10 +2055,10 @@ def dash_shifter_plate(gears):
         y1 = S["bottom"] + 1 if bot_g <= gears else S["mid"] + 1
         groove(x - 2, y0, x + 1, y1)
         if top_g <= gears:
-            tiny_text(img, x, 2, str(top_g), (196, 196, 216), center=True)
+            tiny_text(img, x, 2, str(top_g), (210, 210, 228), center=True)
         if bot_g <= gears:
-            tiny_text(img, x, H - 8, str(bot_g), (196, 196, 216), center=True)
-    # Dolna i prawa krawędź rowków jaśniejsza (wycięcie w płycie).
+            tiny_text(img, x, H - 7, str(bot_g), (210, 210, 228), center=True)
+    # Dolna krawędź rowków jaśniejsza (wycięcie w płycie).
     px = img.load()
     for y in range(1, H - 1):
         for x in range(1, W - 1):
@@ -2050,75 +2068,117 @@ def dash_shifter_plate(gears):
     return img
 
 
-def dash_knob():
-    k = new(10, 10)
-    for y in range(10):
-        for x in range(10):
-            dd = circle_px(5, 5, x, y)
-            if dd <= 5:
-                if dd > 4.1:
+def dash_knob(size=6):
+    k = new(size, size)
+    r = size / 2
+    for y in range(size):
+        for x in range(size):
+            dd = circle_px(r, r, x, y)
+            if dd <= r:
+                if dd > r - 0.9:
                     col = OUT
                 else:
-                    t = ((x + 0.5) + (y + 0.5)) / 10.0
+                    t = ((x + 0.5) + (y + 0.5)) / size
                     col = dither_pick([(250, 250, 255), (196, 198, 214), (120, 122, 146), (76, 76, 98)], t * 0.9, x, y)
                 put(k, x, y, col)
-    put(k, 3, 3, WHITE)
+    put(k, 2, 2, WHITE)
     return k
+
+
+def bar_frame(w, h=8):
+    b = new(w, h)
+    rect(b, 0, 0, w - 1, h - 1, OUT)
+    rect(b, 1, 1, w - 2, h - 2, (60, 60, 74))
+    rect(b, 2, 2, w - 3, h - 3, (16, 16, 24))
+    return b
+
+
+def bar_fill(cols, w, h=8):
+    b = new(w, h)
+    for x in range(2, w - 2):
+        t = (x - 2) / max(1, w - 5)
+        for y in range(2, h - 2):
+            c = dither_pick(cols, t, x, y)
+            if y == 2:
+                c = lerp(c, WHITE, 0.35)
+            if y == h - 3:
+                c = lerp(c, OUT, 0.3)
+            put(b, x, y, c)
+    return b
+
+
+TURBO_SEGMENTS = 9
+
+
+def turbo_bar(lit):
+    """Doładowanie: 9 segmentów (co 2/9 bar) w ramce 30x8; lit = zapalone (od niebieskich do
+    czerwonych), inaczej ciemne."""
+    W, H = 3 * TURBO_SEGMENTS + 3, 8
+    b = new(W, H)
+    rect(b, 0, 0, W - 1, H - 1, OUT)
+    rect(b, 1, 1, W - 2, H - 2, (10, 9, 18))
+    cols = [(70, 170, 255)] * 5 + [(255, 214, 64)] * 2 + [(255, 90, 50)] * 2
+    for i in range(TURBO_SEGMENTS):
+        x0 = 2 + 3 * i
+        c = cols[i] if lit else lerp(cols[i], (10, 9, 18), 0.78)
+        rect(b, x0, 2, x0 + 1, H - 3, c)
+        if lit:
+            put(b, x0, 2, lerp(c, WHITE, 0.5))
+    return b
 
 
 def gen_hud():
     layout = {"height": DASH_H}
 
-    # Prędkościomierz 76x76 (największy zegar): km/h do 300 albo mph do 200, prędkość w LCD.
-    speedo_ticks_kmh = scale_ticks(30, 5, 5, 2)
-    speedo_ticks_mph = scale_ticks(20, 5, 5, 2)
-    img, lcd = dash_dial(76, 5, speedo_ticks_kmh, [(0, "0"), (1 / 3, "100"), (2 / 3, "200"), (1, "300")],
-                         22, ("KM/H", 22), (44, 18, 3))
+    # Prędkościomierz 58x52: km/h do 300 albo mph do 200 (opisy na końcach skali, jednostka
+    # u góry), prędkość w okienku na dole.
+    sp_ticks_kmh = scale_ticks(12, 2, 3, 1)
+    sp_ticks_mph = scale_ticks(8, 2, 3, 1)
+    img, lcd, center = dash_dial(58, 52, 3, sp_ticks_kmh, [(0, "0"), (1, "300")],
+                                 0, ("KM/H", -20), (38, 19), end_dy=-12)
     save(img, "hud/speedo_kmh.png")
-    img, _ = dash_dial(76, 5, speedo_ticks_mph, [(0, "0"), (0.25, "50"), (0.5, "100"), (0.75, "150"), (1, "200")],
-                       22, ("MPH", 22), (44, 18, 3))
+    img, _, _ = dash_dial(58, 52, 3, sp_ticks_mph, [(0, "0"), (1, "200")],
+                          0, ("MPH", -20), (38, 19), end_dy=-12)
     save(img, "hud/speedo_mph.png")
-    layout["speedo"] = {"size": 76, "lcd": lcd, "needle_pivot": [2, 28], "zone_radius": [0, 0]}
+    layout["speedo"] = {"size": [58, 52], "center": center, "lcd": lcd, "needle_pivot": [2, 21],
+                        "zone_radius": [0, 0]}
 
-    # Obrotomierz 64x64: 0–10 tys. obr./min (opisy 2–8), czerwone pole i okno startu rysuje gra
-    # w pierścieniu zone_radius (pod jasnymi kreskami), bieg w okienku pod osią.
-    img, lcd = dash_dial(64, 4, scale_ticks(20, 2, 4, 2),
-                         [(i / 10, str(i)) for i in range(2, 9, 2)], 19, None, (18, 20, 3))
+    # Obrotomierz 48x46: 0–10 tys. obr./min (opisy 2–8), czerwone pole i okno startu rysuje gra
+    # w pierścieniu zone_radius (pod jasnymi kreskami), bieg w okienku na dole.
+    img, lcd, center = dash_dial(48, 46, 3, scale_ticks(10, 2, 2, 1),
+                                 [(i / 10, str(i)) for i in range(2, 9, 2)], 14, None, (18, 19))
     save(img, "hud/tacho.png")
-    layout["tacho"] = {"size": 64, "lcd": lcd, "needle_pivot": [2, 23], "zone_radius": [23.5, 27.5]}
+    layout["tacho"] = {"size": [48, 46], "center": center, "lcd": lcd, "needle_pivot": [2, 16],
+                       "zone_radius": [17.5, 20.5]}
 
-    # Doładowanie turbo 44x44: 0–2 bar.
-    img, lcd = dash_dial(44, 3, scale_ticks(8, 4, 3, 1), [(0, "0"), (0.5, "1"), (1, "2")], 10,
-                         ("BAR", 4), None)
-    save(img, "hud/turbo.png")
-    layout["turbo"] = {"size": 44, "needle_pivot": [2, 15], "max_bar": 2.0}
+    save(dash_needle(21, 3), "hud/needle_speedo.png")
+    save(dash_needle(16, 3), "hud/needle_tacho.png")
+    save(dash_hub(6), "hud/gauge_hub.png")
 
-    save(dash_needle(28, 4), "hud/needle_speedo.png")
-    save(dash_needle(23, 3), "hud/needle_tacho.png")
-    save(dash_needle(15, 3), "hud/needle_turbo.png")
-    save(dash_hub(8), "hud/gauge_hub.png")
-    save(dash_hub(6), "hud/gauge_hub_small.png")
+    # Doładowanie turbo: segmenty 0–2 bar (ramka zgaszona + zapalona do TextureProgressBar).
+    save(turbo_bar(False), "hud/turbo_off.png")
+    save(turbo_bar(True), "hud/turbo_on.png")
+    layout["turbo"] = {"max_bar": 2.0, "segments": TURBO_SEGMENTS}
 
-    # Diody zmiany biegu 6x6 na listwie 66x10 (8 diod co 8 px).
+    # Diody zmiany biegu 5x5 na listwie 51x7 (8 diod co 6 px).
     for name, col in (("off", (46, 44, 64)), ("green", (60, 240, 90)), ("yellow", (255, 214, 64)),
                       ("red", (255, 56, 56))):
-        led = new(6, 6)
-        rect(led, 1, 0, 4, 5, OUT)
-        rect(led, 0, 1, 5, 4, OUT)
-        rect(led, 1, 1, 4, 4, col)
+        led = new(5, 5)
+        rect(led, 1, 0, 3, 4, OUT)
+        rect(led, 0, 1, 4, 3, OUT)
+        rect(led, 1, 1, 3, 3, col)
         if name != "off":
             put(led, 1, 1, lerp(col, WHITE, 0.6))
         save(led, f"hud/led_{name}.png")
-    strip = new(66, 10)
-    rect(strip, 0, 0, 65, 9, OUT)
-    rect(strip, 1, 1, 64, 8, (10, 9, 18))
-    hline(strip, 1, 64, 8, (60, 58, 84))
-    for (cx_, cy_) in ((0, 0), (65, 0), (0, 9), (65, 9)):
+    strip = new(51, 7)
+    rect(strip, 0, 0, 50, 6, OUT)
+    rect(strip, 1, 1, 49, 5, (10, 9, 18))
+    for (cx_, cy_) in ((0, 0), (50, 0), (0, 6), (50, 6)):
         strip.putpixel((cx_, cy_), T)
     save(strip, "hud/led_strip.png")
-    layout["leds"] = {"count": 8, "x0": 2, "y": 2, "pitch": 8}
+    layout["leds"] = {"count": 8, "x0": 2, "y": 1, "pitch": 6}
 
-    # Tło deski 480x82 (kafelek): ciemny fiolet z drobną kratką, u góry linia jak w pasku górnym.
+    # Tło deski 480xDASH_H (kafelek): ciemny fiolet z drobną kratką, u góry linia jak w pasku górnym.
     db = new(BG_W, DASH_H)
     dp = db.load()
     for y in range(DASH_H):
@@ -2129,8 +2189,8 @@ def gen_hud():
     hline(db, 0, BG_W - 1, 2, (40, 34, 62))
     save(db, "hud/dash_bg.png")
 
-    # Pedały: sprzęgło i hamulec na ramieniu, gaz z zawiasem u dołu (dłuższy, otwory okrągłe).
-    pedals = {"clutch": (36, 56, 6, 6, "h"), "brake": (36, 56, 6, 6, "h"), "gas": (38, 62, 0, 8, "o")}
+    # Pedały 40 px szerokości: sprzęgło i hamulec na ramieniu, gaz z zawiasem u dołu (otwory okrągłe).
+    pedals = {"clutch": (40, 36, 4, 5, "h"), "brake": (40, 36, 4, 5, "h"), "gas": (40, 40, 0, 6, "o")}
     for name, (w, ph, arm, sink, slots) in pedals.items():
         save(dash_pedal(w, ph, arm, False, sink, slots), f"hud/pedal_{name}.png")
         save(dash_pedal(w, ph, arm, True, sink, slots), f"hud/pedal_{name}_down.png")
@@ -2140,11 +2200,12 @@ def gen_hud():
     for up, nm in ((True, "up"), (False, "down")):
         save(dash_shift_button(up, False), f"hud/shift_{nm}.png")
         save(dash_shift_button(up, True), f"hud/shift_{nm}_down.png")
+    layout["shift_button"] = [SHIFT_W, SHIFT_H]
 
     # Lewarek: kulisy dla 6, 7 i 8 biegów i gałka.
     for g in (6, 7, 8):
         save(dash_shifter_plate(g), f"hud/shifter_{g}.png")
-    save(dash_knob(), "hud/shifter_knob.png")
+    save(dash_knob(SHIFTER["knob"]), "hud/shifter_knob.png")
     layout["shifter"] = dict(SHIFTER)
 
     # Stoper nakładki wyścigu 72x16.
@@ -2160,30 +2221,13 @@ def gen_hud():
         lt.putpixel((cx_, cy_), T)
     save(lt, "hud/lcd_timer.png")
 
-    # Paski (temperatura opon, postęp): ramka 104x10 + wypełnienia o tym samym rozmiarze.
-    bu = new(104, 10)
-    rect(bu, 0, 0, 103, 9, OUT)
-    rect(bu, 1, 1, 102, 8, (60, 60, 74))
-    rect(bu, 2, 2, 101, 7, (16, 16, 24))
-    save(bu, "hud/bar_under.png")
-
-    def bar_fill(cols):
-        b = new(104, 10)
-        for x in range(2, 102):
-            t = (x - 2) / 99
-            for y in range(2, 8):
-                c = dither_pick(cols, t, x, y)
-                if y == 2:
-                    c = lerp(c, WHITE, 0.35)
-                if y == 7:
-                    c = lerp(c, OUT, 0.3)
-                put(b, x, y, c)
-        return b
-
-    save(bar_fill([(40, 90, 240), (40, 200, 240), (60, 230, 90), (250, 220, 50), (255, 120, 30), (240, 40, 40)]),
+    # Paski: postęp obu aut 40x8 i temperatura opon 80x8 (ramka + wypełnienie tego samego rozmiaru).
+    save(bar_frame(40), "hud/bar_under.png")
+    save(bar_fill([(40, 200, 90), (80, 240, 120)], 40), "hud/bar_fill_green.png")
+    save(bar_fill([(200, 30, 40), (255, 80, 70)], 40), "hud/bar_fill_red.png")
+    save(bar_frame(80), "hud/temp_under.png")
+    save(bar_fill([(40, 90, 240), (40, 200, 240), (60, 230, 90), (250, 220, 50), (255, 120, 30), (240, 40, 40)], 80),
          "hud/bar_fill_temp.png")
-    save(bar_fill([(40, 200, 90), (80, 240, 120)]), "hud/bar_fill_green.png")
-    save(bar_fill([(200, 30, 40), (255, 80, 70)]), "hud/bar_fill_red.png")
 
     save_json(layout, "hud/dash.json")
 

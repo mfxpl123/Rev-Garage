@@ -1,31 +1,39 @@
 class_name Dashboard
 extends Control
-## Deska rozdzielcza wyścigu: pas [constant HEIGHT] px na dole ekranu i przyciski biegów nad nim.
+## Deska rozdzielcza wyścigu: pas [constant HEIGHT] px na dole sceny i przyciski biegów nad nim.
+## Na telefonie scena wyścigu jest powiększona ([member PixelScaler.zoom], zwykle 2×), więc deska
+## zajmuje ok. 35–40% wysokości ekranu; wymiary niżej są w pikselach sceny.
 ##
-## Od lewej: pedały SPRZĘGŁO i HAMULEC, nad nimi przyciski ▲ BIEG + i ▼ BIEG −; obrotomierz
-## z listwą diod zmiany biegu i numerem biegu w okienku; prędkościomierz (na środku ekranu)
-## z prędkością w okienku; wskaźnik doładowania TURBO (tylko auta z turbo); lewarek skrzyni,
-## który przesuwa się przy każdej zmianie biegu; pedał GAZ.
+## Od lewej, na całą szerokość bezpiecznego obszaru: pedały SPRZĘGŁO i HAMULEC (nad nimi,
+## nad deską, przyciski ▲ BIEG + i ▼ BIEG −); obrotomierz z listwą diod zmiany biegu i numerem
+## biegu w okienku; prędkościomierz z prędkością w okienku; doładowanie TURBO (tylko auta
+## z turbo) nad lewarkiem skrzyni, który przesuwa się przy każdej zmianie biegu; pedał GAZ.
+## Wolne miejsce rozkłada się równo między grupy (zegary trzymają się razem).
 ##
 ## Grafiki i ich układ (okienka wyświetlaczy, osie wskazówek, kulisa lewarka) pochodzą
 ## z generatora (assets/hud, hud/dash.json). Obszary dotyku ([member TouchPad.hit_rect]) są
-## większe niż obrazki (co najmniej 50x50 px widoku, więcej niż 44 pt na każdym telefonie),
-## skrajne sięgają krawędzi ekranu, a gaz także nad deskę.
+## większe niż obrazki: kolumny pedałów na całą wysokość deski i do dolnej krawędzi ekranu,
+## skrajne do bocznych krawędzi ekranu, gaz także nad deskę.
 
-const HEIGHT := 82
+const HEIGHT := 54
 const LAYOUT_PATH := "res://assets/hud/dash.json"
 const LCD_COLOR := Color(0.45, 1.0, 0.55)
 const LABEL_COLOR := Color(0.8, 0.8, 0.9)
 const PAD_NAMES: Array[String] = ["clutch", "brake", "up", "down", "gas"]
-## Lewa grupa: dwie kolumny po SLOT_W px (sprzęgło z ▲ nad nim, hamulec z ▼).
-const SLOT_W := 50
-const LEFT_W := SLOT_W * 2
-## Przyciski biegów: wysokość obrazka i odstęp od górnej krawędzi deski.
-const SHIFT_H := 44
-const SHIFT_GAP := 4
+## Lewa grupa: dwie kolumny po PEDAL_COL px (sprzęgło z ▲ nad nim, hamulec z ▼); podpis
+## SPRZĘGŁO ma 48 px, więc mieści się nad swoją kolumną z odstępem od podpisu HAMULEC.
+const PEDAL_COL := 48
+const LEFT_W := PEDAL_COL * 2
+## Kolumna gazu przy prawej krawędzi i grupa doładowania z lewarkiem obok niej.
+const GAS_W := 42
+const RIGHT_W := 30
+## Przyciski biegów: rozmiar obrazka i odstęp od górnej krawędzi deski.
+const SHIFT_SIZE := Vector2(44, 28)
+const SHIFT_GAP := 3
 ## Obszar dotyku gazu sięga tyle px nad deskę (wygodniej trafić kciukiem).
-const GAS_REACH := 72
-const GAP := 6
+const GAS_REACH := 30
+## Najwięcej wolnego miejsca między obrotomierzem a prędkościomierzem.
+const GAUGE_GAP_MAX := 6
 ## Diody zmiany biegu (od lewej): zapalają się co LED_STEP obr./min do optymalnego momentu.
 const LED_COLORS: Array[String] = ["green", "green", "green", "yellow", "yellow", "yellow", "red", "red"]
 const LED_STEP := 200.0
@@ -35,9 +43,16 @@ const KNOB_TIME := 0.15
 const BOOST_RISE := 0.35
 const BOOST_FALL := 0.12
 
+## Wcięcia ekranu w pikselach sceny (x lewo, y góra, z prawo, w dół): tło i obszary dotyku
+## skrajnych pedałów sięgają pod nie. Ustawia scena wyścigu.
+var edge_insets := Vector4.ZERO:
+	set(value):
+		edge_insets = value
+		_layout()
 var tacho: Gauge
 var speedo: Gauge
-var turbo: Gauge
+## Wskaźnik doładowania (segmenty 0–2 bar).
+var turbo: TextureProgressBar
 var pads := {}
 ## Doładowanie pokazywane na wskaźniku (bar).
 var boost := 0.0
@@ -53,6 +68,8 @@ var _led_tex := {}
 var _gear_label: Label
 var _speed_label: Label
 var _turbo_box: Control
+var _turbo_max := 2.0
+var _turbo_segments := 9
 var _shifter: TextureRect
 var _knob: TextureRect
 var _knob_tween: Tween
@@ -82,32 +99,38 @@ func _ready() -> void:
 	_add_label("gas", "GAZ")
 
 	var t: Dictionary = _layout_data["tacho"]
-	tacho = _make_gauge(t, preload("res://assets/hud/needle_tacho.png"),
-		preload("res://assets/hud/gauge_hub.png"))
+	tacho = _make_gauge(t, preload("res://assets/hud/needle_tacho.png"))
 	tacho.dial = preload("res://assets/hud/tacho.png")
 	tacho.max_value = 10000.0
 	_gear_label = _add_lcd_label(tacho, t["lcd"])
 	_gear_label.text = "1"
 
 	var s: Dictionary = _layout_data["speedo"]
-	speedo = _make_gauge(s, preload("res://assets/hud/needle_speedo.png"),
-		preload("res://assets/hud/gauge_hub.png"))
+	speedo = _make_gauge(s, preload("res://assets/hud/needle_speedo.png"))
 	set_units("kmh")
 	_speed_label = _add_lcd_label(speedo, s["lcd"])
 	_speed_label.text = "0"
 
+	# Doładowanie: napis TURBO i segmenty (zgaszone pod spodem, zapalone odsłaniane od lewej).
+	var tb: Dictionary = _layout_data["turbo"]
+	_turbo_max = float(tb["max_bar"])
+	_turbo_segments = int(tb["segments"])
 	_turbo_box = Control.new()
 	_turbo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_turbo_box)
-	var tb: Dictionary = _layout_data["turbo"]
-	turbo = _make_gauge(tb, preload("res://assets/hud/needle_turbo.png"),
-		preload("res://assets/hud/gauge_hub_small.png"), _turbo_box)
-	turbo.dial = preload("res://assets/hud/turbo.png")
-	turbo.max_value = float(tb["max_bar"])
-	turbo.position = Vector2(0, 14)
+	turbo = TextureProgressBar.new()
+	turbo.texture_under = preload("res://assets/hud/turbo_off.png")
+	turbo.texture_progress = preload("res://assets/hud/turbo_on.png")
+	turbo.min_value = 0.0
+	turbo.max_value = _turbo_max
+	turbo.step = 0.0
+	turbo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turbo_box.add_child(turbo)
 	var tl := _make_label("TURBO", _turbo_box)
-	tl.position = Vector2(floorf((turbo.size.x - tl.get_minimum_size().x) / 2.0), 0)
-	_turbo_box.size = Vector2(turbo.size.x, turbo.position.y + turbo.size.y)
+	var bar_w := turbo.texture_under.get_width()
+	_turbo_box.size = Vector2(maxf(bar_w, tl.get_minimum_size().x), 20)
+	tl.position = Vector2(floorf((_turbo_box.size.x - tl.get_minimum_size().x) / 2.0), 0)
+	turbo.position = Vector2(floorf((_turbo_box.size.x - bar_w) / 2.0), 12)
 	_turbo_box.visible = false
 
 	_led_strip = TextureRect.new()
@@ -135,22 +158,20 @@ func _ready() -> void:
 	_set_gate(6)
 
 	resized.connect(_layout)
-	var ps := get_node_or_null(^"/root/PixelScaler")
-	if ps:
-		ps.layout_changed.connect(_layout)
 	_layout()
 
 
-func _make_gauge(data: Dictionary, needle: Texture2D, hub: Texture2D, parent: Node = self) -> Gauge:
+func _make_gauge(data: Dictionary, needle: Texture2D) -> Gauge:
 	var g := Gauge.new()
 	g.needle = needle
-	g.hub = hub
+	g.hub = preload("res://assets/hud/gauge_hub.png")
 	var piv: Array = data["needle_pivot"]
 	g.needle_pivot = Vector2(piv[0], piv[1])
-	if data.has("zone_radius"):
-		var zr: Array = data["zone_radius"]
-		g.zone_radius = Vector2(zr[0], zr[1])
-	parent.add_child(g)
+	var c: Array = data["center"]
+	g.center = Vector2(c[0], c[1])
+	var zr: Array = data["zone_radius"]
+	g.zone_radius = Vector2(zr[0], zr[1])
+	add_child(g)
 	return g
 
 
@@ -177,7 +198,14 @@ func _add_label(pad_name: String, text: String) -> void:
 
 
 ## Cyfry w okienku zegara: Rev Pixel 24 (wersaliki 14 px) na środku okienka [x, y, w, h].
+## Napis leży w przycinającym pudełku okienka (wiersz czcionki 24 px jest wyższy niż okienko).
 func _add_lcd_label(gauge: Gauge, lcd: Array) -> Label:
+	var box := Control.new()
+	box.clip_contents = true
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.position = Vector2(lcd[0], lcd[1])
+	box.size = Vector2(lcd[2], lcd[3])
+	gauge.add_child(box)
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", 24)
 	l.add_theme_color_override("font_color", LCD_COLOR)
@@ -187,9 +215,9 @@ func _add_lcd_label(gauge: Gauge, lcd: Array) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.clip_text = true
-	l.position = Vector2(lcd[0], float(lcd[1]) + floorf((float(lcd[3]) - 14.0) / 2.0) - 6.0)
+	l.position = Vector2(0, floorf((float(lcd[3]) - 14.0) / 2.0) - 6.0)
 	l.size = Vector2(lcd[2], 24)
-	gauge.add_child(l)
+	box.add_child(l)
 	return l
 
 
@@ -279,57 +307,56 @@ func _layout() -> void:
 	if _shifter == null:
 		return
 	var w := floorf(size.x)
-	var e := _safe_insets()
+	var e := edge_insets
 	_bg.position = Vector2(-e.x, 0)
 	_bg.size = Vector2(w + e.x + e.z, HEIGHT + e.w)
 
+	# Wolne miejsce: między zegarami najwyżej GAUGE_GAP_MAX, reszta po równo między grupy.
+	var fixed := LEFT_W + tacho.size.x + speedo.size.x + RIGHT_W + GAS_W
+	var spare := maxf(0.0, w - fixed)
+	var g_mid := floorf(minf(spare / 4.0, GAUGE_GAP_MAX))
+	var g := floorf((spare - g_mid) / 3.0)
+
 	# Lewa grupa (lewy kciuk): sprzęgło i hamulec, nad nimi ▲ BIEG + i ▼ BIEG −.
-	var shift_y := -float(SHIFT_H + SHIFT_GAP)
-	var hit_top := shift_y - 6.0
+	var shift_y := -SHIFT_SIZE.y - SHIFT_GAP
+	var hit_top := shift_y - 4.0
+	var brake_hit_w := PEDAL_COL + floorf(g / 2.0)
 	_place_pad("up", Vector2(_center_x(0, "up"), shift_y),
-		Rect2(-e.x, hit_top, SLOT_W + e.x, -hit_top - 1.0))
+		Rect2(-e.x, hit_top, PEDAL_COL + e.x, -hit_top - 1.0))
 	_place_pad("down", Vector2(_center_x(1, "down"), shift_y),
-		Rect2(SLOT_W, hit_top, SLOT_W, -hit_top - 1.0))
+		Rect2(PEDAL_COL, hit_top, brake_hit_w, -hit_top - 1.0))
 	var pedal_y: float = HEIGHT - 2.0 - (pads["clutch"] as TouchPad).size.y
 	_place_pad("clutch", Vector2(_center_x(0, "clutch"), pedal_y),
-		Rect2(-e.x, -1, SLOT_W + e.x, HEIGHT + 1 + e.w))
+		Rect2(-e.x, -1, PEDAL_COL + e.x, HEIGHT + 1 + e.w))
 	_place_pad("brake", Vector2(_center_x(1, "brake"), pedal_y),
-		Rect2(SLOT_W, -1, SLOT_W, HEIGHT + 1 + e.w))
-	_center_label("clutch", SLOT_W / 2.0, 3.0)
-	_center_label("brake", SLOT_W * 1.5, 3.0)
+		Rect2(PEDAL_COL, -1, brake_hit_w, HEIGHT + 1 + e.w))
+	_center_label("clutch", PEDAL_COL / 2.0)
+	_center_label("brake", PEDAL_COL * 1.5)
 
-	# Prawa grupa (prawy kciuk): gaz przy krawędzi, lewarek obok.
+	# Środek: obrotomierz z diodami nad nim i prędkościomierz.
+	var tx := LEFT_W + g
+	tacho.position = Vector2(tx, HEIGHT - tacho.size.y)
+	_led_strip.position = Vector2(tx + floorf((tacho.size.x - _led_strip.size.x) / 2.0), 0)
+	var sx := tx + tacho.size.x + g_mid
+	speedo.position = Vector2(sx, HEIGHT - 1.0 - speedo.size.y)
+
+	# Prawa grupa (prawy kciuk): doładowanie nad lewarkiem, gaz przy krawędzi.
+	var rx := sx + speedo.size.x + g
+	var turbo_on := _turbo_box.visible
+	_turbo_box.position = Vector2(rx + floorf((RIGHT_W - _turbo_box.size.x) / 2.0), 0)
+	var shifter_y := HEIGHT - 1.0 - _shifter.size.y if turbo_on else floorf(pedal_y + 4.0)
+	_shifter.position = Vector2(rx + floorf((RIGHT_W - _shifter.size.x) / 2.0), shifter_y)
 	var gas: TouchPad = pads["gas"]
-	var gas_cx := w - SLOT_W / 2.0
-	_place_pad("gas", Vector2(floorf(gas_cx - gas.size.x / 2.0), HEIGHT - 2.0 - gas.size.y),
-		Rect2(w - SLOT_W - 6, -GAS_REACH, SLOT_W + 6 + e.z, HEIGHT + GAS_REACH + e.w))
-	_center_label("gas", gas_cx, 3.0)
-	var shifter_x := w - SLOT_W - GAP - _shifter.size.x
-	_shifter.position = Vector2(shifter_x, floorf(3.0 + (HEIGHT - 5.0 - _shifter.size.y) / 2.0))
-
-	# Środek: prędkościomierz na środku ekranu, obrotomierz z diodami z lewej, turbo z prawej.
-	var turbo_w := _turbo_box.size.x + GAP if _turbo_box.visible else 0.0
-	var min_x := LEFT_W + GAP + tacho.size.x + GAP
-	var max_x := shifter_x - GAP - turbo_w - speedo.size.x
-	var screen_mid := (w + e.z - e.x) / 2.0
-	var sx := floorf(clampf(screen_mid - speedo.size.x / 2.0, min_x, maxf(min_x, max_x)))
-	speedo.position = Vector2(sx, HEIGHT - 2.0 - speedo.size.y)
-	tacho.position = Vector2(sx - GAP - tacho.size.x, HEIGHT - 2.0 - tacho.size.y)
-	_led_strip.position = Vector2(tacho.position.x + floorf((tacho.size.x - _led_strip.size.x) / 2.0),
-		tacho.position.y - _led_strip.size.y - 2.0)
-	_turbo_box.position = Vector2(sx + speedo.size.x + GAP,
-		floorf(3.0 + (HEIGHT - 5.0 - _turbo_box.size.y) / 2.0))
+	var gas_cx := w - GAS_W / 2.0
+	var gas_hit_x := w - GAS_W - floorf(g / 2.0)
+	_place_pad("gas", Vector2(floorf(gas_cx - gas.size.x / 2.0), pedal_y),
+		Rect2(gas_hit_x, -GAS_REACH, w - gas_hit_x + e.z, HEIGHT + GAS_REACH + e.w))
+	_center_label("gas", gas_cx)
 
 
 func _center_x(slot: int, pad_name: String) -> float:
 	var p: TouchPad = pads[pad_name]
-	return floorf(SLOT_W * (slot + 0.5) - p.size.x / 2.0)
-
-
-## Wcięcia ekranu z PixelScaler (bez nazwy autoloadu: testy kompilują tę klasę przed autoloadami).
-func _safe_insets() -> Vector4:
-	var ps := get_node_or_null(^"/root/PixelScaler")
-	return ps.insets if ps else Vector4.ZERO
+	return floorf(PEDAL_COL * (slot + 0.5) - p.size.x / 2.0)
 
 
 func _place_pad(pad_name: String, pos: Vector2, hit: Rect2) -> void:
@@ -338,10 +365,11 @@ func _place_pad(pad_name: String, pos: Vector2, hit: Rect2) -> void:
 	p.hit_rect = hit
 
 
-func _center_label(pad_name: String, center_x: float, y: float) -> void:
+## Podpis nad pedałem (Rev Pixel 12, wersaliki w wierszach 3–9 deski).
+func _center_label(pad_name: String, center_x: float) -> void:
 	var l: Label = _labels[pad_name]
 	var lw := l.get_minimum_size().x
-	l.position = Vector2(floorf(center_x - lw / 2.0), y)
+	l.position = Vector2(floorf(center_x - lw / 2.0), 0)
 
 
 ## Nazwa pedału/przycisku pod punktem ekranu ("" = nic). Przy nakładaniu się obszarów
@@ -406,4 +434,6 @@ func update_car(car: CarPhysics, shift_rpm: float, delta: float) -> void:
 		var target := CarDB.boost_target(car.spec, car.rpm, thr)
 		var tau := BOOST_RISE if target > boost else BOOST_FALL
 		boost += (target - boost) * (1.0 - exp(-delta / tau))
-		turbo.value = boost
+		# Całe segmenty (bez połówek przy odsłanianiu obrazka).
+		var seg := _turbo_max / _turbo_segments
+		turbo.value = floorf(boost / seg + 0.001) * seg

@@ -12,6 +12,12 @@ extends Control
 ##
 ## Fizyka obu aut: [CarPhysics], rywal: [RivalDriver], sterowanie: [RaceInput],
 ## nagrody: [RaceRewards], ekran wyniku: scenes/result/result_screen.tscn.
+##
+## Tor, deska i nakładka leżą w węźle Stage, który na telefonie jest powiększony
+## ([member PixelScaler.zoom], zwykle 2×): auta, zegary, pedały i napisy są tam dwa razy większe
+## niż na komputerze. Pauza i ekran wyniku mają zwykłą skalę.
+## Instrukcja przed startem otwiera się sama tylko przed pierwszym wyścigiem gracza; potem
+## przyciskiem „?” w pasku górnym (do podjazdu do startu).
 
 enum Phase { PREP, STAGING, STAGED, COUNTDOWN, RACING, FINISHED }
 
@@ -30,9 +36,10 @@ const ORANGE := Color(1.0, 0.6, 0.2)
 const GREEN := Color(0.45, 1.0, 0.5)
 const YELLOW := Color(1.0, 0.84, 0.25)
 
-@onready var track: TrackView = $TrackView
-@onready var hud: RaceHud = $Hud
-@onready var dash: Dashboard = $Dashboard
+@onready var stage: Control = $Stage
+@onready var track: TrackView = $Stage/TrackView
+@onready var hud: RaceHud = $Stage/Hud
+@onready var dash: Dashboard = $Stage/Dashboard
 @onready var controls: RaceInput = $RaceInput
 
 var player: CarPhysics
@@ -69,9 +76,9 @@ var result_screen: ResultScreen
 
 
 func _ready() -> void:
-	# Tor do krawędzi ekranu z boków i z góry; z dołu kończy się nad deską (ta sięga krawędzi).
-	$TrackView.set_meta(&"bleed_bottom", false)
-	PixelScaler.fit_screen(self, [$TrackView])
+	PixelScaler.set_zoom_wanted(true)
+	PixelScaler.layout_changed.connect(_apply_layout)
+	resized.connect(_apply_layout)
 	_rng.randomize()
 	controls.dashboard = dash
 	controls.shift_up.connect(_on_shift_up)
@@ -81,9 +88,42 @@ func _ready() -> void:
 	hud.resume_pressed.connect(_resume)
 	hud.retry_pressed.connect(_retry)
 	hud.garage_pressed.connect(_to_garage)
+	hud.help_pressed.connect(_toggle_help)
+	hud.help_closed.connect(_close_help)
 	_units = str(GameState.get_setting("units", "kmh"))
 	dash.set_units(_units)
+	_apply_layout()
 	_setup_race()
+
+
+func _exit_tree() -> void:
+	PixelScaler.set_zoom_wanted(false)
+
+
+## Scena w pikselach powiększonych [member PixelScaler.zoom] razy: tor na całą szerokość nad
+## deską, deska na dole bezpiecznego obszaru (tło do krawędzi ekranu), nakładka w bezpiecznym
+## obszarze. Auto gracza stoi tuż za przyciskami biegów, więc tor z autami jest na środku ekranu.
+func _apply_layout() -> void:
+	var z := float(PixelScaler.zoom)
+	stage.position = Vector2.ZERO
+	stage.scale = Vector2(z, z)
+	stage.size = (size / z).ceil()
+	var sw := stage.size
+	# Scena zaokrąglona w górę wystaje poza ekran o ułamek piksela sceny (np. widok 667 px
+	# przy 2×): o tyle większe są wcięcia z prawej i u dołu.
+	var over := sw * z - size
+	var e := ((PixelScaler.insets + Vector4(0, 0, over.x, over.y)) / z).ceil()
+	var dash_top := sw.y - e.w - Dashboard.HEIGHT
+	track.position = Vector2.ZERO
+	track.size = Vector2(sw.x, dash_top)
+	dash.position = Vector2(e.x, dash_top)
+	dash.size = Vector2(sw.x - e.x - e.z, Dashboard.HEIGHT)
+	dash.edge_insets = e
+	hud.position = Vector2(e.x, e.y)
+	hud.size = Vector2(sw.x - e.x - e.z, sw.y - e.y - e.w)
+	var anchor := maxf(roundf(sw.x * 0.3), e.x + Dashboard.LEFT_W + 56.0)
+	track.anchor_x = anchor
+	hud.set_screen(e, PixelScaler.touch_min / z, anchor - e.x)
 
 
 func _setup_race() -> void:
@@ -107,25 +147,61 @@ func _setup_race() -> void:
 	dash.set_tacho_zones(player.redline_rpm, Vector2(_launch_window.y, _launch_window.z))
 	dash.set_car(player)
 	hud.setup(rival.nick, level, "DRAG 1/4 MILI")
-	hud.show_hint(_prep_hint())
 	hud.set_tree_visible(false)
+	hud.set_help_available(true)
+	hud.set_sub(PREP_PROMPT, Color(0.85, 0.85, 0.95))
 	phase = Phase.PREP
 	_phase_time = 0.0
 	AudioManager.engine_start()
 	_update_view(0.0)
+	if int(GameState.data["progress"].get("races", 0)) == 0:
+		_open_help()
 
 
-func _prep_hint() -> String:
-	var lines := [
-		"1. GAZ + HAMULEC: burnout, nagrzej opony (pasek OPONY na zielono)",
-		"2. Wciśnij i trzymaj SPRZĘGŁO: podjazd do startu",
-		"3. Trzymaj obroty w zielonym polu i puść SPRZĘGŁO na zielonym",
-		"4. Gdy diody nad obrotomierzem migają: BIEG +",
-	]
-	if not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")):
-		lines.append("Klawiatura: ↑ gaz, ↓ hamulec, spacja sprzęgło, → ← biegi, Esc pauza")
-		lines.append("Mysz: klikaj pedały; prawy przycisk = sprzęgło, kółko = biegi")
-	return "\n".join(lines)
+# --- Instrukcja ----------------------------------------------------------------
+
+const PREP_PROMPT := "Trzymaj SPRZĘGŁO: podjazd do startu"
+
+
+static func help_steps() -> String:
+	return "\n".join([
+		"1. GAZ + HAMULEC: burnout nagrzewa OPONY.",
+		"2. Trzymaj SPRZĘGŁO: auto podjedzie do startu.",
+		"3. GAZ: obroty w zielonym polu obrotomierza.",
+		"4. Zielone światło: puść SPRZĘGŁO.",
+		"5. Diody nad obrotomierzem migają: BIEG +.",
+	])
+
+
+## Klawiatura i mysz (tylko na komputerze bez ekranu dotykowego).
+func help_controls() -> String:
+	if PixelScaler.is_touch_device() or PixelScaler.touch_min > 0.0:
+		return ""
+	return "Klawiatura: ↑ gaz, ↓ hamulec, spacja sprzęgło, → ← biegi, Esc pauza. " \
+		+ "Mysz: klikaj pedały; prawy przycisk = sprzęgło, kółko = biegi."
+
+
+func _open_help() -> void:
+	if phase != Phase.PREP:
+		return
+	controls.enabled = false
+	hud.show_help(help_steps(), help_controls())
+
+
+func _close_help() -> void:
+	if not hud.is_help_visible():
+		return
+	hud.hide_help()
+	controls.enabled = phase != Phase.FINISHED
+	# Spacja, która zamknęła okno, to też sprzęgło: start dopiero po ponownym wciśnięciu.
+	_clutch_was = controls.is_held("clutch")
+
+
+func _toggle_help() -> void:
+	if hud.is_help_visible():
+		_close_help()
+	else:
+		_open_help()
 
 
 # --- Pętla wyścigu ------------------------------------------------------------
@@ -197,7 +273,7 @@ func _set_phase(p: Phase) -> void:
 
 func _begin_staging() -> void:
 	_set_phase(Phase.STAGING)
-	hud.show_hint("")
+	hud.set_help_available(false)
 	hud.set_sub("")
 
 
@@ -237,6 +313,7 @@ func _wait_for_tree(clutch: bool, delta: float) -> void:
 
 func _launch_player() -> void:
 	player.hold = false
+	hud.set_temp_visible(false)
 	_player_launch = _clock
 	_launch_rpm = player.rpm
 	_spin_time = 0.0
