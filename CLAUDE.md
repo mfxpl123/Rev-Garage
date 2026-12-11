@@ -700,7 +700,7 @@ aktualne są w „Wyścig pod telefon”.
   wcięcia 177/0/177/63, dpr 3), iPhonie SE, Androidzie 20:9 (wcięcie 90, dpr 2,625),
   Androidzie 16:9 i iPadzie; test w przeglądarkach: 9 scenariuszy bez uwag.
 
-### Wyścig pod telefon: powiększenie sceny, deska 40% ekranu, instrukcja (`w toku`)
+### Wyścig pod telefon: powiększenie sceny, deska 40% ekranu, instrukcja (`5d1e6ef`)
 
 Zgłoszenie: na telefonie (poziomo) wyścig był za mały (zegary, pedały i auta malutkie, deska
 z pustymi miejscami). Zrzuty z emulacji (test w przeglądarkach): przed startem i w trakcie jazdy
