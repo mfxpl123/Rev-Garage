@@ -636,7 +636,7 @@ za małe i słabo widoczne na telefonie. Zrzuty z emulacji: `docs/zrzut_ikony_ip
   20:9 (2400x1080, wcięcie 90, dpr 2,625), Androidzie 16:9 i iPadzie (2388x1668, dpr 2).
 
 
-### Przebudowa deski rozdzielczej (`HASH_DESKI`)
+### Przebudowa deski rozdzielczej (`55fa364`)
 
 Zgłoszenie: nowa deska w wyścigu, czytelna na telefonie, we własnym stylu gry.
 Zrzuty w trakcie jazdy z emulacji: `docs/zrzut_deska_iphone.png` (iPhone 15, WebKit),
