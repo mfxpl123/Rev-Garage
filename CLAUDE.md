@@ -566,7 +566,7 @@ ma też własny adres `https://<hash>.rev-garage.pages.dev`, widoczny w logu „
 - Ta sesja nie ma dostępu sieciowego do `*.pages.dev`: adres i wynik wdrożenia czyta się
   z logów GitHub Actions (API repozytorium), a działanie gry sprawdza użytkownik.
 
-### Wersja Web na iPhonie i iPadzie: ucięta gra w Safari
+### Wersja Web na iPhonie i iPadzie: ucięta gra w Safari (`4b5e4b1`)
 
 Zgłoszenie: na iPhonie i iPadzie w Safari (rev-garage.pages.dev) logo u góry i przyciski menu
 po prawej były prawie całe poza ekranem.
