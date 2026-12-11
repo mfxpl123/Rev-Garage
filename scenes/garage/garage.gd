@@ -5,6 +5,10 @@ extends Control
 ## każde auto ma własne części, lakier i rekord. SALON otwiera salon i wraca tutaj.
 ## Tryby: DRAG (wyścig 1/4 mili), ULICA (nieaktywna, „WKRÓTCE”), FABUŁA (zablokowana, z kłódką).
 ## Z menu otwiera go zarówno GARAŻ, jak i WYŚCIG (wtedy podświetla wybór trybu).
+##
+## Układ kompaktowy (telefon, tablet: [CompactLayout]): przyciski w prawej kolumnie jak w menu
+## (DRAG z ikonami ULICA i FABUŁA, CZĘŚCI, HAMOWNIA, SALON, MENU), karta auta u góry po lewej
+## ze strzałkami „‹ 2/3 ›”, lakierem i tyloma wierszami danych, ile mieści się nad autem.
 
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 const RACE_SCENE := "res://scenes/race/race.tscn"
@@ -17,6 +21,13 @@ const SWATCH_SELECTED := preload("res://assets/ui/swatch_selected.png")
 
 var _toast_tween: Tween
 var _swatches := {}
+var _compact := false
+## Węzły układu kompaktowego (tworzone w _ready, ukryte na komputerze).
+var _col: VBoxContainer
+var _mode_row: HBoxContainer
+var _pager: HBoxContainer
+var _pager_stats: Label
+var _lines: Array[Label] = []
 
 @onready var _city: CityBackground = $CityBackground
 @onready var _name: Label = $Card/VBox/Head/Name
@@ -29,6 +40,13 @@ var _swatches := {}
 @onready var _drag: Button = $Modes/Drag
 @onready var _toast: PanelContainer = $Toast
 @onready var _toast_label: Label = $Toast/Label
+@onready var _street: Button = $Modes/Street
+@onready var _story: Button = $Modes/Story
+@onready var _soon: Control = $Modes/Street/Soon
+@onready var _nav: Array[Button] = [$Card/VBox/Tune/Parts, $Card/VBox/Tune/Dyno, $Bottom/Dealer,
+	$Bottom/Back]
+@onready var _desktop_only: Array[Control] = [$Modes, $Bottom, $Card/VBox/Tune, $Card/VBox/Stats,
+	$Card/VBox/Paint/Label]
 
 
 func _ready() -> void:
@@ -43,8 +61,11 @@ func _ready() -> void:
 	_next.pressed.connect(switch_car.bind(1))
 	_city.resized.connect(_place_arrows)
 	PixelScaler.layout_changed.connect(_place_arrows)
+	$Modes/Street.pressed.connect(_show_toast.bind("Tryb ULICA pojawi się wkrótce."))
 	_toast.modulate.a = 0.0
 	_build_swatches()
+	_build_compact()
+	resized.connect(_layout)
 	_refresh()
 	if GameState.highlight_modes:
 		GameState.highlight_modes = false
@@ -82,6 +103,8 @@ func switch_car(dir: int) -> void:
 ## Strzałki po obu stronach auta (auto w skali 2 ma 192 px szerokości), na wysokości nadwozia,
 ## ale w bezpiecznym obszarze (na telefonie są większe: PixelScaler.touch_min).
 func _place_arrows() -> void:
+	if _compact:
+		return
 	var cx := _city.position.x + floorf(_city.size.x * _city.car_x_ratio)
 	var ground := _city.position.y + _city.size.y - _city.car_ground_from_bottom
 	for b: Button in [_prev, _next]:
@@ -107,7 +130,6 @@ func _refresh() -> void:
 	_count.visible = cars.size() > 1
 	_prev.visible = cars.size() > 1
 	_next.visible = cars.size() > 1
-	_place_arrows()
 	for c in _stats.get_children():
 		c.queue_free()
 	var peak := CarDB.peak_torque(spec)
@@ -124,11 +146,131 @@ func _refresh() -> void:
 	var prog: Dictionary = GameState.data["progress"]
 	var level := GameState.rival_level()
 	var best := GameState.best_time(car_id)
+	var best_text := ("%.3f s" % best) if best < INF else "—"
 	_info.text = "1/4 mili (402 m) na torze.\nRywal: poziom %d\nZa wygraną: %s\nRekord auta: %s\nWyścigi: %d, wygrane: %d" % [
-		level, Economy.format_amount(RaceRewards.win_reward(level)),
-		("%.3f s" % best) if best < INF else "—",
+		level, Economy.format_amount(RaceRewards.win_reward(level)), best_text,
 		int(prog.get("races", 0)), int(prog.get("wins", 0))]
+	# Układ kompaktowy: moc i moment obok strzałek, dalej wiersze od najważniejszego.
+	_pager_stats.text = "%d KM, %d Nm" % [roundi(CarDB.peak_power_hp(spec)), roundi(peak.y)]
+	var texts := [
+		"Rywal: poz. %d, wygrana %s" % [level, Economy.format_amount(RaceRewards.win_reward(level))],
+		"Rekord auta: %s" % best_text,
+		"Napęd: %s, %d biegów" % [CarDB.DRIVE_NAMES.get(str(spec["drive"]), "?"),
+			(spec["gears"] as Array).size()],
+		"Masa: %d kg" % roundi(float(spec["mass"])),
+		"Części: %d/%d poziomów" % [PartsDB.total_levels(upgrades), PartsDB.PARTS.size() * PartsDB.MAX_LEVEL],
+		"Wyścigi: %d, wygrane: %d" % [int(prog.get("races", 0)), int(prog.get("wins", 0))],
+	]
+	for i in _lines.size():
+		_lines[i].text = texts[i]
 	_city.refresh_car()
+	_layout()
+
+
+## Węzły układu kompaktowego: kolumna przycisków, rząd trybów, rząd ze strzałkami w karcie
+## i wiersze danych (ukryte, dopóki ekran ma układ ze sceny).
+func _build_compact() -> void:
+	_col = VBoxContainer.new()
+	_col.name = "Column"
+	_col.visible = false
+	add_child(_col)
+	move_child(_col, $TopBar.get_index())
+	_mode_row = HBoxContainer.new()
+	_mode_row.name = "ModeRow"
+	_mode_row.add_theme_constant_override(&"separation", 3)
+	_col.add_child(_mode_row)
+	var card_box: VBoxContainer = $Card/VBox
+	_pager = HBoxContainer.new()
+	_pager.name = "Pager"
+	_pager.visible = false
+	_pager.add_theme_constant_override(&"separation", 2)
+	card_box.add_child(_pager)
+	card_box.move_child(_pager, 1)
+	_pager_stats = Label.new()
+	_pager_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pager_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_pager_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_pager_stats.clip_text = true
+	_pager.add_child(_pager_stats)
+	for i in 6:
+		var l := Label.new()
+		l.visible = false
+		l.modulate = Color(0.78, 0.78, 0.9)
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		card_box.add_child(l)
+		card_box.move_child(l, $Card/VBox/Paint.get_index())
+		_lines.append(l)
+
+
+## Układ ze sceny (komputer) albo kompaktowy (telefon, tablet).
+func _layout() -> void:
+	if not is_node_ready() or _col == null:
+		return
+	_compact = CompactLayout.is_compact(size)
+	var moved: Array = [_drag, _street, _story, _prev, _next, _count]
+	moved.append_array(_nav)
+	var kept: Array = moved + [$Card, _soon, _toast]
+	kept.append_array(_desktop_only)
+	if not _compact:
+		_col.visible = false
+		_pager.visible = false
+		for l in _lines:
+			l.visible = false
+		CompactLayout.move_back(moved)
+		for c: Control in kept:
+			CompactLayout.restore(c)
+		_toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_city.car_center_x = -1.0
+		_city.relayout()
+		_place_arrows()
+		return
+	var cars := GameState.owned_cars().size()
+	# Prawa kolumna przycisków.
+	for b: Button in [_drag, _street, _story]:
+		CompactLayout.move(b, _mode_row)
+	_drag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	CompactLayout.tight(_street)
+	CompactLayout.tight(_story)
+	_street.disabled = false
+	_street.theme_type_variation = &"LockedButton"
+	CompactLayout.show_if(_soon, false)
+	for b: Button in _nav:
+		CompactLayout.move(b, _col)
+		b.theme_type_variation = &""
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for c: Control in _desktop_only:
+		CompactLayout.show_if(c, false)
+	_col.visible = true
+	var top := float(CompactLayout.TOP)
+	var margin := 4.0 if size.x < 420.0 else 8.0
+	var rows: Array = [_mode_row]
+	rows.append_array(_nav)
+	var col_h := CompactLayout.fill_column(_col, rows, size.y - top - 2.0)
+	var bw := CompactLayout.min_width(rows)
+	CompactLayout.place(_col, Rect2(size.x - margin - bw, top, bw, col_h))
+	# Lewa kolumna: karta u góry, auto w skali 2 pod nią.
+	var left_w := size.x - margin - bw - 4.0
+	_city.car_center_x = PixelScaler.insets.x + floorf(left_w / 2.0)
+	_city.relayout()
+	var car_top := _city.position.y + _city.size.y - _city.car_ground_from_bottom \
+		- float(CarView.meta()["body_size"][1]) * _city.car_scale
+	CompactLayout.move(_prev, _pager, 0)
+	CompactLayout.move(_count, _pager, 1)
+	CompactLayout.move(_next, _pager, 2)
+	_pager.visible = true
+	for b: Button in [_prev, _next]:
+		CompactLayout.tight(b)
+		b.visible = cars > 1
+	_count.visible = cars > 1
+	_count.size_flags_vertical = Control.SIZE_FILL
+	var card: Control = $Card
+	CompactLayout.place(card, Rect2(0, top, left_w, 0))
+	CompactLayout.fit_optional(_lines, car_top - 2.0 - top,
+		func() -> float: return card.get_combined_minimum_size().y)
+	card.size = Vector2(left_w, card.get_combined_minimum_size().y)
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	CompactLayout.place(_toast, Rect2(4.0, car_top + 4.0, left_w - 8.0, 20.0))
 
 
 func _add_stat(label: String, value: String) -> void:

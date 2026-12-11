@@ -480,6 +480,9 @@ func _show_result() -> void:
 	_result["speed_text"] = "%d %s" % [roundi(dash.speed_in_units(_trap_speed)), unit]
 	_result["rival_et"] = _rival_finish - _green_at
 	hud.visible = false
+	# Ekran wyniku ma skalę zwykłych ekranów (na telefonie większą niż widok pod sceną wyścigu);
+	# scena wyścigu pod nim przelicza się bez powiększenia.
+	PixelScaler.set_zoom_wanted(false)
 	result_screen = RESULT_SCENE.instantiate()
 	add_child(result_screen)
 	result_screen.retry_pressed.connect(_retry)

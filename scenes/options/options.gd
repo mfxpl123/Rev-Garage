@@ -3,11 +3,17 @@ extends Control
 ##
 ## Ustawienia zapisują się od razu (GameState.set_setting). Reset postępu zeruje auta,
 ## części, waluty, rekordy i poziom rywali; ustawienia zostają.
+##
+## Układ kompaktowy (telefon, tablet: [CompactLayout]): dźwięk i wibracje w jednym wierszu,
+## przyciski jak najwyższe (30–44 px), na dole [RESET POSTĘPU][WRÓĆ]; podsumowanie postępu,
+## jeśli się mieści.
 
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 
 var _toast_tween: Tween
 var _units_group := ButtonGroup.new()
+var _compact := false
+var _bottom_row: HBoxContainer
 
 @onready var _sound: Button = $Panel/VBox/Grid/Sound
 @onready var _vibration: Button = $Panel/VBox/Grid/Vibration
@@ -16,6 +22,14 @@ var _units_group := ButtonGroup.new()
 @onready var _progress: Label = $Panel/VBox/Progress
 @onready var _toast: PanelContainer = $Toast
 @onready var _toast_label: Label = $Toast/Label
+@onready var _panel: PanelContainer = $Panel
+@onready var _grid: GridContainer = $Panel/VBox/Grid
+@onready var _units: HBoxContainer = $Panel/VBox/Grid/Units
+@onready var _reset: Button = $Panel/VBox/Reset
+@onready var _back_btn: Button = $Back
+@onready var _progress_title: Label = $Panel/VBox/ProgressTitle
+@onready var _labels: Array[Control] = [$Panel/VBox/Grid/SoundLabel, $Panel/VBox/Grid/VibrationLabel,
+	$Panel/VBox/Grid/UnitsLabel]
 
 
 func _ready() -> void:
@@ -28,9 +42,93 @@ func _ready() -> void:
 	_vibration.toggled.connect(_on_toggle.bind("vibration"))
 	_kmh.pressed.connect(_set_units.bind("kmh"))
 	_mph.pressed.connect(_set_units.bind("mph"))
-	$Panel/VBox/Reset.pressed.connect(_on_reset)
-	$Back.pressed.connect(_back)
+	_reset.pressed.connect(_on_reset)
+	_back_btn.pressed.connect(_back)
+	_bottom_row = HBoxContainer.new()
+	_bottom_row.name = "BottomRow"
+	_bottom_row.add_theme_constant_override(&"separation", 6)
+	_bottom_row.visible = false
+	add_child(_bottom_row)
+	move_child(_bottom_row, $TopBar.get_index())
+	resized.connect(_layout)
 	_refresh()
+
+
+## Układ ze sceny (komputer) albo kompaktowy (telefon, tablet).
+func _layout() -> void:
+	if not is_node_ready():
+		return
+	_compact = CompactLayout.is_compact(size)
+	var toggles: Array[Control] = [_sound, _vibration, _kmh, _mph]
+	var kept: Array[Control] = [_panel, _units, _reset, _back_btn, $Version, _progress_title, _progress]
+	kept.append_array(toggles)
+	kept.append_array(_labels)
+	if not _compact:
+		CompactLayout.move_back([_reset, _back_btn])
+		for c in kept:
+			CompactLayout.restore(c)
+		_grid.columns = 2
+		_grid.remove_theme_constant_override(&"h_separation")
+		_grid.add_theme_constant_override(&"h_separation", 10)
+		_bottom_row.visible = false
+		return
+	var top := float(CompactLayout.TOP)
+	var bottom := size.y - 2.0
+	for c: Control in [_sound, _vibration, _units, _kmh, _mph]:
+		CompactLayout.keep(c)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for l in _labels:
+		CompactLayout.keep(l)
+	CompactLayout.show_if($Version, false)
+	# Na dole [RESET POSTĘPU][WRÓĆ].
+	CompactLayout.move(_reset, _bottom_row)
+	CompactLayout.move(_back_btn, _bottom_row)
+	CompactLayout.keep(_reset)
+	_reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reset.theme_type_variation = &""
+	if _bottom_row.get_combined_minimum_size().x > size.x:
+		_reset.theme_type_variation = &"SmallButton"
+	_bottom_row.visible = true
+	var bh := clampf(floorf(size.y * 0.18), 30.0, 44.0)
+	for b: Control in [_reset, _back_btn]:
+		CompactLayout.set_min_height(b, bh)
+	# Pierwszy wariant, który się mieści (z podsumowaniem postępu): ustawienia w trzech wierszach
+	# czcionką 24 (tablet), potem dźwięk i wibracje w jednym wierszu z coraz mniejszą czcionką.
+	# Przełączniki jak najwyższe (30–44 px). Mierzone z dłuższymi napisami (WYŁĄCZONY), żeby
+	# układ nie skakał po przełączeniu.
+	var avail := bottom - bh - 3.0 - top
+	CompactLayout.wrap_width(_progress, size.x - 12.0)
+	CompactLayout.show_if(_progress_title, true)
+	CompactLayout.show_if(_progress, true)
+	var texts := [_sound.text, _vibration.text]
+	_sound.text = "WYŁĄCZONY"
+	_vibration.text = "WYŁĄCZONE"
+	for v: Array in [[2, true, true, 36.0], [4, true, true, 30.0], [4, false, true, 30.0],
+			[4, false, false, 30.0]]:
+		_grid.columns = v[0]
+		_grid.add_theme_constant_override(&"h_separation", 10 if v[0] == 2 else 8)
+		for l in _labels:
+			l.theme_type_variation = &"TitleLabel" if v[1] else &""
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL if v[0] == 2 else Control.SIZE_FILL
+		for b in toggles:
+			b.theme_type_variation = &"" if v[2] else &"SmallButton"
+		var h := 44.0
+		while h > v[3]:
+			_set_toggle_height(h)
+			if _panel.get_combined_minimum_size().y <= avail:
+				break
+			h -= 2.0
+		_set_toggle_height(h)
+		var need := _panel.get_combined_minimum_size()
+		if need.x <= size.x and need.y <= avail:
+			break
+	_sound.text = texts[0]
+	_vibration.text = texts[1]
+	CompactLayout.fit_optional([_progress, _progress_title], avail,
+		func() -> float: return _panel.get_combined_minimum_size().y)
+	var panel_h := minf(avail, _panel.get_combined_minimum_size().y)
+	CompactLayout.place(_panel, Rect2(0, top + floorf((avail - panel_h) * 0.5), size.x, panel_h))
+	CompactLayout.place(_bottom_row, Rect2(0, bottom - bh, size.x, bh))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -51,6 +149,13 @@ func _refresh() -> void:
 	_progress.text = "Auta: %d, rywal: poziom %d, wyścigi: %d, gotówka: %s." % [
 		GameState.owned_cars().size(), GameState.rival_level(), int(prog["races"]),
 		Economy.format_amount(Economy.get_amount(Economy.CASH))]
+	_layout()
+
+
+func _set_toggle_height(h: float) -> void:
+	for b: Control in [_sound, _vibration, _kmh, _mph]:
+		b.custom_minimum_size = Vector2(0.0, h)
+		PixelScaler.fit_touch(b)
 
 
 func _on_toggle(on: bool, key: String) -> void:

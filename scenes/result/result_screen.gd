@@ -7,6 +7,10 @@ extends Control
 ## "double_reward"): drugi raz ta sama suma, najwyżej raz na wyścig.
 ## Po przegranej (bez falstartu) podpowiedź: która część da najwięcej czasu za swoją cenę
 ## ([method PartsDB.recommend_async]) i przycisk SKLEP.
+##
+## Na telefonie (panel nie mieści się w bezpiecznym obszarze, [CompactLayout]) panel zajmuje całą
+## szerokość, „Podwój nagrodę” przechodzi do rzędu przycisków (krótszy napis, jeśli trzeba),
+## a reszta pokazuje się według ważności: podpowiedź, różnica czasu, pozycje nagrody, reakcja…
 
 signal retry_pressed
 signal garage_pressed
@@ -31,6 +35,11 @@ var _hint_to_dealer := false
 var _shown_total := 0.0
 var _total_tween: Tween
 var _toast_tween: Tween
+var _hint_wanted := false
+var _in_layout := false
+## Wiersze czasów (klucz → [etykieta, wartość]) i pozycje nagrody (tablica par).
+var _time_rows := {}
+var _reward_rows: Array = []
 
 @onready var _panel: PanelContainer = $Panel
 @onready var _title: Label = $Panel/VBox/Title
@@ -91,7 +100,8 @@ func show_result(result: Dictionary, reward: Dictionary) -> void:
 
 	_fill_times(result, rival, falstart)
 	_fill_reward(reward)
-	_hint.visible = not won and not falstart
+	_hint_wanted = not won and not falstart
+	_hint.visible = _hint_wanted
 	if _hint.visible:
 		_find_upgrade_hint()
 	_layout()
@@ -112,6 +122,7 @@ func show_result(result: Dictionary, reward: Dictionary) -> void:
 
 func _fill_times(result: Dictionary, rival: String, falstart: bool) -> void:
 	_clear(_times)
+	_time_rows.clear()
 	var et := float(result.get("et", INF))
 	var rival_et := float(result.get("rival_et", INF))
 	_add_row(_times, "Twój czas", _fmt_time(et))
@@ -119,33 +130,44 @@ func _fill_times(result: Dictionary, rival: String, falstart: bool) -> void:
 	if is_finite(et) and is_finite(rival_et):
 		var diff := et - rival_et
 		var diff_color := DIM if falstart else (GOOD if diff < 0.0 else LOSS_COLOR)
-		_add_row(_times, "Różnica", ("-" if diff < 0.0 else "+") + "%.3f s" % absf(diff), diff_color)
+		_time_rows["diff"] = _add_row(_times, "Różnica", ("-" if diff < 0.0 else "+") + "%.3f s" % absf(diff),
+			diff_color)
 	var reaction := float(result.get("reaction", INF))
-	_add_row(_times, "Reakcja", _fmt_time(reaction), LOSS_COLOR if reaction < 0.0 else Color.WHITE)
-	_add_row(_times, "60 stóp (18 m)", _fmt_time(float(result.get("sixty", INF))))
-	_add_row(_times, "Na mecie", str(result.get("speed_text", "—")))
+	_time_rows["reaction"] = _add_row(_times, "Reakcja", _fmt_time(reaction),
+		LOSS_COLOR if reaction < 0.0 else Color.WHITE)
+	_time_rows["sixty"] = _add_row(_times, "60 stóp (18 m)", _fmt_time(float(result.get("sixty", INF))))
+	_time_rows["speed"] = _add_row(_times, "Na mecie", str(result.get("speed_text", "—")))
 	var best := float(result.get("best", INF))
 	if bool(result.get("new_record", false)):
-		_add_row(_times, "Rekord auta", "%.3f s NOWY!" % best, GOOD)
+		_time_rows["best"] = _add_row(_times, "Rekord auta", "%.3f s NOWY!" % best, GOOD)
 	elif is_finite(best):
-		_add_row(_times, "Rekord auta", "%.3f s" % best, DIM)
+		_time_rows["best"] = _add_row(_times, "Rekord auta", "%.3f s" % best, DIM)
 
 
 func _fill_reward(reward: Dictionary) -> void:
 	_clear(_items)
+	_reward_rows.clear()
 	reward_total = int(reward.get("total", 0))
 	for item in reward.get("items", []):
 		var amount := int(item[1])
-		_add_row(_items, str(item[0]), ("+" + Economy.format_amount(amount)) if amount > 0 else "0",
-			GOOD if amount > 0 else DIM)
+		_reward_rows.append(_add_row(_items, str(item[0]),
+			("+" + Economy.format_amount(amount)) if amount > 0 else "0", GOOD if amount > 0 else DIM))
 	_set_total(0.0)
 	_total.modulate = GOOD if reward_total > 0 else DIM
 	_double.visible = reward_total > 0
 	_double.disabled = false
-	_double.text = "PODWÓJ NAGRODĘ (REKLAMA)"
+	_double.text = _double_texts()[0]
 
 
-func _add_row(grid: GridContainer, label: String, value: String, color := Color.WHITE) -> void:
+## Napisy przycisku podwojenia, od najdłuższego (układ kompaktowy bierze pierwszy, który się mieści).
+func _double_texts() -> Array:
+	if doubled:
+		return ["NAGRODA PODWOJONA", "PODWOJONO"]
+	return ["PODWÓJ NAGRODĘ (REKLAMA)", "PODWÓJ (REKLAMA)", "PODWÓJ"]
+
+
+## Dodaje wiersz [etykieta, wartość] do siatki i go zwraca.
+func _add_row(grid: GridContainer, label: String, value: String, color := Color.WHITE) -> Array:
 	var a := Label.new()
 	a.text = label
 	a.modulate = DIM
@@ -155,6 +177,7 @@ func _add_row(grid: GridContainer, label: String, value: String, color := Color.
 	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	b.modulate = color
 	grid.add_child(b)
+	return [a, b]
 
 
 func _clear(grid: GridContainer) -> void:
@@ -192,6 +215,7 @@ func _find_upgrade_hint() -> void:
 	if not is_inside_tree():
 		return
 	set_upgrade_hint(rec, Economy.get_amount(Economy.CASH))
+	_layout()
 
 
 ## Wypełnia podpowiedź (osobno, żeby dało się ją sprawdzić w testach).
@@ -266,12 +290,13 @@ func _on_reward_earned(placement: String) -> void:
 		return
 	doubled = true
 	Economy.add(Economy.CASH, reward_total)
-	_double.text = "NAGRODA PODWOJONA"
+	_double.text = _double_texts()[0]
 	_double.disabled = true
 	_mult.modulate.a = 1.0
 	_count_total(float(reward_total * 2))
 	if _hint.visible and (not _hint_rec.is_empty() or _hint_to_dealer):
 		set_upgrade_hint(_hint_rec, Economy.get_amount(Economy.CASH))
+	_layout()
 
 
 func _on_ad_closed(placement: String) -> void:
@@ -303,14 +328,70 @@ func _show_toast(text: String) -> void:
 
 # --- Układ ---------------------------------------------------------------------
 
-## Panel na środku obszaru pod paskiem walut, na pełnych pikselach.
+## Panel na środku obszaru pod paskiem walut, na pełnych pikselach. Gdy się nie mieści
+## (telefon): układ kompaktowy ([method _layout_compact]).
 func _layout() -> void:
+	if _in_layout or not is_node_ready():
+		return
+	_in_layout = true
+	# Najpierw układ ze sceny: wszystko widoczne, „Podwój” w kolumnie nagrody.
+	CompactLayout.move_back([_double])
+	for c: Control in [_double, _panel, $Panel/VBox/Columns/Times, $Panel/VBox/Columns/Reward,
+			_retry, _garage]:
+		CompactLayout.restore(c)
+	_double.text = _double_texts()[0]
+	_sub.visible = true
+	_hint.visible = _hint_wanted
+	for row: Array in _time_rows.values() + _reward_rows:
+		for l: Control in row:
+			l.visible = true
 	_panel.size = Vector2.ZERO
 	var s := _panel.get_combined_minimum_size()
-	_panel.size = s
-	_panel.position = Vector2(floorf((size.x - s.x) / 2.0),
-		floorf(TOP_H + maxf(0.0, (size.y - TOP_H - s.y) / 2.0)))
+	var avail := Vector2(size.x, size.y - TOP_H - 2.0)
+	if s.x <= avail.x and s.y <= avail.y:
+		_panel.size = s
+		_panel.position = Vector2(floorf((size.x - s.x) / 2.0),
+			floorf(TOP_H + maxf(0.0, (size.y - TOP_H - s.y) / 2.0)))
+	else:
+		_layout_compact(avail)
 	_toast.size = Vector2.ZERO
 	var ts := _toast.get_combined_minimum_size()
 	_toast.size = ts
 	_toast.position = Vector2(floorf((size.x - ts.x) / 2.0), floorf(size.y - ts.y - 4.0))
+	_in_layout = false
+
+
+## Telefon: panel na całą szerokość, „Podwój” w rzędzie przycisków, reszta według ważności.
+func _layout_compact(avail: Vector2) -> void:
+	var buttons: HBoxContainer = $Panel/VBox/Buttons
+	CompactLayout.move(_double, buttons, 0)
+	CompactLayout.keep(_double)
+	_double.size_flags_vertical = Control.SIZE_FILL
+	for col: Control in [$Panel/VBox/Columns/Times, $Panel/VBox/Columns/Reward]:
+		CompactLayout.keep(col)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bh := clampf(floorf(avail.y * 0.2), 30.0, 40.0)
+	for b: Control in [_double, _retry, _garage]:
+		CompactLayout.set_min_height(b, bh)
+	var inner := avail.x - 12.0
+	for t: String in _double_texts():
+		_double.text = t
+		if buttons.get_combined_minimum_size().x <= inner:
+			break
+	var optional: Array = []
+	if _hint_wanted:
+		optional.append(_hint)
+	if _time_rows.has("diff"):
+		optional.append(_time_rows["diff"])
+	var items: Array = []
+	for row: Array in _reward_rows:
+		items.append_array(row)
+	optional.append(items)
+	for key: String in ["reaction", "best", "sixty", "speed"]:
+		if _time_rows.has(key):
+			optional.append(_time_rows[key])
+	optional.append(_sub)
+	CompactLayout.fit_optional(optional, avail.y,
+		func() -> float: return _panel.get_combined_minimum_size().y)
+	var h := minf(avail.y, _panel.get_combined_minimum_size().y)
+	CompactLayout.place(_panel, Rect2(0, TOP_H + 2.0 + floorf((avail.y - h) * 0.5), size.x, h))

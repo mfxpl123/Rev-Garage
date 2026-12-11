@@ -97,8 +97,9 @@ func _draw() -> void:
 	_vline(r.position.x, r.position.y, r.end.y - 1, AXIS)
 	_vline(r.end.x - 1, r.position.y, r.end.y - 1, AXIS)
 
-	# Opisy osi.
-	for i in range(0, 6):
+	# Opisy osi (przy niskim wykresie tylko zero i góra, żeby się nie nakładały).
+	var every := 1 if (r.size.y - 1) / 5.0 >= 9.0 else 5
+	for i in range(0, 6, every):
 		var y := r.end.y - 1 - roundi(i * (r.size.y - 1) / 5.0)
 		var hp_txt := str(roundi(_hp_max * i / 5.0))
 		var nm_txt := str(roundi(_nm_max * i / 5.0))

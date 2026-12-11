@@ -139,6 +139,7 @@ func _run() -> void:
 	await _test_dashboard_touch()
 	await _test_race_help(gs)
 	await _test_race_flow(gs)
+	await _test_compact_layouts(gs)
 
 	# Sprzątanie.
 	_remove_test_files()
@@ -749,6 +750,71 @@ func _test_race_help(gs: Node) -> void:
 	_check(not race.hud.is_help_visible(), "instrukcja tylko przed startem")
 	race.queue_free()
 	await process_frame
+
+
+# --- Skala interfejsu i układ kompaktowy (telefon, tablet) ---------------------------
+
+## Skala interfejsu wg rodzaju urządzenia i ekrany w najmniejszym bezpiecznym obszarze telefonu:
+## nic poza ekranem, przyciski na siebie nie nachodzą; na komputerze układ ze sceny.
+func _test_compact_layouts(gs: Node) -> void:
+	var ps: Node = root.get_node("PixelScaler")
+	# Klasy używające autoloadów ładowane dopiero tutaj (skrypt testów kompiluje się przed nimi).
+	var compact: GDScript = load("res://scripts/ui/compact_layout.gd")
+	var audit: GDScript = load("res://scripts/ui/layout_audit.gd")
+	_check(ps._fit_scale(Vector2i(2202, 1029), Vector4i(177, 0, 177, 63), ps.UI_MIN_PHONE) == 5,
+		"skala: iPhone 15 w Safari 5×")
+	_check(ps._fit_scale(Vector2i(2400, 1080), Vector4i(90, 0, 0, 0), ps.UI_MIN_PHONE) == 5,
+		"skala: Android 20:9 5×")
+	_check(ps._fit_scale(Vector2i(1334, 640), Vector4i.ZERO, ps.UI_MIN_PHONE) == 3, "skala: iPhone SE 3×")
+	_check(ps._fit_scale(Vector2i(2388, 1668), Vector4i.ZERO, ps.UI_MIN_TABLET) == 6, "skala: iPad 6×")
+	_check(ps._fit_scale(Vector2i(1920, 1080), Vector4i.ZERO, ps.BASE_SIZE) == 4,
+		"skala: komputer 1920x1080 bez zmian (4×)")
+	_check(ps._fit_scale(Vector2i(1440, 1080), Vector4i.ZERO, ps.BASE_SIZE) == 3,
+		"skala: komputer 1440x1080 bez zmian (3×)")
+	_check(ps._fit_scale(Vector2i(400, 200), Vector4i.ZERO, ps.BASE_SIZE) == 0, "skala: za małe okno")
+	_check(compact.is_compact(Vector2(368, 192)) and compact.is_compact(Vector2(479, 300))
+		and not compact.is_compact(Vector2(480, 270)), "układ kompaktowy poniżej 480x270")
+
+	gs.data = gs.default_data()
+	gs.data["currencies"]["cash"] = 123456
+	gs.data["garage"]["owned"] = CarDB.ORDER.duplicate()
+	for path in ["res://scenes/main_menu/main_menu.tscn", "res://scenes/garage/garage.tscn",
+			"res://scenes/dealer/dealer.tscn", "res://scenes/parts_shop/parts_shop.tscn",
+			"res://scenes/dyno/dyno.tscn", "res://scenes/options/options.tscn"]:
+		for area: Vector2 in [Vector2(368, 192), Vector2(360, 190), Vector2(480, 270)]:
+			var screen: Control = load(path).instantiate()
+			root.add_child(screen)
+			await process_frame
+			screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			screen.position = Vector2.ZERO
+			screen.size = area
+			for i in 3:
+				await process_frame
+			var issues: PackedStringArray = audit.issues(root, Rect2(Vector2.ZERO, area))
+			_check(issues.is_empty(), "układ %s w %s: %s" % [path.get_file(), area, issues])
+			screen.queue_free()
+			await process_frame
+
+	# Ekran wyniku po przegranej (z podpowiedzią): na telefonie „Podwój” w rzędzie przycisków.
+	for area: Vector2 in [Vector2(368, 192), Vector2(480, 270)]:
+		var res: Control = load("res://scenes/result/result_screen.tscn").instantiate()
+		root.add_child(res)
+		await process_frame
+		res.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		res.position = Vector2.ZERO
+		res.size = area
+		res.show_result({"won": false, "rival_nick": "Rywal", "level": 3, "et": 15.2, "rival_et": 14.9,
+			"reaction": 0.21, "sixty": 2.6, "speed_text": "150 km/h", "best": 15.0},
+			{"total": 250, "items": [["Za udział (poziom 3)", 200], ["Idealny start", 50]]})
+		for i in 3:
+			await process_frame
+		var issues: PackedStringArray = audit.issues(root, Rect2(Vector2.ZERO, area))
+		_check(issues.is_empty(), "układ wyniku w %s: %s" % [area, issues])
+		var in_row: bool = res.get("_double").get_parent() == res.get_node("Panel/VBox/Buttons")
+		_check(in_row == compact.is_compact(area), "wynik w %s: „Podwój” %s" % [area,
+			"w rzędzie przycisków" if in_row else "w kolumnie nagrody"])
+		res.queue_free()
+		await process_frame
 
 
 # --- Przebieg wyścigu (sterowanie jak gracz) ---------------------------------

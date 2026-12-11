@@ -227,7 +227,9 @@ z etapu 5, zapis z błędnymi wartościami, kopię zapasową, reset postępu, ce
 zakup i sprzedaż, ekran salonu, wybór auta w garażu i ekran opcji. Po wymianie aut także
 wczytanie zapisu ze starymi autami (auto startowe z częściami, zwrot gotówki za pozostałe),
 dane nowych aut (moc, moment, odcięcie, liczba biegów) i wpływ napędu na start
-(przedni napęd łatwiej wpada w uślizg).
+(przedni napęd łatwiej wpada w uślizg). Od skalowania według rozmiaru ekranu także skalę
+interfejsu na telefonie, tablecie i komputerze oraz to, że każdy ekran (menu, garaż, salon, sklep,
+hamownia, opcje, wynik) mieści się w najmniejszym obszarze telefonu bez nachodzących przycisków.
 Testy używają osobnego pliku zapisu.
 
 ### Balans
@@ -301,19 +303,47 @@ web/shell.html           szablon strony wersji Web (rozmiar gry, plansza obrotu,
 ## Ekran i skalowanie
 
 Rozdzielczość bazowa to **480×270** (poziomo). Obraz skalowany jest tylko o całkowitą
-wielokrotność, więc piksele zostają ostre. Autoload `PixelScaler` wybiera największą skalę,
-przy której bezpieczny obszar ekranu mieści co najmniej 480×270 pikseli widoku, i poszerza
-widok do rozmiaru ekranu — np. telefon 2400×1080 → skala 4, widok 600×270; tablet 4:3
-(1440×1080) → skala 3, widok 480×360; iPhone 13 w Safari (2250×1026) → skala 3, widok 750×342.
+wielokrotność, więc piksele zostają ostre. Autoload `PixelScaler` dobiera skalę do fizycznego
+rozmiaru ekranu: wybiera największą skalę, przy której bezpieczny obszar ekranu ma co najmniej
+tyle pikseli widoku, ile potrzeba na danym urządzeniu, i poszerza widok do rozmiaru ekranu:
+
+| Urządzenie | Najmniejszy obszar | Przykłady |
+|---|---|---|
+| komputer (bez ekranu dotykowego) | 480×270 | 1920×1080 → skala 4, widok 480×270; 1440×1080 → skala 3, widok 480×360 |
+| telefon (ekran dotykowy o krótszym boku poniżej ok. 9 cm) | 360×190 | iPhone 15 w Safari → skala 5, widok 440×205; Android 20:9 (2400×1080) → skala 5, widok 480×216; iPhone SE → skala 3, widok 444×213 |
+| tablet | 360×240 | iPad Pro 11 → skala 6, widok 398×278 |
+
+Na telefonie i tablecie piksel gry jest więc fizycznie większy niż na komputerze (iPhone 15:
+1,7 pt zamiast 1 pt), a ekrany, które mają mniej niż 480×270 px, układają się inaczej (układ
+kompaktowy): przyciski w kolumnie po prawej na całą wysokość, większe logo i auto po lewej,
+z opisów tylko te, które się mieszczą (od najważniejszych). Na komputerze układ się nie zmienia.
 Czarne pasy mają najwyżej kilka pikseli urządzenia, a cała gra jest zawsze widoczna
 (okno mniejsze niż 480×270 dostaje skalę ułamkową; okno większe niż monitor zmniejsza się
-przy starcie).
+przy starcie). W przeglądarce telefon albo tablet rozpoznaje się po tym, że głównym wskaźnikiem
+jest palec (`pointer: coarse`); komputer z myszą (także z ekranem dotykowym) ma układ komputerowy.
+
+| iPhone 15 (Safari) | iPad Pro 11 |
+|---|---|
+| ![Menu na iPhonie](docs/zrzut_menu_iphone.png) | ![Menu na iPadzie](docs/zrzut_menu_ipad.png) |
+| ![Garaż na iPhonie](docs/zrzut_garaz_wybor_iphone.png) | ![Garaż na iPadzie](docs/zrzut_garaz_wybor_ipad.png) |
+
+Pozostałe ekrany na iPhonie 15:
+
+| Salon | Sklep części |
+|---|---|
+| ![Salon na iPhonie](docs/zrzut_salon_iphone.png) | ![Sklep części na iPhonie](docs/zrzut_sklep_iphone.png) |
+| **Hamownia** | **Wynik po przegranej** |
+| ![Hamownia na iPhonie](docs/zrzut_hamownia_iphone.png) | ![Wynik na iPhonie](docs/zrzut_wynik_podpowiedz_iphone.png) |
+| **Opcje** | |
+| ![Opcje na iPhonie](docs/zrzut_opcje_iphone.png) | |
 
 Wyścig rysuje swoją scenę dodatkowo powiększoną (całkowicie, piksele zostają ostre): skala
 i powiększenie dają razem największy rozmiar, przy którym scena ma co najmniej 280×135 px
 na telefonie albo 300×180 px na komputerze i tablecie. Przykłady: Android 20:9 → scena 300×135
 (powiększenie 2 przy skali 4), iPhone 15 w Safari → 367×172, komputer 1920×1080 → 320×180,
-iPad Pro 11 → 398×278.
+iPad Pro 11 → 398×278. Pauza ma własne powiększenie, tak żeby jej przyciski były tej samej
+wielkości co na innych ekranach (na telefonie nie mniejsze), a ekran wyniku ma skalę zwykłych
+ekranów.
 
 Interfejs jest zakotwiczony do krawędzi i środka ekranu:
 
@@ -326,10 +356,6 @@ Interfejs jest zakotwiczony do krawędzi i środka ekranu:
 - **przyciski na telefonie** mają co najmniej 44 pt wysokości (przyciski z samą ikoną także
   szerokości), niezależnie od skali gry; ikony mają 24×24 px z grubym ciemnym obrysem, a liczby
   walut w górnym pasku są pisane dużą czcionką. Listę części w sklepie przewija się palcem.
-
-| iPhone 15 (Safari) | Android 20:9 (Chrome) |
-|---|---|
-| ![Menu i garaż na iPhonie](docs/zrzut_ikony_iphone.png) | ![Menu i garaż na Androidzie](docs/zrzut_ikony_android.png) |
 
 | 4:3 (scena wyścigu 360×270) | 20:9 z wcięciem na kamerę z lewej (scena wyścigu 300×135) |
 |---|---|

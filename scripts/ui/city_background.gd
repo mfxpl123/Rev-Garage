@@ -16,6 +16,11 @@ extends Control
 @export_range(1, 3) var car_scale := 1
 ## Pozioma pozycja środka księżyca jako ułamek szerokości ekranu.
 @export_range(0.0, 1.0) var moon_x_ratio := 0.63
+## Środek auta w px tła (zamiast [member car_x_ratio]); ujemny = według ułamka. Układ kompaktowy
+## ekranu ustawia auto pod swoją lewą kolumną.
+var car_center_x := -1.0
+## Lewy górny róg księżyca w px tła (zamiast [member moon_x_ratio]); ujemny = domyślnie.
+var moon_position := Vector2(-1, -1)
 
 @onready var car: CarView = $Car
 @onready var _moon: Sprite2D = $Moon
@@ -41,8 +46,17 @@ func _process(delta: float) -> void:
 func _layout() -> void:
 	car.visible = show_car
 	car.scale = Vector2(car_scale, car_scale)
-	car.position = Vector2(floorf(size.x * car_x_ratio), size.y - car_ground_from_bottom)
+	var cx := car_center_x if car_center_x >= 0.0 else size.x * car_x_ratio
+	car.position = Vector2(floorf(cx), size.y - car_ground_from_bottom)
 	_moon.position = Vector2(floorf(size.x * moon_x_ratio) - 17.0, floorf(maxf(24.0, size.y - 240.0)))
+	if moon_position.x >= 0.0:
+		_moon.position = moon_position.floor()
+
+
+## Przelicza położenie auta i księżyca po zmianie ustawień (np. układ kompaktowy ekranu).
+func relayout() -> void:
+	if is_node_ready():
+		_layout()
 
 
 ## Odświeża auto po zmianie modelu albo lakieru w zapisie gracza.

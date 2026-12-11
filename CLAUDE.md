@@ -601,8 +601,9 @@ Zrzuty z emulacji: `docs/zrzut_web_iphone.png`, `docs/zrzut_web_ipad.png`.
 ### Czytelne ikony i przyciski na telefonie (`f2f5396`)
 
 Zgłoszenie: ikony (przyciski menu, waluty w górnym pasku, garaż, sklep) i liczby walut były
-za małe i słabo widoczne na telefonie. Zrzuty z emulacji: `docs/zrzut_ikony_iphone.png`,
-`docs/zrzut_ikony_android.png` (menu i garaż; iPhone 15 w WebKit i Android 20:9 w Chromium).
+za małe i słabo widoczne na telefonie. Zrzuty z emulacji `docs/zrzut_ikony_iphone.png`
+i `docs/zrzut_ikony_android.png` zastąpiła następna zmiana („Skala interfejsu wg urządzenia”).
+Rozmiary w px widoku niżej to stan z `f2f5396` (skala 3 na iPhonie).
 
 - **Ikony od nowa** (`tools/generate_sprites.py`, `BUTTON_ICONS`): 24x24 zamiast 12x12, środek
   do 20x20 w jasnych kolorach (paleta `IC`) i 2-pikselowy ciemny obrys (`icon_finish`).
@@ -786,6 +787,89 @@ z Godota `docs/zrzut_wyscig_start.png`, `docs/zrzut_wyscig.png`, `docs/zrzut_wys
   iPhonie 15, iPhonie SE, Androidzie 20:9, Androidzie 16:9 i iPadzie; test w przeglądarkach:
   9 scenariuszy bez uwag.
 
+### Skala interfejsu wg urządzenia i układ kompaktowy (`<hash>`)
+
+Zgłoszenie: po zmianie wyścigu menu i inne ekrany były na telefonie i iPadzie za małe, z dużą
+pustą przestrzenią. Skala interfejsu zależy teraz od fizycznego rozmiaru ekranu, a ekrany
+mniejsze niż 480x270 px mają własny układ. Zrzuty z Godota (emulacja iPhone'a 15 w Safari,
+880x410, i iPada Pro 11, 796x556): `docs/zrzut_menu_iphone.png`, `zrzut_garaz_wybor_iphone.png`,
+`zrzut_salon_iphone.png`, `zrzut_sklep_iphone.png`, `zrzut_hamownia_iphone.png`,
+`zrzut_wynik_podpowiedz_iphone.png`, `zrzut_opcje_iphone.png`, `zrzut_menu_ipad.png`,
+`zrzut_garaz_wybor_ipad.png`. `zrzut_wynik.png` i `zrzut_wynik_podpowiedz.png` mają teraz
+960x540 (skala zwykłych ekranów).
+
+- **Profile skali** (`PixelScaler`): skala to największa liczba całkowita, przy której bezpieczny
+  obszar ma co najmniej najmniejszy obszar profilu (`_fit_scale`):
+
+  | Profil | Najmniejszy obszar | Przykłady (skala, widok) |
+  |---|---|---|
+  | komputer (`BASE_SIZE`) | 480x270 | 1920x1080 → 4, 480x270; 1440x1080 → 3, 480x360 (bez zmian) |
+  | telefon (`UI_MIN_PHONE`, `is_phone`) | 360x190 | iPhone 15 Safari → 5, 440x205 (bezpieczny 368x192); Android 20:9 → 5, 480x216; iPhone SE → 3, 444x213; telefon 16:9 → 5, 384x216 |
+  | tablet (`UI_MIN_TABLET`) | 360x240 | iPad Pro 11 → 6, 398x278; iPad (gen 11) → 6, 393x273 |
+
+  Powiększenie wyścigu (`zoom`) bez zmian. Pauza ma `overlay_zoom` = stosunek zwykłej skali do skali
+  wyścigu, na telefonie zaokrąglony w górę (Android 20:9: 2, przyciski jak na innych ekranach),
+  gdzie indziej do najbliższej liczby. Ekran wyniku zwalnia powiększenie
+  (`set_zoom_wanted(false)` w `race.gd` przed wynikiem), więc ma skalę zwykłych ekranów; JESZCZE RAZ
+  przeładowuje scenę i powiększenie wraca. Na komputerze wynik jest przez to większy niż wcześniej
+  (skala 4 zamiast skali wyścigu 3).
+- **Telefon albo tablet w przeglądarce:** `_touch_dpr` pyta o `matchMedia('(pointer: coarse)')`.
+  `DisplayServer.is_touchscreen_available()` w przeglądarce na komputerze też zwraca true
+  (`emulate_touch_from_mouse`), więc Chrome na komputerze dostawał profil tabletu (1280x720 →
+  skala 3, widok 426x240, przyciski 15 px). Teraz: komputer z myszą → profil komputera
+  (1280x720 → skala 2, 640x360), WebKit z emulacją iPhone'a/iPada i Chromium z dotykiem →
+  telefon albo tablet.
+- **Układ kompaktowy** (`scripts/ui/compact_layout.gd`, klasa `CompactLayout`, funkcje statyczne):
+  ekran przechodzi na niego, gdy bezpieczny obszar korzenia jest mniejszy niż 480x270
+  (`is_compact`), a wraca do układu ze sceny, gdy znów się mieści (komputer bez zmian).
+  - `keep` / `restore` zapamiętują i przywracają kotwice, odsunięcia, widoczność i minimalny
+    rozmiar węzła ze sceny; `move` / `move_back` przenoszą węzeł do innego rodzica i z powrotem;
+    `place` ustawia prostokąt; `show_if`, `tight`, `set_min_height`, `min_width`, `wrap_width`
+    (etykieta z zawijaniem: szerokość ustawiona przed pomiarem), `own_min_size` (minimalny rozmiar
+    ze sceny bez minimum dotykowego: po obrocie z pionu `keep` nie zapamiętuje 66 px jako rozmiaru
+    ze sceny);
+  - `fill_column(kolumna, przyciski, wysokość)`: przyciski na całą wysokość, 26–44 px (nie mniej
+    niż `touch_min` i minimum przycisku), odstęp 3, 2 albo 1 px;
+  - `fit_optional(elementy, wysokość, …)`: chowa elementy opcjonalne od końca listy, aż reszta
+    się zmieści (element może być tablicą węzłów pokazywanych razem).
+  - **Kolejność:** najpierw dopasuj treść (teksty, widoczność, wysokości), na końcu `place` paneli.
+    Control nie zmniejsza się do mniejszego minimum, jeśli było już takie przy ustawieniu odsunięć.
+  - Usuwane dzieci najpierw `remove_child`, potem `queue_free`: węzeł czekający na usunięcie
+    dalej liczy się do minimalnego rozmiaru kontenera.
+- **Ekrany w układzie kompaktowym** (kolumna przycisków po prawej na całą wysokość pod paskiem
+  górnym, `fill_column`):
+  - menu: logo ok. 2× większe (Jersey w skali 2, podtytuł 24), auto w skali 2 (`car_scale`,
+    `CityBackground.car_center_x`, `moon_position`, `relayout`), przyciski z czcionką 24
+    i ikonami 24, „CZĘŚCI” zamiast „SKLEP CZĘŚCI”; pasek walut jak na innych ekranach (30 px,
+    czcionka 24, w skali 5 fizycznie ok. 1,7× większy niż na komputerze);
+  - garaż: kolumna trybów i przycisków, karta auta z opisami w kolejności ważności (reszta
+    ucięta wielokropkiem albo schowana), strzałki i licznik aut;
+  - salon: lista aut i przyciski w kolumnie, karta auta jak w garażu;
+  - sklep części: lista na ok. 44% szerokości (bez cen w wierszach, poziom „2/5”), pod nią
+    HAMOWNIA; po prawej nazwa, efekt (pełny „Poziom n: …” albo krótki `PartsDB.effect_text`),
+    tabela tylko zmienionych wartości + 1/4 mili, polecenie i opis, gdy się mieszczą (bez wykresu
+    i ikony), KUP i WRÓĆ;
+  - hamownia: auto na rolkach po lewej (wentylator, gdy się mieści; niższa podłoga na telefonie),
+    wykres pod spodem (tytuł schowany, nagłówek i legenda „ciągła: teraz, kreski: wcześniej”, gdy
+    się mieszczą; podpisy osi tylko 0 i maks., gdy podziałka < 9 px), po prawej wyniki
+    (najważniejsze wiersze `COMPACT_ROWS`) i kolumna JESZCZE RAZ / WRÓĆ; status „Pomiar: n obr./min”,
+    gdy odczyt nad wykresem jest schowany;
+  - opcje: przełączniki w 2 albo 4 kolumnach (warianty od największych), RESET POSTĘPU i WRÓĆ
+    w dolnym rzędzie, podsumowanie postępu, gdy się mieści, wersja schowana;
+  - wynik: PODWÓJ NAGRODĘ w rzędzie przycisków na dole (tekst „PODWÓJ (REKLAMA)” albo „PODWÓJ”,
+    gdy dłuższy się nie mieści), wiersze czasów i nagród chowane od najmniej ważnych
+    (podpowiedź zostaje najdłużej), panel na całą szerokość;
+  - pauza: większa przez `overlay_zoom` (wyżej). `TopBar` skraca tytuł, gdy brakuje miejsca.
+- **Testy** (`_test_compact_layouts`; razem 341 OK): `_fit_scale` dla wszystkich profili
+  (iPhone 5, Android 5, SE 3, iPad 6, komputer 4 i 3, 400x200 → 0), `is_compact`; menu, garaż,
+  salon, sklep, hamownia i opcje w rozmiarach 368x192, 360x190 i 480x270 bez uwag `LayoutAudit`;
+  wynik po przegranej w 368x192 i 480x270 (PODWÓJ w rzędzie przycisków tylko w kompaktowym).
+  `CompactLayout` i `LayoutAudit` używają autoloadów, więc testy ładują je przez `load()`.
+- **Sprawdzone:** `tools/screenshots.gd all` bez uwag przy 16:9, 4:3, iPhonie 15, iPhonie SE,
+  Androidzie 20:9, Androidzie 16:9 i iPadzie; komputer 16:9 bez zmian względem poprzednich zrzutów
+  (poza wynikiem, wyżej); test w przeglądarkach: 9 scenariuszy bez uwag (iPhone 15: skala 5,
+  najniższy przycisk 50 px CSS; Chrome 1280x720: profil komputera).
+
 ---
 
 ## Ustalenia techniczne
@@ -796,7 +880,7 @@ z Godota `docs/zrzut_wyscig_start.png`, `docs/zrzut_wyscig.png`, `docs/zrzut_wys
 python3 tools/generate_sprites.py             # grafiki, czcionka, podglądy w docs/ (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 311 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 341 OK)
 godot --headless --path . -s tools/balance_sim.gd -- --quick      # balans: ceny i kariery wszystkich aut (ok. 20 min)
 godot --headless --path . -s tools/balance_sim.gd -- --quick --sell   # to samo, gracz sprzedaje stare auto
 godot --headless --path . -s tools/balance_sim.gd                 # pełny raport: + rywale i szanse wygranej
@@ -854,15 +938,22 @@ godot --headless --path . --export-release "Web" build/web/index.html
 
 ### Ekran
 
-- Widok ma co najmniej 480x270: `stretch viewport`, `aspect expand`, skala całkowita, Nearest.
-- `PixelScaler` dobiera skalę i poszerza widok, np. iPhone 13 daje widok 750x342, 4:3 daje 480x360,
-  20:9 (2400x1080) daje 600x270.
+- `stretch viewport`, `aspect expand`, skala całkowita, Nearest. `PixelScaler` dobiera skalę
+  i poszerza widok do proporcji ekranu. Najmniejszy widok zależy od urządzenia: komputer 480x270,
+  telefon 360x190, tablet 360x240 (przykłady w „Skala interfejsu wg urządzenia”; komputer:
+  1920x1080 → 480x270, 4:3 → 480x360).
+- **Układ kompaktowy:** ekran, którego bezpieczny obszar jest mniejszy niż 480x270, układa się
+  inaczej przez `CompactLayout` (kolumna przycisków `fill_column`, opcjonalne elementy
+  `fit_optional`), a przy 480x270 i więcej wraca do układu ze sceny. Sceny projektuj dla 480x270;
+  nowy ekran musi przejść audyt także w 360x190 (test `_test_compact_layouts`). Najpierw dopasuj
+  treść, potem `place` paneli; etykiety z zawijaniem mierz po `wrap_width`; usuwane dzieci
+  `remove_child` przed `queue_free`.
 - **Powiększenie sceny** (tylko wyścig, `PixelScaler.set_zoom_wanted(true)` w `_ready`, `false`
   w `_exit_tree`): `PixelScaler.zoom` i węzeł `Stage` w scenie; zasady i przykłady w „Wyścig pod
   telefon”. Ekran z powiększeniem liczy układ w px sceny (rozmiar = ⌈widok / zoom⌉), a przyciski
   w powiększonej scenie ustawia sam (`no_touch_min`).
-- **Ekran dotykowy:** `PixelScaler.touch_min` > 0 tylko w przeglądarce z ekranem dotykowym,
-  na Androidzie i iOS (oraz z `--touch-dpr`); na komputerze 0, choć Godot zgłasza tam ekran
+- **Ekran dotykowy:** `PixelScaler.touch_min` > 0 tylko w przeglądarce, której głównym
+  wskaźnikiem jest palec (`pointer: coarse`), na Androidzie i iOS (oraz z `--touch-dpr`); na komputerze 0, choć Godot zgłasza tam ekran
   dotykowy (mysz udaje dotyk). Telefon albo tablet: `PixelScaler.is_touch_device()`;
   mały telefon: `PixelScaler.is_phone`.
 - Interfejs zawsze kotwicz do krawędzi albo środka; nie zakładaj stałych 480x270.
@@ -1027,7 +1118,9 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   `--safe-area=177,0,177,63 --touch-dpr=3` (iPhone 15 w Safari, najmniejsze przyciski),
   1334x640 `--touch-dpr=2`, 2400x1080 `--safe-area=90,0,0,0 --touch-dpr=2.625`,
   2388x1668 `--touch-dpr=2`. Zrzuty `_20x9` w `docs/`: 2400x1080 z `--safe-area=90,0,0,0
-  --touch-dpr=2.625`; `_4x3`: 1440x1080. Wyścig prowadzi skrypt:
+  --touch-dpr=2.625`; `_4x3`: 1440x1080; `_iphone`: 2202x1029 z `--safe-area=177,0,177,63
+  --touch-dpr=3` (widok 440x205, zrzut 880x410); `_ipad`: 2388x1668 z `--touch-dpr=2`
+  (widok 398x278, zrzut 796x556). Wyścig prowadzi skrypt:
   `Input.action_press("race_gas")` / `"race_clutch"`, gaz trzyma obroty w zielonej strefie,
   biegi zmienia `race._on_shift_up()` według `drive_rpm()`; zrzut w trakcie jazdy powstaje 0,7 s
   po zmianie biegu (turbo zdąży zbudować doładowanie).
@@ -1067,7 +1160,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   uruchom `--import`, żeby trafiła do globalnej listy klas. Deska dostaje jednostki od `race.gd` (`set_units`).
   Do węzłów korzystających z autoloadów (np. `ResultScreen`) testy sięgają bez typu (`Node`).
   Dotyczy to też `ConfirmDialog` (używa `AudioManager`): testy rozpoznają okno po ścieżce skryptu
-  (`_open_dialog()` w `tests/test_core.gd`).
+  (`_open_dialog()` w `tests/test_core.gd`). Klasy statyczne używające autoloadów
+  (`CompactLayout`, `LayoutAudit`) testy ładują przez `load("res://…")` i wołają bez typu.
 
 ### Git
 

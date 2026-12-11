@@ -5,7 +5,8 @@ extends Control
 ## (scenes/result/). Logika wyścigu jest w race.gd — tutaj tylko wyświetlanie i przyciski.
 ##
 ## Nakładka leży w powiększonej scenie wyścigu (na telefonie 2×), w bezpiecznym obszarze;
-## wymiary są w pikselach sceny. Okno pauzy jest top_level: zawsze na cały ekran, bez powiększenia.
+## wymiary są w pikselach sceny. Okno pauzy jest top_level: zawsze na cały ekran, z własnym
+## powiększeniem [member PixelScaler.overlay_zoom] (piksel jak w menu, nie jak w scenie).
 
 signal pause_pressed
 signal resume_pressed
@@ -68,6 +69,7 @@ var _help_steps: Label
 var _help_extra: Label
 var _help_ok: Button
 var _pause_layer: Control
+var _pause_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -299,8 +301,9 @@ func _build_help() -> void:
 
 
 ## Pauza: przyciemnienie na cały ekran (także pod wcięciami) i panel zawsze na środku ekranu.
-## Warstwa jest top_level (kotwice względem widoku, bez powiększenia sceny), a środek trzyma
-## CenterContainer, więc panel nadąża za każdą zmianą rozmiaru okna.
+## Warstwa jest top_level (poza powiększeniem sceny) i ma własne powiększenie
+## [member PixelScaler.overlay_zoom] ([method _layout_pause]); środek trzyma CenterContainer,
+## więc panel nadąża za każdą zmianą rozmiaru okna.
 func _build_pause() -> void:
 	_pause_layer = Control.new()
 	_pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -308,7 +311,6 @@ func _build_pause() -> void:
 	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	_pause_layer.top_level = true
 	add_child(_pause_layer)
-	_pause_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.02, 0.06, 0.72)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -334,6 +336,25 @@ func _build_pause() -> void:
 	var garage := _make_button(v, "GARAŻ", false)
 	garage.icon = preload("res://assets/ui/icon_garage.png")
 	garage.pressed.connect(func() -> void: garage_pressed.emit())
+	_pause_buttons = [resume, retry, garage]
+	for b: Button in _pause_buttons:
+		b.set_meta(&"no_touch_min", true)
+	_layout_pause()
+
+
+## Warstwa pauzy na cały widok w pikselach powiększonych [member PixelScaler.overlay_zoom] razy;
+## przyciski mają co najmniej [member PixelScaler.touch_min] px widoku.
+func _layout_pause() -> void:
+	if not is_inside_tree():
+		return
+	var oz := float(PixelScaler.overlay_zoom)
+	var view := get_viewport_rect().size
+	_pause_layer.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_pause_layer.position = Vector2.ZERO
+	_pause_layer.scale = Vector2(oz, oz)
+	_pause_layer.size = (view / oz).ceil()
+	for b: Button in _pause_buttons:
+		b.custom_minimum_size = Vector2(0, ceilf(PixelScaler.touch_min / oz))
 
 
 func _make_button(parent: Control, text: String, primary: bool) -> Button:
@@ -487,6 +508,8 @@ func set_screen(insets: Vector4, touch_px: float, player_x: float) -> void:
 	touch_min = touch_px
 	car_x = player_x
 	_layout()
+	if _pause_layer:
+		_layout_pause()
 
 
 func set_progress(player_frac: float, rival_frac: float) -> void:

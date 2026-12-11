@@ -5,6 +5,9 @@ extends Control
 ## opis, efekt następnego poziomu, zmiana mocy, momentu, masy i szacowanego czasu 1/4 mili,
 ## przycisk KUP. Po zakupie od razu otwiera się hamownia z porównaniem krzywych.
 ## Podpowiedź „Polecane” to część z największym zyskiem czasu na wydaną gotówkę.
+##
+## Układ kompaktowy (telefon, tablet: [CompactLayout]): lista bez cen (cena jest na KUP),
+## pod nią HAMOWNIA; w szczegółach bez opisu i wykresu, tylko wiersze, które zmienia zakup.
 
 const MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 const DYNO_SCENE := "res://scenes/dyno/dyno.tscn"
@@ -23,6 +26,10 @@ var _rows := {}
 var _recommended := ""
 var _toast_tween: Tween
 var _group := ButtonGroup.new()
+var _compact := false
+## Efekt następnego poziomu bez „Poziom n:” (układ kompaktowy, gdy brakuje miejsca).
+var _effect_full := ""
+var _effect_short := ""
 
 @onready var _scroll: TouchScroll = $List/VBox/Scroll
 @onready var _rows_box: VBoxContainer = $List/VBox/Scroll/Rows
@@ -38,6 +45,10 @@ var _group := ButtonGroup.new()
 @onready var _buy: Button = $Side/Detail/VBox/Buy
 @onready var _toast: PanelContainer = $Toast
 @onready var _toast_label: Label = $Toast/Label
+@onready var _list: Control = $List
+@onready var _side: Control = $Side
+@onready var _dyno_btn: Button = $Side/Bottom/Dyno
+@onready var _detail_box: VBoxContainer = $Side/Detail/VBox
 
 
 static func part_icon(part: String) -> Texture2D:
@@ -59,6 +70,8 @@ func _ready() -> void:
 	for part in PartsDB.PARTS:
 		_rows[part] = _make_row(part)
 	var start := GameState.shop_selected_part
+	resized.connect(_layout)
+	_compact = CompactLayout.is_compact(size)
 	_select(start if start in PartsDB.PARTS else PartsDB.PARTS[0])
 	_find_recommendation()
 
@@ -113,6 +126,60 @@ func _make_row(part: String) -> Dictionary:
 	return {"button": b, "pips": pips, "price": price, "name": name}
 
 
+## Układ ze sceny (komputer) albo kompaktowy (telefon, tablet).
+func _layout() -> void:
+	if not is_node_ready():
+		return
+	var was := _compact
+	_compact = CompactLayout.is_compact(size)
+	var kept: Array = [_list, _side, _dyno_btn, _desc, _effect, _recommend, _chart, _icon, _toast]
+	if not _compact:
+		CompactLayout.move_back([_dyno_btn])
+		for c: Control in kept:
+			CompactLayout.restore(c)
+		for part in _rows:
+			_rows[part]["price"].visible = true
+		_name.remove_theme_font_size_override(&"font_size")
+		if _effect_full != "":
+			_effect.text = _effect_full
+		if was:
+			_refresh()
+		return
+	if not was:
+		_refresh()
+	for part in _rows:
+		_rows[part]["price"].visible = false
+	var top := float(CompactLayout.TOP)
+	var bottom := size.y - 2.0
+	CompactLayout.move(_dyno_btn, self, _side.get_index() + 1)
+	_dyno_btn.size = Vector2.ZERO
+	var bh := maxf(30.0, _dyno_btn.get_combined_minimum_size().y)
+	var lw := clampf(floorf(size.x * 0.44), 160.0, 220.0)
+	for c: Control in [_desc, _chart, _icon]:
+		CompactLayout.show_if(c, false)
+	# Szczegóły: gdy brakuje miejsca, efekt bez „Poziom n:”, potem mniejsza nazwa;
+	# opis i polecana część tylko, jeśli zostaje miejsce.
+	var inner := size.x - lw - 4.0 - 12.0
+	for l: Label in [_effect, _desc, _recommend]:
+		CompactLayout.wrap_width(l, inner)
+	var room: float = bottom - top - ($Side/Bottom as Control).get_combined_minimum_size().y - 4.0
+	var detail: Control = $Side/Detail
+	_name.remove_theme_font_size_override(&"font_size")
+	_effect.text = _effect_full
+	if detail.get_combined_minimum_size().y > room:
+		_effect.text = _effect_short
+	if detail.get_combined_minimum_size().y > room:
+		_name.add_theme_font_size_override(&"font_size", 12)
+	CompactLayout.fit_optional([_recommend, _desc], room,
+		func() -> float: return detail.get_combined_minimum_size().y)
+	# Prostokąty dopiero po dopasowaniu treści: kontrolka przyjmuje rozmiar nie mniejszy niż
+	# najmniejszy z chwili ustawienia i nie kurczy się sama, gdy wróci on do wcześniejszej wartości.
+	CompactLayout.place(_list, Rect2(0, top, lw, bottom - bh - 3.0 - top))
+	CompactLayout.place(_dyno_btn, Rect2(0, bottom - bh, lw, bh))
+	CompactLayout.place(_side, Rect2(lw + 4.0, top, size.x - lw - 4.0, bottom - top))
+	CompactLayout.place(_toast, Rect2(lw + 8.0, top + 40.0, size.x - lw - 12.0, 20.0))
+
+
 func _on_row_pressed(part: String) -> void:
 	AudioManager.play_ui(&"click")
 	_select(part)
@@ -152,9 +219,10 @@ func _refresh_detail(cash: int) -> void:
 	var lvl := PartsDB.level_of(_upgrades, part)
 	_icon.texture = part_icon(part)
 	_name.text = PartsDB.part_name(part).to_upper()
-	_level.text = "Poziom %d/%d" % [lvl, PartsDB.MAX_LEVEL]
+	_level.text = ("%d/%d" if _compact else "Poziom %d/%d") % [lvl, PartsDB.MAX_LEVEL]
 	_desc.text = str(PartsDB.DESCRIPTIONS[part])
 	for c in _stats.get_children():
+		_stats.remove_child(c)
 		c.queue_free()
 	var spec_now := CarDB.build_spec(_car, _upgrades)
 	var now := CarDB.summary(spec_now)
@@ -162,13 +230,17 @@ func _refresh_detail(cash: int) -> void:
 		_chart.caption = "obecne krzywe"
 		_chart.setup(spec_now, {})
 		_effect.text = "Najwyższy poziom zainstalowany."
+		_effect_short = _effect.text
+		_effect_full = _effect.text
 		_effect.modulate = GOLD
 		_add_stats(now, now)
 		_buy.disabled = true
 		_buy.text = "MAKS. POZIOM"
 		_buy.icon = null
 	else:
-		_effect.text = "Poziom %d: %s" % [lvl + 1, PartsDB.effect_text(_car, part)]
+		_effect_short = PartsDB.effect_text(_car, part)
+		_effect_full = "Poziom %d: %s" % [lvl + 1, _effect_short]
+		_effect.text = _effect_full
 		_effect.modulate = GOOD
 		var spec_after := CarDB.build_spec(_car, PartsDB.with_level(_upgrades, part, lvl + 1))
 		var after := CarDB.summary(spec_after)
@@ -188,9 +260,13 @@ func _refresh_detail(cash: int) -> void:
 		_recommend.text = "Polecane: najwięcej czasu za tę cenę."
 	elif _recommended != "":
 		_recommend.text = "Polecane teraz: %s" % PartsDB.part_name(_recommended)
+	_layout()
 
 
 func _add_stats(now: Dictionary, after: Dictionary) -> void:
+	if _compact:
+		_add_stats_compact(now, after)
+		return
 	_stat_row("Moc", "%d KM" % roundi(now["hp"]), roundi(after["hp"]) - roundi(now["hp"]), "%+d KM", false)
 	_stat_row("Moment", "%d Nm" % roundi(now["torque"]),
 		roundi(after["torque"]) - roundi(now["torque"]), "%+d Nm", false)
@@ -198,6 +274,24 @@ func _add_stats(now: Dictionary, after: Dictionary) -> void:
 	_stat_row("Przyczepność", _dec(now["grip"]), snappedf(after["grip"] - now["grip"], 0.01), "%+.2f", false)
 	var dt: float = snappedf(after["quarter"] - now["quarter"], 0.01)
 	_stat_row("1/4 mili (szac.)", _secs(now["quarter"]), dt, "%+.2f s", true)
+
+
+## Układ kompaktowy: tylko wiersze, które zakup zmienia (po pełnym tuningu moc i moment),
+## zawsze szacowany czas 1/4 mili.
+func _add_stats_compact(now: Dictionary, after: Dictionary) -> void:
+	var rows := [
+		["Moc", "%d KM" % roundi(now["hp"]), roundi(after["hp"]) - roundi(now["hp"]), "%+d KM", false],
+		["Moment", "%d Nm" % roundi(now["torque"]), roundi(after["torque"]) - roundi(now["torque"]), "%+d Nm", false],
+		["Masa", "%d kg" % roundi(now["mass"]), roundi(after["mass"]) - roundi(now["mass"]), "%+d kg", true],
+		["Przyczepność", _dec(now["grip"]), snappedf(after["grip"] - now["grip"], 0.01), "%+.2f", false],
+	]
+	var changed := rows.filter(func(r: Array) -> bool: return absf(float(r[2])) >= 0.001)
+	if changed.is_empty():
+		changed = rows.slice(0, 2)
+	for r: Array in changed:
+		_stat_row(r[0], r[1], r[2], r[3], r[4])
+	_stat_row("1/4 mili", _secs(now["quarter"]), snappedf(after["quarter"] - now["quarter"], 0.01),
+		"%+.2f s", true)
 
 
 func _stat_row(label: String, value: String, delta: float, fmt: String, lower_better: bool) -> void:
