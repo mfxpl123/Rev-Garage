@@ -9,7 +9,7 @@ miejsca (patrz „Kupione grafiki”), dlatego repozytorium jest prywatne.
 Auta i marki są fikcyjne (Hayate EP-R, Kessler K140, Falke R9 RS); nazwy i opisy aut są
 w jednym pliku: `config/cars.json`.
 
-**Zagraj w przeglądarce (także na iPhonie):** https://mfxpl123.github.io/Rev-Garage/
+**Zagraj w przeglądarce (także na iPhonie):** https://rev-garage.pages.dev
 
 ![Menu główne](docs/zrzut_menu.png)
 

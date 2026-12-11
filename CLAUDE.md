@@ -468,7 +468,8 @@ na prawdziwych autach, ale nazwy są fikcyjne; prawdziwych marek i modeli nie pi
   - renderer Compatibility, eksport jednowątkowy (bez SharedArrayBuffer), sterowanie dotykiem;
   - nakładka „Obróć telefon poziomo” w pionie;
   - GitHub Actions (`.github/workflows/web.yml`) po każdym pushu buduje wersję Web, uruchamia
-    testy i publikuje grę; hosting przenoszony na Cloudflare Pages (sekcja niżej).
+    testy i publikuje grę na Cloudflare Pages: https://rev-garage.pages.dev (sekcja „Hosting”).
+    Do końca przenosin gra jest też na GitHub Pages.
   - Autoload `PixelScaler` poszerza widok do proporcji ekranu, żeby skalowanie całkowite
     nie zostawiało czarnych pasów.
 
@@ -522,10 +523,13 @@ Zrzuty: `docs/zrzut_wyscig_4x3.png`, `docs/zrzut_pauza_4x3.png`, `docs/zrzut_wys
   na siebie przycisków. Także: zmiana okna z 20:9 na 4:3 w trakcie wyścigu i pauza po niej,
   monitor 1366x768 (okno 960x540).
 
-### Hosting wersji testowej: Cloudflare Pages i prywatne repozytorium (`9d8c269`, w toku)
+### Hosting wersji testowej: Cloudflare Pages i prywatne repozytorium (`9d8c269`, `53f0aba`, w toku)
 
 Repozytorium stanie się prywatne (kupione grafiki w `assets/licensed/`), a GitHub Pages
 na darmowym koncie wymaga repozytorium publicznego. Wersja testowa przenosi się na Cloudflare Pages.
+
+**Adres gry: https://rev-garage.pages.dev** (wdrożenie produkcyjne z gałęzi `main`; każde wdrożenie
+ma też własny adres `https://<hash>.rev-garage.pages.dev`, widoczny w logu „Link do gry”).
 
 - **Workflow** `.github/workflows/web.yml` (job „Budowanie i publikacja wersji Web”):
   - jak dotąd: Godot 4.7.2 + jednowątkowy szablon Web, import, testy, eksport do `build/web`;
@@ -552,7 +556,8 @@ na darmowym koncie wymaga repozytorium publicznego. Wersja testowa przenosi się
 - **Kolejność przenosin** (ustalona z użytkownikiem):
   1. workflow z Cloudflare (GitHub Pages działa równolegle) — zrobione;
   2. użytkownik zakłada konto Cloudflare, token i sekrety; pierwsze wdrożenie, link do gry
-     w README i tutaj;
+     w README i tutaj — zrobione (pierwsza próba padła na limicie 25 MiB, udane wdrożenie
+     z `53f0aba`);
   3. użytkownik potwierdza, że gra działa;
   4. dopiero wtedy: wyłączenie publikacji na GitHub Pages (job `deploy` i strona Pages)
      i informacja, że repozytorium można zmienić na prywatne.
