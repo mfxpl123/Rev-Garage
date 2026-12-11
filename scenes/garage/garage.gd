@@ -35,10 +35,10 @@ func _ready() -> void:
 	PixelScaler.fit_screen(self, [_city])
 	_drag.pressed.connect(_start_drag)
 	$Modes/Story.pressed.connect(_show_toast.bind("FABUŁA jest jeszcze zablokowana."))
-	$Back.pressed.connect(_back)
+	$Bottom/Back.pressed.connect(_back)
 	$Card/VBox/Tune/Parts.pressed.connect(_open_tuning.bind(SHOP_SCENE))
 	$Card/VBox/Tune/Dyno.pressed.connect(_open_tuning.bind(DYNO_SCENE))
-	$Dealer.pressed.connect(_open_dealer)
+	$Bottom/Dealer.pressed.connect(_open_dealer)
 	_prev.pressed.connect(switch_car.bind(-1))
 	_next.pressed.connect(switch_car.bind(1))
 	_city.resized.connect(_place_arrows)
@@ -79,12 +79,22 @@ func switch_car(dir: int) -> void:
 	t.tween_property(car, "modulate:a", 1.0, 0.12)
 
 
-## Strzałki po obu stronach auta (auto w skali 2 ma 192 px szerokości).
+## Strzałki po obu stronach auta (auto w skali 2 ma 192 px szerokości), na wysokości nadwozia,
+## ale w bezpiecznym obszarze (na telefonie są większe: PixelScaler.touch_min).
 func _place_arrows() -> void:
 	var cx := _city.position.x + floorf(_city.size.x * _city.car_x_ratio)
-	var y := _city.position.y + _city.size.y - _city.car_ground_from_bottom - 46.0
-	_prev.position = Vector2(maxf(2.0, cx - 96.0 - 30.0), y)
-	_next.position = Vector2(cx + 96.0 + 4.0, y)
+	var ground := _city.position.y + _city.size.y - _city.car_ground_from_bottom
+	for b: Button in [_prev, _next]:
+		b.size = Vector2.ZERO
+	var s := _prev.get_combined_minimum_size()
+	var y := minf(floorf(ground - 28.0 - s.y / 2.0), size.y - s.y - 2.0)
+	var next_x := cx + 96.0 + 4.0
+	# Wąski ekran: strzałka nie może wejść na przyciski SALON / MENU, więc obie idą wyżej.
+	var bottom: Control = $Bottom
+	if next_x + s.x > bottom.position.x and y + s.y > bottom.position.y - 2.0:
+		y = bottom.position.y - s.y - 2.0
+	_prev.position = Vector2(maxf(2.0, cx - 96.0 - s.x - 4.0), y)
+	_next.position = Vector2(next_x, y)
 
 
 func _refresh() -> void:
@@ -134,21 +144,31 @@ func _add_stat(label: String, value: String) -> void:
 func _build_swatches() -> void:
 	var paints: Dictionary = CarView.meta()["paints"]
 	for id in paints:
-		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(20, 20)
-		var frame := TextureRect.new()
-		frame.texture = SWATCH_SELECTED
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(frame)
+		# Próbka 24x24 na środku przycisku; na ekranie dotykowym przycisk jest większy
+		# (PixelScaler.touch_min), a ramka wyboru (pod próbką) zostaje na środku.
 		var b := TextureButton.new()
 		b.texture_normal = SWATCH
-		b.position = Vector2(2, 2)
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_KEEP_CENTERED
+		b.custom_minimum_size = Vector2(28, 28)
 		b.self_modulate = Color(str(paints[id]["color"]))
 		b.tooltip_text = str(paints[id]["name"])
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_set_paint.bind(id))
-		holder.add_child(b)
-		_swatch_row.add_child(holder)
+		var frame := TextureRect.new()
+		frame.texture = SWATCH_SELECTED
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.show_behind_parent = true
+		frame.anchor_left = 0.5
+		frame.anchor_top = 0.5
+		frame.anchor_right = 0.5
+		frame.anchor_bottom = 0.5
+		frame.offset_left = -14
+		frame.offset_top = -14
+		frame.offset_right = 14
+		frame.offset_bottom = 14
+		b.add_child(frame)
+		_swatch_row.add_child(b)
 		_swatches[id] = {"frame": frame, "button": b}
 
 

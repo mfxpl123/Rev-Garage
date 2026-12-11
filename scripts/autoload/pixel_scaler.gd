@@ -15,6 +15,13 @@ extends Node
 ## obszarze, a tła sięgają krawędzi ekranu.
 ##
 ## Na komputerze okno większe niż monitor jest przy starcie zmniejszane (do 960x540 itd.).
+##
+## Przyciski dotykowe: na ekranie dotykowym każdy przycisk (BaseButton) ma co najmniej
+## [constant TOUCH_MIN_PT] punktów wysokości (pt na iPhonie, dp na Androidzie, px CSS
+## w przeglądarce), niezależnie od skali. Na iPhonie w Safari 1 px widoku to 1 pt, więc
+## przycisk ma tam 44 px widoku; na Androidzie 1080p ok. 29 px. Przyciski bez napisu (strzałki,
+## pauza, próbki lakieru) dostają też tyle szerokości. Ekrany muszą to zmieścić (audyt układu
+## sprawdza rozmiar). Wyłączenie dla jednego przycisku: metadana "no_touch_min".
 
 signal layout_changed
 
@@ -24,11 +31,20 @@ const BASE_SIZE := Vector2i(480, 270)
 const CORNER_MARGIN := 12
 ## Zapas na pasek tytułu i ramkę okna przy dopasowaniu okna do monitora (px urządzenia).
 const WINDOW_DECOR := Vector2i(16, 64)
+## Najmniejszy rozmiar przycisku dotykowego w punktach ekranu (zalecenie Apple: 44 pt;
+## Android zaleca 48 dp).
+const TOUCH_MIN_PT := 44.0
 
 ## Wcięcia interfejsu w pikselach widoku: x = lewo, y = góra, z = prawo, w = dół.
 var insets := Vector4.ZERO
 ## Bieżąca skala (piksele urządzenia na piksel widoku; ułamkowa tylko w bardzo małym oknie).
 var scale := 1.0
+## Najmniejsza wysokość przycisku w pikselach widoku: [constant TOUCH_MIN_PT] przeliczone
+## przez gęstość ekranu i skalę; 0 bez ekranu dotykowego (komputer z myszą).
+var touch_min := 0.0
+## Piksele urządzenia na punkt ekranu wymuszone parametrem --touch-dpr=x (zrzuty, testy):
+## udaje telefon z ekranem dotykowym o takiej gęstości. 0 = z systemu.
+var _forced_dpr := 0.0
 
 ## Wcięcia ekranu w pikselach urządzenia (lewo, góra, prawo, dół) wymuszone parametrem
 ## --safe-area=l,t,r,b (zrzuty, testy) albo [method set_debug_insets]; null = z systemu.
@@ -45,12 +61,15 @@ func _ready() -> void:
 			var p := arg.trim_prefix("--safe-area=").split(",")
 			if p.size() == 4:
 				_forced_insets = Vector4i(p[0].to_int(), p[1].to_int(), p[2].to_int(), p[3].to_int())
+		elif arg.begins_with("--touch-dpr="):
+			_forced_dpr = maxf(0.0, arg.trim_prefix("--touch-dpr=").to_float())
 	# Z opóźnieniem: Godot emituje size_changed w trakcie przeliczania skalowania okna. Zmiana
 	# content_scale_size w tym momencie przelicza je drugi raz (dobrze), ale potem pierwsze
 	# przeliczanie kończy się ze starymi liczbami i przyczepia obraz do ekranu w złym miejscu:
 	# po obrocie telefonu gra była pomniejszona z czarną ramką albo powiększona i ucięta
 	# (logo i przyciski poza ekranem), choć dotyk i układ działały jak należy.
 	get_tree().root.size_changed.connect(_update, CONNECT_DEFERRED)
+	get_tree().node_added.connect(_on_node_added)
 	if OS.has_feature("web"):
 		_connect_web()
 	_fit_window_to_screen()
@@ -123,13 +142,20 @@ func _update() -> void:
 	if window.content_scale_size != content:
 		window.content_scale_size = content
 
+	var touch := _touch_min_px()
+	var touch_changed := touch != touch_min
+	touch_min = touch
+	if touch_changed:
+		for b in get_tree().root.find_children("*", "BaseButton", true, false):
+			fit_touch(b)
+
 	var e := Vector4(ceilf(px.x / scale), ceilf(px.y / scale), ceilf(px.z / scale), ceilf(px.w / scale))
 	# Zaokrąglone rogi: margines z lewej i prawej tylko z nadmiaru szerokości.
 	var room := float(content.x) - e.x - e.z - BASE_SIZE.x
 	var corner := clampf(floorf(room / 2.0), 0.0, CORNER_MARGIN)
 	e.x = maxf(e.x, corner)
 	e.z = maxf(e.z, corner)
-	if e != insets:
+	if e != insets or touch_changed:
 		insets = e
 		for entry in _screens.duplicate():
 			var root: Control = entry[0].get_ref()
@@ -138,6 +164,51 @@ func _update() -> void:
 			else:
 				_apply_fit(root, entry[1])
 		layout_changed.emit()
+
+
+## Ustawia przyciskowi najmniejszy rozmiar do dotyku ([member touch_min]); własne
+## custom_minimum_size przycisku zostaje jako dolna granica (także ustawione później w kodzie).
+## Woła się samo dla każdego nowego przycisku i po zmianie skali.
+func fit_touch(b: BaseButton) -> void:
+	if not is_instance_valid(b) or b.has_meta(&"no_touch_min"):
+		return
+	var base := b.custom_minimum_size
+	if b.has_meta(&"_touch_set") and base == b.get_meta(&"_touch_set"):
+		base = b.get_meta(&"_touch_base")    # to nasze poprzednie ustawienie
+	var m := Vector2(base.x, maxf(base.y, touch_min))
+	if b is TextureButton or (b is Button and (b as Button).text == ""):
+		m.x = maxf(base.x, touch_min)
+	b.set_meta(&"_touch_base", base)
+	b.set_meta(&"_touch_set", m)
+	if b.custom_minimum_size != m:
+		b.custom_minimum_size = m
+
+
+func _on_node_added(n: Node) -> void:
+	if n is BaseButton:
+		fit_touch(n)
+		# Jeszcze raz po _ready sceny: ekran mógł zmienić przyciskowi własne minimum.
+		fit_touch.call_deferred(n)
+
+
+## [constant TOUCH_MIN_PT] w pikselach widoku: punkty × piksele urządzenia na punkt / skala.
+func _touch_min_px() -> float:
+	var dpr := _forced_dpr
+	if dpr <= 0.0:
+		if OS.has_feature("web"):
+			if not DisplayServer.is_touchscreen_available():
+				return 0.0
+			var v: Variant = JavaScriptBridge.eval("window.devicePixelRatio || 1", true)
+			dpr = float(v) if typeof(v) in [TYPE_FLOAT, TYPE_INT] else 1.0
+		elif OS.has_feature("android"):
+			dpr = DisplayServer.screen_get_dpi() / 160.0
+		elif OS.has_feature("ios"):
+			dpr = DisplayServer.screen_get_scale()
+		elif DisplayServer.is_touchscreen_available():
+			dpr = DisplayServer.screen_get_scale()
+		else:
+			return 0.0
+	return ceilf(TOUCH_MIN_PT * maxf(dpr, 0.5) / scale)
 
 
 ## Wcięcia ekranu w pikselach urządzenia: x = lewo, y = góra, z = prawo, w = dół.

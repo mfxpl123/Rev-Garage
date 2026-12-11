@@ -19,7 +19,7 @@ const WIN_COLOR := Color(1.0, 0.84, 0.25)
 const LOSS_COLOR := Color(1.0, 0.36, 0.3)
 const GOOD := Color(0.45, 1.0, 0.5)
 const DIM := Color(0.7, 0.7, 0.82)
-const TOP_H := 20
+const TOP_H := TopBar.HEIGHT
 
 ## Suma nagrody za wyścig (bez podwojenia).
 var reward_total := 0

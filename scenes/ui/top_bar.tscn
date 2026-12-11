@@ -8,7 +8,7 @@
 layout_mode = 3
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 20.0
+offset_bottom = 30.0
 grow_horizontal = 2
 mouse_filter = 2
 script = ExtResource("1_script")
@@ -28,9 +28,10 @@ stretch_mode = 1
 [node name="Title" type="Label" parent="."]
 layout_mode = 0
 offset_left = 6.0
-offset_top = 2.0
+offset_top = 1.0
 offset_right = 200.0
-offset_bottom = 16.0
+offset_bottom = 27.0
+theme_type_variation = &"TitleLabel"
 vertical_alignment = 1
 
 [node name="Chips" type="HBoxContainer" parent="."]
@@ -39,9 +40,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -300.0
-offset_top = 2.0
+offset_top = 1.0
 offset_right = -4.0
-offset_bottom = 16.0
+offset_bottom = 27.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/separation = 4

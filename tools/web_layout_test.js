@@ -108,6 +108,9 @@ async function tap(page, touch, s, match, what) {
 	else await page.mouse.click(x, y);
 }
 
+// Czy bieżący scenariusz ma ekran dotykowy (ustawia run()).
+let curTouch = false;
+
 // Sprawdzenie strony i gry na bieżącym ekranie + zrzut.
 async function check(page, scn, shot, opts = {}) {
 	// Kilka klatek na ułożenie po zmianie (rozmiar, wcięcia).
@@ -168,9 +171,23 @@ async function check(page, scn, shot, opts = {}) {
 		else {
 			if (s.window[0] !== p.px[0] || s.window[1] !== p.px[1]) fail(scn, shot, `okno gry ${s.window} ≠ canvas ${p.px}`);
 			for (const msg of s.issues) fail(scn, shot, 'UKŁAD: ' + msg);
+			// Na ekranie dotykowym każdy przycisk ma co najmniej 44 px CSS wysokości (44 pt na
+			// iPhonie), a przycisk bez napisu także szerokości. Liczone niezależnie od gry:
+			// piksele canvasu / devicePixelRatio.
+			if (curTouch) {
+				let low = Infinity;
+				for (const t of s.targets.filter((x) => x.button)) {
+					const [w, h] = t.size.map((v) => v / p.dpr);
+					low = Math.min(low, h);
+					if (h < 43.5 || (t.icon_only && w < 43.5))
+						fail(scn, shot, `przycisk za mały do dotyku: ${t.text || t.path} ${w.toFixed(1)}x${h.toFixed(1)} px CSS`);
+				}
+				if (low < Infinity) opts.lowest = low;
+			}
 		}
 	}
-	const info = s ? `widok ${s.view.map(Math.round).join('x')}, skala ${s.scale}, wcięcia ${s.insets}` : '';
+	let info = s ? `widok ${s.view.map(Math.round).join('x')}, skala ${s.scale}, wcięcia ${s.insets}` : '';
+	if (opts.lowest) info += `, najniższy przycisk ${opts.lowest.toFixed(1)} px CSS`;
 	console.log(`  ${shot}: okno ${iw}x${ih} @${p.dpr}, canvas ${p.px.join('x')} ${info}`);
 	return s;
 }
@@ -192,6 +209,7 @@ async function run(browsers, scn, base) {
 		if (scn.touch) Object.assign(opts, { hasTouch: true, isMobile: true });
 	}
 	const touch = !!opts.hasTouch;
+	curTouch = touch;
 	const ctx = await browsers[scn.browser].newContext(opts);
 	// Udawany pasek Safari zasłaniający dół strony: visualViewport niższy o window.rgFakeBar px,
 	// okno (układ strony) bez zmian. Tak zachowuje się pływający pasek w nowszym Safari.

@@ -598,6 +598,42 @@ Zrzuty z emulacji: `docs/zrzut_web_iphone.png`, `docs/zrzut_web_ipad.png`.
   ekranów, wszystkie bez uwag; zrzuty wszystkich ekranów obejrzane. Dla porównania przed poprawką
   test wykrywa czarną ramkę po obrocie na każdym ekranie.
 
+### Czytelne ikony i przyciski na telefonie (`COMMIT_IKONY`)
+
+Zgłoszenie: ikony (przyciski menu, waluty w górnym pasku, garaż, sklep) i liczby walut były
+za małe i słabo widoczne na telefonie. Zrzuty z emulacji: `docs/zrzut_ikony_iphone.png`,
+`docs/zrzut_ikony_android.png` (menu i garaż; iPhone 15 w WebKit i Android 20:9 w Chromium).
+
+- **Ikony od nowa** (`tools/generate_sprites.py`, `BUTTON_ICONS`): 24x24 zamiast 12x12, środek
+  do 20x20 w jasnych kolorach (paleta `IC`) i 2-pikselowy ciemny obrys (`icon_finish`).
+  Pauza 18x18, strzałki garażu 16x24, ikony części 24x24 (były 16x16, kolory `PMETAL`;
+  `METAL` zostaje dla rolek hamowni). Kontrolki deski (12x12) bez zmian.
+- **Górny pasek** 30 px (`TopBar.HEIGHT`), tytuł i liczby walut czcionką 24 (`TitleLabel`).
+  Treść ekranów zaczyna się poniżej (34 px; opcje 38, logo menu 42, przyciski menu 36).
+- **Przyciski dotykowe min. 44 pt** (`PixelScaler.touch_min`, px widoku):
+  `ceil(44 × dpr / skala)`, gdzie dpr to `devicePixelRatio` przeglądarki z ekranem dotykowym,
+  `dpi/160` na Androidzie, `screen_get_scale()` na iOS; na komputerze z myszą 0 (bez zmian).
+  `PixelScaler.fit_touch(b)` podnosi `custom_minimum_size` każdego `BaseButton` (sygnał
+  `node_added`), przyciski z samą ikoną także na szerokość. Rozmiar ustawiony później w kodzie
+  staje się nową bazą. Metadana `no_touch_min` wyłącza to dla przycisku. Na komputerze
+  `--touch-dpr=x` udaje ekran dotykowy (iPhone 3, Android ok. 2,625). Najgorszy przypadek to
+  iPhone w Safari (skala 3, DPR 3): 44 px widoku.
+- **Przewijanie palcem** (`scripts/ui/touch_scroll.gd`, klasa `TouchScroll`): `ScrollContainer`
+  Godota nie przewija, gdy ruch zaczyna się na przycisku. `TouchScroll` śledzi dotyk w `_input`
+  (strefa martwa 6 px), anuluje wciśnięcie przycisku i ukrywa pasek przewijania.
+- **Układ ekranów** pod większe przyciski:
+  - sklep: lista części na całą wysokość w `TouchScroll`, szczegóły i przyciski w prawej kolumnie
+    (`Side`), wybrana część przewija się do widoku;
+  - garaż: SALON i MENU w dolnym rzędzie (`Bottom`), strzałki nad nim, gdy brakuje miejsca;
+    próbki lakieru to `TextureButton` 28x28 z ramką wyboru;
+  - salon: SPRZEDAJ obok WRÓĆ w dolnym rzędzie; komunikat menu na dole ekranu.
+- **Audyt** (`LayoutAudit`) zgłasza przyciski „za mały do dotyku”, gdy `touch_min > 0`; test
+  w przeglądarce sprawdza na scenariuszach dotykowych wysokość ≥ 44 px CSS (i szerokość przycisków
+  z samą ikoną). Wyniki: najniższy przycisk iPhone 44,0 px CSS, iPad 44,8, iPad Pro 48,
+  Chrome 20:9 44,8; zrzuty `tools/screenshots.gd` bez uwag przy 16:9, 4:3, iPhonie
+  (2202x1029, wcięcia 177/0/177/63, `--touch-dpr=3`), iPhonie SE (1334x640, dpr 2), Androidzie
+  20:9 (2400x1080, wcięcie 90, dpr 2,625), Androidzie 16:9 i iPadzie (2388x1668, dpr 2).
+
 ---
 
 ## Ustalenia techniczne
@@ -634,6 +670,10 @@ godot --headless --path . --export-release "Web" build/web/index.html
 - **Motyw** `ui/theme.tres` ma warianty: `PrimaryButton`, `TitleLabel`, `DigitLabel`, `ChipPanel`,
   `LockedButton` (wygląda na wyłączony, ale da się go kliknąć i pokazać komunikat),
   `SmallButton` (czcionka 12, np. pauza).
+- **Ikony przycisków i walut** (`BUTTON_ICONS` w generatorze): 24x24, jasny środek do 20x20
+  i 2-pikselowy ciemny obrys z `icon_finish()`; nowe ikony rysuj tak samo, żeby były czytelne
+  na telefonie. Minimum dotykowe przycisków dokłada samo `PixelScaler.fit_touch` (sekcja
+  „Czytelne ikony i przyciski na telefonie”); w scenach ustawiaj rozmiar dla komputera.
 - **Obracane sprite'y** (koła, wskazówki) mają parzyste rozmiary, żeby oś obrotu leżała na rogu piksela.
 
 ### Kupione grafiki (`assets/licensed/`)
@@ -716,7 +756,8 @@ godot --headless --path . --export-release "Web" build/web/index.html
   Menu otwiera scenę, jeśli istnieje, a w przeciwnym razie pokazuje komunikat
   „Ten ekran pojawi się w kolejnym etapie.”
 - **Tło nocnego miasta** jest wielokrotnego użytku: `scenes/common/city_background.tscn`.
-- **Górny pasek** z walutami: `scenes/ui/top_bar.tscn`.
+- **Górny pasek** z walutami: `scenes/ui/top_bar.tscn`, wysokość `TopBar.HEIGHT` (30 px);
+  treść ekranu zaczynaj co najmniej 4 px niżej.
 - **Zapis**
   - Wszystkie dane gracza są w `GameState.data`.
   - Gałęzie: `currencies`, `garage` (owned, current, paint, upgrades, dyno),
@@ -813,7 +854,12 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   do nazw plików. Przy każdym zrzucie skrypt sprawdza układ i wypisuje `UKŁAD:` dla elementów
   poza ekranem, przycisków i pedałów poza bezpieczną strefą i nachodzących na siebie przycisków.
   Proporcje do sprawdzania: 1920x1080, 1440x1080, 1680x1050,
-  2532x1170 z `--safe-area=141,0,141,63`, 2400x1080 z `--safe-area=90,0,0,0`. Wyścig prowadzi skrypt:
+  2532x1170 z `--safe-area=141,0,141,63`, 2400x1080 z `--safe-area=90,0,0,0`; telefony z
+  `--touch-dpr` (audyt zgłasza też przyciski poniżej `PixelScaler.touch_min`): 2202x1029
+  `--safe-area=177,0,177,63 --touch-dpr=3` (iPhone 15 w Safari, najmniejsze przyciski),
+  1334x640 `--touch-dpr=2`, 2400x1080 `--safe-area=90,0,0,0 --touch-dpr=2.625`,
+  2388x1668 `--touch-dpr=2`. Zrzuty `_20x9` w `docs/`: 2400x1080 z `--safe-area=90,0,0,0
+  --touch-dpr=2.625`; `_4x3`: 1440x1080. Wyścig prowadzi skrypt:
   `Input.action_press("race_gas")` / `"race_clutch"`, gaz trzyma obroty w zielonej strefie,
   biegi zmienia `race._on_shift_up()` według `drive_rpm()`.
 - Audyt układu jest w `scripts/ui/layout_audit.gd` (klasa `LayoutAudit`): używają go
@@ -827,7 +873,8 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   i sprawdza: brak przewijania, canvas = widoczny obszar (także przy pasku zasłaniającym dół:
   udawany `visualViewport` niższy o `window.rgFakeBar`), piksele canvasu = CSS × DPR, brak czysto
   czarnych krawędzi na zrzucie (obraz Godota wypełnia canvas), plansza obrotu tylko w pionie,
-  audyt `LayoutAudit` bez uwag. Pocięty eksport testuj tak samo (po `tools/split_web_build.py`).
+  audyt `LayoutAudit` bez uwag, a na scenariuszach dotykowych przyciski min. 43,5 px CSS (z samą
+  ikoną także szerokość). Pocięty eksport testuj tak samo (po `tools/split_web_build.py`).
   - Gra z `?rgtest` w adresie tworzy hak `scripts/ui/web_test_hook.gd`: co 0,2 s `window.rgTestState`
     (JSON: scena, okno, widok, skala, wcięcia, przyciski i pedały w px canvasu, audyt).
     `?rgsafe=l,t,r,b` albo w trakcie gry `window.rgForceSafe = [l, t, r, b]` (px CSS) udaje wcięcia.

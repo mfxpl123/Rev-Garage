@@ -7,7 +7,9 @@ extends SceneTree
 ## Tryby (po przecinku albo „all”): menu migration dealer garage shop dyno race pause loss options.
 ## Sufiks trafia do nazw plików (np. „_4x3” → zrzut_menu_4x3.png). Przy każdym zrzucie skrypt
 ## sprawdza układ i wypisuje „UKŁAD:” dla elementów poza ekranem, poza bezpieczną strefą
-## albo nachodzących na siebie. Wcięcia telefonu: --safe-area=lewo,góra,prawo,dół (piksele okna).
+## albo nachodzących na siebie, a na udawanym telefonie także za małych przycisków.
+## Wcięcia telefonu: --safe-area=lewo,góra,prawo,dół (piksele okna); ekran dotykowy o gęstości
+## x pikseli na punkt: --touch-dpr=x (np. 3 jak iPhone; przyciski min. 44 pt).
 const ALL_MODES := ["menu", "migration", "dealer", "garage", "shop", "dyno", "race", "pause",
 	"loss", "options"]
 
@@ -40,7 +42,8 @@ func _shot(name: String) -> void:
 ## czy elementy do dotykania są w bezpiecznej strefie i czy przyciski nie nachodzą na siebie
 ## (LayoutAudit, ten sam audyt co w testach przeglądarkowych).
 func _audit(shot: String) -> void:
-	for msg in LayoutAudit.issues(root, root.get_node("PixelScaler").ui_rect()):
+	var scaler := root.get_node("PixelScaler")
+	for msg in LayoutAudit.issues(root, scaler.ui_rect(), scaler.touch_min):
 		_issue(shot, msg)
 
 

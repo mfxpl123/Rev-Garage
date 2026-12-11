@@ -1,6 +1,10 @@
 class_name TopBar
 extends Control
 ## Górny pasek: tytuł ekranu po lewej, waluty (skrzynki, diamenty, gotówka) po prawej.
+## Ikony walut 24 px i kwoty czcionką 24, żeby były czytelne na telefonie.
+
+## Wysokość paska (px widoku); treść ekranu zaczyna się niżej (zwykle HEIGHT + 4).
+const HEIGHT := 30
 
 @export var title: String = "":
 	set(value):

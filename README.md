@@ -276,7 +276,14 @@ Interfejs jest zakotwiczony do krawędzi i środka ekranu:
   z CSS `env(safe-area-inset-*)` w przeglądarce, plus margines 12 px na rogi szerokich ekranów),
   a tła (tor, miasto, deska rozdzielcza) sięgają krawędzi ekranu;
 - **pauza i okna dialogowe** (potwierdzenia, ekran wyniku) są zawsze na środku ekranu,
-  także po obrocie telefonu albo zmianie rozmiaru okna.
+  także po obrocie telefonu albo zmianie rozmiaru okna;
+- **przyciski na telefonie** mają co najmniej 44 pt wysokości (przyciski z samą ikoną także
+  szerokości), niezależnie od skali gry; ikony mają 24×24 px z grubym ciemnym obrysem, a liczby
+  walut w górnym pasku są pisane dużą czcionką. Listę części w sklepie przewija się palcem.
+
+| iPhone 15 (Safari) | Android 20:9 (Chrome) |
+|---|---|
+| ![Menu i garaż na iPhonie](docs/zrzut_ikony_iphone.png) | ![Menu i garaż na Androidzie](docs/zrzut_ikony_android.png) |
 
 | 4:3 (480×360) | 20:9 z wcięciem na kamerę z lewej (600×270) |
 |---|---|
@@ -284,12 +291,14 @@ Interfejs jest zakotwiczony do krawędzi i środka ekranu:
 | ![Pauza przy 4:3](docs/zrzut_pauza_4x3.png) | ![Pauza przy 20:9](docs/zrzut_pauza_20x9.png) |
 
 Układ sprawdza `tools/screenshots.gd`: robi zrzuty wszystkich ekranów i wypisuje elementy poza
-ekranem albo poza bezpieczną strefą oraz nachodzące na siebie przyciski. Wcięcia telefonu można
-udać parametrem `--safe-area=lewo,góra,prawo,dół` (piksele okna):
+ekranem albo poza bezpieczną strefą, nachodzące na siebie przyciski i przyciski za małe do
+dotyku. Wcięcia telefonu można udać parametrem `--safe-area=lewo,góra,prawo,dół` (piksele okna),
+a ekran dotykowy o gęstości x pikseli na punkt parametrem `--touch-dpr=x`:
 
 ```bash
 xvfb-run -a -s "-screen 0 3000x2000x24" godot --path . --rendering-driver opengl3 \
-    --resolution 2400x1080 -s tools/screenshots.gd -- /tmp/zrzuty all _20x9 --safe-area=90,0,0,0
+    --resolution 2400x1080 -s tools/screenshots.gd -- /tmp/zrzuty all _20x9 \
+    --safe-area=90,0,0,0 --touch-dpr=2.625
 ```
 
 ## Czcionki i licencje
@@ -346,7 +355,9 @@ z emulacją iPhone'a 15 i iPada (poziomo, pionowo, obrót w obie strony i o 180�
 w **Chromium** przy 16:9, 4:3 i 20:9. W każdym przypadku przechodzi menu → garaż → wyścig →
 pauza, dotykając przycisków jak gracz, robi zrzuty i sprawdza: strona się nie przewija, gra
 wypełnia dokładnie widoczny obszar bez czarnych pasów, w pionie widać planszę obrotu, a audyt
-układu w grze nie zgłasza elementów poza ekranem ani poza bezpieczną strefą.
+układu w grze nie zgłasza elementów poza ekranem ani poza bezpieczną strefą. Na ekranach
+dotykowych każdy przycisk musi mieć co najmniej 44 px CSS wysokości (przyciski z samą ikoną
+także szerokości).
 
 ```bash
 npx playwright install chromium webkit   # raz (WebKit potrzebuje też: npx playwright install-deps webkit)

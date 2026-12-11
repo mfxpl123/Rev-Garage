@@ -34,7 +34,7 @@ var _toast_tween: Tween
 @onready var _cars_box: VBoxContainer = $Side/Cars
 @onready var _status: Label = $Side/StatusPanel/Status
 @onready var _action: Button = $Side/Action
-@onready var _sell: Button = $Side/Sell
+@onready var _sell: Button = $Bottom/Sell
 @onready var _toast: PanelContainer = $Toast
 @onready var _toast_label: Label = $Toast/Label
 
@@ -44,7 +44,7 @@ func _ready() -> void:
 	_toast.modulate.a = 0.0
 	_action.pressed.connect(_on_action)
 	_sell.pressed.connect(_on_sell)
-	$Back.pressed.connect(_back)
+	$Bottom/Back.pressed.connect(_back)
 	Economy.currency_changed.connect(func(_c: StringName, _a: int, _d: int) -> void: _refresh())
 	for car in CarDB.ORDER:
 		_rows[car] = _make_row(car)
@@ -95,21 +95,31 @@ func _make_row(car: String) -> Dictionary:
 func _build_swatches() -> void:
 	var paints: Dictionary = CarView.meta()["paints"]
 	for id in paints:
-		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(20, 20)
-		var frame := TextureRect.new()
-		frame.texture = SWATCH_SELECTED
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(frame)
+		# Próbka 24x24 na środku przycisku; na ekranie dotykowym przycisk jest większy
+		# (PixelScaler.touch_min), a ramka wyboru (pod próbką) zostaje na środku.
 		var b := TextureButton.new()
 		b.texture_normal = SWATCH
-		b.position = Vector2(2, 2)
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_KEEP_CENTERED
+		b.custom_minimum_size = Vector2(28, 28)
 		b.self_modulate = Color(str(paints[id]["color"]))
 		b.tooltip_text = str(paints[id]["name"])
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_set_paint.bind(id))
-		holder.add_child(b)
-		_swatch_row.add_child(holder)
+		var frame := TextureRect.new()
+		frame.texture = SWATCH_SELECTED
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.show_behind_parent = true
+		frame.anchor_left = 0.5
+		frame.anchor_top = 0.5
+		frame.anchor_right = 0.5
+		frame.anchor_bottom = 0.5
+		frame.offset_left = -14
+		frame.offset_top = -14
+		frame.offset_right = 14
+		frame.offset_bottom = 14
+		b.add_child(frame)
+		_swatch_row.add_child(b)
 		_swatches[id] = frame
 
 

@@ -25,7 +25,7 @@ moon_x_ratio = 0.5
 [node name="Card" type="PanelContainer" parent="."]
 layout_mode = 1
 offset_left = 6.0
-offset_top = 24.0
+offset_top = 34.0
 offset_right = 212.0
 offset_bottom = 124.0
 
@@ -71,7 +71,7 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -182.0
-offset_top = 24.0
+offset_top = 34.0
 offset_right = -10.0
 offset_bottom = 230.0
 grow_horizontal = 0
@@ -101,7 +101,23 @@ theme_type_variation = &"PrimaryButton"
 text = "KUP"
 icon = ExtResource("5_cash")
 
-[node name="Sell" type="Button" parent="Side"]
+[node name="Bottom" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -36.0
+offset_right = -10.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="Sell" type="Button" parent="Bottom"]
 custom_minimum_size = Vector2(0, 22)
 layout_mode = 2
 focus_mode = 0
@@ -109,19 +125,8 @@ theme_type_variation = &"SmallButton"
 text = "SPRZEDAJ"
 icon = ExtResource("5_cash")
 
-[node name="Back" type="Button" parent="."]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -96.0
-offset_top = -34.0
-offset_right = -10.0
-offset_bottom = -6.0
-grow_horizontal = 0
-grow_vertical = 0
+[node name="Back" type="Button" parent="Bottom"]
+layout_mode = 2
 focus_mode = 0
 text = "WRÓĆ"
 icon = ExtResource("4_back")

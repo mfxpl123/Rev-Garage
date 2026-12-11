@@ -24,17 +24,18 @@ var _recommended := ""
 var _toast_tween: Tween
 var _group := ButtonGroup.new()
 
-@onready var _rows_box: VBoxContainer = $List/VBox/Rows
+@onready var _scroll: TouchScroll = $List/VBox/Scroll
+@onready var _rows_box: VBoxContainer = $List/VBox/Scroll/Rows
 @onready var _car_label: Label = $List/VBox/Car
-@onready var _icon: TextureRect = $Detail/VBox/Head/Icon
-@onready var _name: Label = $Detail/VBox/Head/Name
-@onready var _level: Label = $Detail/VBox/Head/Level
-@onready var _desc: Label = $Detail/VBox/Desc
-@onready var _effect: Label = $Detail/VBox/Effect
-@onready var _stats: GridContainer = $Detail/VBox/Stats
-@onready var _recommend: Label = $Detail/VBox/Recommend
-@onready var _chart: DynoChart = $Detail/VBox/Chart
-@onready var _buy: Button = $Detail/VBox/Buy
+@onready var _icon: TextureRect = $Side/Detail/VBox/Head/Icon
+@onready var _name: Label = $Side/Detail/VBox/Head/Name
+@onready var _level: Label = $Side/Detail/VBox/Head/Level
+@onready var _desc: Label = $Side/Detail/VBox/Desc
+@onready var _effect: Label = $Side/Detail/VBox/Effect
+@onready var _stats: GridContainer = $Side/Detail/VBox/Stats
+@onready var _recommend: Label = $Side/Detail/VBox/Recommend
+@onready var _chart: DynoChart = $Side/Detail/VBox/Chart
+@onready var _buy: Button = $Side/Detail/VBox/Buy
 @onready var _toast: PanelContainer = $Toast
 @onready var _toast_label: Label = $Toast/Label
 
@@ -52,8 +53,8 @@ func _ready() -> void:
 	# Podgląd krzywych tylko, gdy zostaje na niego miejsce (szersze i wyższe ekrany).
 	_chart.min_plot_height = 60
 	_buy.pressed.connect(_buy_selected)
-	$Bottom/Dyno.pressed.connect(_open_dyno)
-	$Bottom/Back.pressed.connect(_back)
+	$Side/Bottom/Dyno.pressed.connect(_open_dyno)
+	$Side/Bottom/Back.pressed.connect(_back)
 	Economy.currency_changed.connect(func(_c: StringName, _a: int, _d: int) -> void: _refresh())
 	for part in PartsDB.PARTS:
 		_rows[part] = _make_row(part)
@@ -74,7 +75,7 @@ func _make_row(part: String) -> Dictionary:
 	b.button_group = _group
 	b.focus_mode = Control.FOCUS_NONE
 	b.theme_type_variation = &"SmallButton"
-	b.custom_minimum_size = Vector2(0, 24)
+	b.custom_minimum_size = Vector2(0, 28)
 	b.pressed.connect(_on_row_pressed.bind(part))
 	_rows_box.add_child(b)
 	var h := HBoxContainer.new()
@@ -121,6 +122,8 @@ func _select(part: String) -> void:
 	_selected = part
 	GameState.shop_selected_part = part
 	_rows[part]["button"].button_pressed = true
+	# Wybrana część widoczna także wtedy, gdy lista przewija się (np. na iPhonie).
+	_scroll.ensure_control_visible.call_deferred(_rows[part]["button"])
 	_refresh()
 
 

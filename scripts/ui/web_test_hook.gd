@@ -28,8 +28,10 @@ func _process(delta: float) -> void:
 	var targets: Array = []
 	for t in LayoutAudit.touch_targets(root):
 		var r: Rect2 = to_window * t.rect
+		var full: Rect2 = to_window * t.full
 		targets.append({"path": t.path, "text": t.text, "disabled": t.disabled, "layer": t.layer,
-			"rect": [r.position.x, r.position.y, r.size.x, r.size.y]})
+			"button": t.button, "icon_only": t.icon_only,
+			"rect": [r.position.x, r.position.y, r.size.x, r.size.y], "size": [full.size.x, full.size.y]})
 	var scene := get_tree().current_scene
 	var view := root.get_visible_rect().size
 	var ins: Vector4 = scaler.insets
@@ -39,9 +41,10 @@ func _process(delta: float) -> void:
 		"view": [view.x, view.y],
 		"scale": scaler.scale,
 		"insets": [ins.x, ins.y, ins.z, ins.w],
+		"touch_min": scaler.touch_min,
 		"paused": get_tree().paused,
 		"targets": targets,
-		"issues": Array(LayoutAudit.issues(root, scaler.ui_rect())),
+		"issues": Array(LayoutAudit.issues(root, scaler.ui_rect(), scaler.touch_min)),
 		"frame": Engine.get_process_frames(),
 	}
 	_js_window.rgTestState = JSON.stringify(state)

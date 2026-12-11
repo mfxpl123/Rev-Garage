@@ -312,251 +312,357 @@ def gen_ui():
     hline(c, 2, 9, 1, (54, 54, 70))
     save(c, "ui/chip.png")
 
-    # Tło paska górnego 16x20 (kafelek poziomy).
-    tb = new(16, 20)
-    rect(tb, 0, 0, 15, 17, (16, 14, 28, 235))
-    hline(tb, 0, 15, 17, (70, 58, 104))
-    hline(tb, 0, 15, 18, OUT)
-    hline(tb, 0, 15, 19, (0, 0, 0, 90))
+    # Tło paska górnego 16x30 (kafelek poziomy; pasek ma 30 px, TopBar.HEIGHT).
+    tb = new(16, 30)
+    rect(tb, 0, 0, 15, 27, (16, 14, 28, 235))
+    hline(tb, 0, 15, 27, (70, 58, 104))
+    hline(tb, 0, 15, 28, OUT)
+    hline(tb, 0, 15, 29, (0, 0, 0, 90))
     save(tb, "ui/topbar_bg.png")
 
 
 # ---------------------------------------------------------------------------
-# Ikony (ręczne mapy pikseli)
-# ---------------------------------------------------------------------------
-ICON_PAL = {
-    ".": None, "k": OUT, "W": WHITE, "G": (70, 70, 84), "M": (206, 208, 222), "m": (130, 134, 152),
-    "Y": YELLOW, "y": (222, 160, 30), "d": (150, 96, 20), "R": (220, 56, 56), "r": (150, 30, 36),
-    "B": (130, 190, 240), "b": (60, 104, 170), "H": (214, 250, 255), "c": (90, 204, 255),
-    "e": (40, 124, 224), "E": (20, 62, 150), "g": (64, 176, 80), "q": (150, 232, 124),
-    "s": (30, 108, 52), "w": (196, 118, 52), "o": (240, 170, 84), "n": (128, 70, 32),
+# Ikony przycisków i walut: 24x24 px (od poprawki czytelności na telefonie; wcześniej 12x12).
+# Każda ikona jest rysowana jasnymi kolorami w polu do 20x20 px, a icon_finish() przycina ją,
+# ustawia na środku i dokłada ciemny obrys 2 px. Dzięki temu ikona mocno odcina się od
+# ciemnoszarego przycisku. Ciemne detale wewnątrz kształtu to "k" (kolor obrysu) albo "D".
+ICON_SIZE = 24
+IC = {
+    ".": None, "k": OUT, "W": WHITE, "L": (222, 224, 238), "M": (174, 178, 200), "m": (126, 130, 152),
+    "D": (58, 58, 74),
+    "Y": (255, 222, 74), "y": (238, 168, 36), "d": (172, 106, 24),
+    "R": (248, 74, 66), "r": (184, 36, 48), "P": (255, 156, 136),
+    "H": (238, 252, 255), "C": (146, 230, 255), "c": (70, 180, 242), "e": (38, 106, 212),
+    "G": (156, 244, 132), "g": (72, 198, 88), "s": (30, 128, 60),
+    "O": (255, 190, 100), "o": (228, 134, 52), "n": (150, 80, 34),
 }
 
-ICONS = {
-    "icon_crate": [
-        "............",
-        ".kkkkkkkkkk.",
-        "kooooooooook",
-        "kwwwwwwwwwwk",
-        "kMmmmmmmmmMk",
-        "kkkkkkkkkkkk",
-        "kwwwwkkwwwwk",
-        "kwwwkYYkwwwk",
-        "kwwwkyykwwwk",
-        "kMmmmkkmmmMk",
-        "knnnnnnnnnnk",
-        "kkkkkkkkkkkk",
-    ],
-    "icon_diamond": [
-        "............",
-        "...kkkkkk...",
-        "..kHHcHcek..",
-        ".kHHccHceEk.",
-        "kHHcccHceEEk",
-        ".kHccccceEk.",
-        "..kHccccek..",
-        "...kHcceEk..",
-        "....kceEk...",
-        ".....kEk....",
-        "......k.....",
-        "............",
-    ],
-    "icon_cash": [
-        "............",
-        "............",
-        "..kkkkkkkkkk",
-        "..kqqqqqqqgk",
-        "kkkkkkkkkkgk",
-        "kqqqqqqqqkgk",
-        "kgggssgggkgk",
-        "kggsqqsggkgk",
-        "kgggssgggkkk",
-        "kssssssssk..",
-        "kkkkkkkkkk..",
-        "............",
-    ],
-    "icon_lock": [
-        "...kkkk...",
-        "..kMMMMk..",
-        ".kMkkkkMk.",
-        ".kMk..kMk.",
-        ".kmk..kmk.",
-        "kkkkkkkkkk",
-        "kYYYYYYYYk",
-        "kYyykkyyYk",
-        "kyyykkyyyk",
-        "kyykkkkyyk",
-        "kddddddddk",
-        "kkkkkkkkkk",
-    ],
-    "icon_flag": [
-        "kkk.........",
-        "kWkkkkkkkkkk",
-        "kWkWWGGWWGGk",
-        "kWkWWGGWWGGk",
-        "kWkGGWWGGWWk",
-        "kWkGGWWGGWWk",
-        "kWkWWGGWWGGk",
-        "kWkWWGGWWGGk",
-        "kWkkkkkkkkkk",
-        "kWk.........",
-        "kWk.........",
-        "kkk.........",
-    ],
-    "icon_garage": [
-        ".....kk.....",
-        "....kRRk....",
-        "...kRRRRk...",
-        "..kRRRRRRk..",
-        ".kRrrrrrrRk.",
-        "kkkkkkkkkkkk",
-        ".kMMMMMMMMk.",
-        ".kmmmmmmmmk.",
-        ".kMMMMMMMMk.",
-        ".kmmmmmmmmk.",
-        ".kMMMMMMMMk.",
-        ".kkkkkkkkkk.",
-    ],
-    "icon_dealer": [
-        "............",
-        "...kkkkkk...",
-        "..kBBBBBBk..",
-        ".kBbbbbbbBk.",
-        "kkkkkkkkkkkk",
-        "kRRRRRRRRRRk",
-        "kYYkRRRRkYYk",
-        "kRRRkkkkRRRk",
-        "krrrrrrrrrrk",
-        "kkkkkkkkkkkk",
-        "kkk......kkk",
-        "............",
-    ],
-    "icon_parts": [
-        "............",
-        "..kkkkkkkk..",
-        "..kMMMMMMk..",
-        "..kmmmmmmk..",
-        "..kMMMMMMk..",
-        "..kmmmmmmk..",
-        "..kMMMMMMk..",
-        "..kkkMMkkk..",
-        "....kMmk....",
-        "....kMmk....",
-        "...kMMmmk...",
-        "...kkkkkk...",
-    ],
-    "icon_options": [
-        ".....kk.....",
-        "..k.kMMk.k..",
-        ".kMkMMMMkMk.",
-        "..kMMMMMMk..",
-        ".kMMMkkMMmk.",
-        "kMMMk..kMmmk",
-        "kMMmk..kmmmk",
-        ".kMmmkkmmmk.",
-        "..kmmmmmmk..",
-        ".kmkmmmmkmk.",
-        "..k.kmmk.k..",
-        ".....kk.....",
-    ],
-    "icon_pause": [
-        "............",
-        ".kkkk..kkkk.",
-        ".kWWk..kWWk.",
-        ".kWWk..kWWk.",
-        ".kWWk..kWWk.",
-        ".kWWk..kWWk.",
-        ".kWWk..kWWk.",
-        ".kWWk..kWWk.",
-        ".kWWk..kWWk.",
-        ".kMMk..kMMk.",
-        ".kkkk..kkkk.",
-        "............",
-    ],
-    "icon_back": [
-        "............",
-        "....k.......",
-        "...kWk......",
-        "..kWWkkkkkk.",
-        ".kWWWWWWWWWk",
-        "kWWWWWWWWWWk",
-        "kMMMMMMMMMMk",
-        ".kMMMMMMMMMk",
-        "..kMMkkkkkk.",
-        "...kMk......",
-        "....k.......",
-        "............",
-    ],
-    "icon_prev": [
-        "............",
-        ".......kk...",
-        "......kWk...",
-        ".....kWWk...",
-        "....kWWWk...",
-        "...kWWWWk...",
-        "...kMMMMk...",
-        "....kMMMk...",
-        ".....kMMk...",
-        "......kMk...",
-        ".......kk...",
-        "............",
-    ],
-    "icon_next": [
-        "............",
-        "...kk.......",
-        "...kWk......",
-        "...kWWk.....",
-        "...kWWWk....",
-        "...kWWWWk...",
-        "...kMMMMk...",
-        "...kMMMk....",
-        "...kMMk.....",
-        "...kMk......",
-        "...kk.......",
-        "............",
-    ],
-    "icon_street": [
-        "...kkkkkk...",
-        "..kGGGGGGk..",
-        "..kGkRRkGk..",
-        "..kGkrrkGk..",
-        "..kGGGGGGk..",
-        "..kGkYYkGk..",
-        "..kGkyykGk..",
-        "..kGGGGGGk..",
-        "..kGkqqkGk..",
-        "..kGkggkGk..",
-        "..kkkkkkkk..",
-        "....kmmk....",
-    ],
-    "icon_ad": [
-        "...k....k...",
-        "....k..k....",
-        "kkkkkkkkkkkk",
-        "kMMMMMMMMMmk",
-        "kMkkkkkkkkmk",
-        "kMkeWeeeekmk",
-        "kMkeWWeeekmk",
-        "kMkeWWWeekmk",
-        "kMkeWWeeekmk",
-        "kMkeWeeeekmk",
-        "kmkkkkkkkkmk",
-        "kkkkkkkkkkkk",
-    ],
-    "icon_story": [
-        "............",
-        ".kkkk..kkkk.",
-        "kWWWWkkWWWWk",
-        "kWmmWkkWmmWk",
-        "kWWWWkkWWWWk",
-        "kWmmmkkmmmWk",
-        "kWWWWkkWWWWk",
-        "kWmmWkkWmmWk",
-        "kWWWWkkWWWWk",
-        "kkkkkRRkkkkk",
-        "....kRRk....",
-        ".....kk.....",
-    ],
+
+def ic_rect(img, x0, y0, x1, y1, ch):
+    rect(img, x0, y0, x1, y1, IC[ch])
+
+
+def ic_put(img, x, y, ch):
+    if IC[ch] is None:
+        if 0 <= x < img.width and 0 <= y < img.height:
+            img.putpixel((x, y), T)
+    else:
+        put(img, x, y, IC[ch])
+
+
+def ic_map(rows):
+    return from_map(rows, IC)
+
+
+def ic_shape(test, w=20, h=20):
+    """Wnętrze z funkcji test(x, y) -> znak palety IC albo None (piksel pusty)."""
+    img = new(w, h)
+    for y in range(h):
+        for x in range(w):
+            ch = test(x, y)
+            if ch is not None:
+                ic_put(img, x, y, ch)
+    return img
+
+
+def icon_finish(inner, size=ICON_SIZE, width=None):
+    """Przycina wnętrze, ustawia je na środku pola (width albo size) x size i dokłada obrys 2 px
+    (pierwszy pas z narożnikami, drugi bez: zewnętrzne rogi są lekko zaokrąglone)."""
+    box = inner.getbbox()
+    if box:
+        inner = inner.crop(box)
+    w = width or size
+    img = new(w, size)
+    img.alpha_composite(inner, ((w - inner.width) // 2, (size - inner.height) // 2))
+    img = outline(img, OUT, diag=True)
+    return outline(img, OUT, diag=False)
+
+
+def seg_dist(px, py, ax, ay, bx, by):
+    """Odległość punktu od odcinka i położenie rzutu (0 = początek, 1 = koniec)."""
+    dx, dy = bx - ax, by - ay
+    t = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)
+    tc = max(0.0, min(1.0, t))
+    return math.hypot(px - (ax + tc * dx), py - (ay + tc * dy)), t
+
+
+def icon_flag():
+    """Flaga w szachownicę na drzewcu (WYŚCIG, DRAG)."""
+    img = new(20, 20)
+    ic_rect(img, 0, 0, 1, 19, "L")
+    vline(img, 1, 1, 19, IC["M"])
+    ic_rect(img, 0, 0, 1, 1, "Y")
+    for bx in range(5):
+        off = bx % 2                                   # lekkie falowanie
+        for by in range(4):
+            x0, y0 = 3 + bx * 3, 1 + off + by * 3
+            ic_rect(img, x0, y0, x0 + 2, y0 + 2, "W" if (bx + by) % 2 == 0 else "D")
+    return icon_finish(img)
+
+
+def icon_garage():
+    """Garaż: czerwony dach i jasna brama z listwami."""
+    img = new(20, 20)
+    for y in range(8):                                 # dach
+        x0, x1 = 9 - y, 10 + y
+        hline(img, x0, x1, y, IC["R"])
+        put(img, x0, y, IC["P"])
+    hline(img, 0, 19, 8, IC["r"])
+    hline(img, 0, 19, 9, IC["r"])
+    ic_rect(img, 2, 10, 17, 19, "M")                   # ściany
+    ic_rect(img, 5, 12, 14, 19, "W")                   # brama
+    for y in (14, 17):
+        hline(img, 5, 14, y, IC["m"])
+    vline(img, 2, 10, 19, IC["L"])
+    return icon_finish(img)
+
+
+def icon_car():
+    """Auto z boku (SALON): czerwone nadwozie, jasne szyby, koła z jasną piastą."""
+    img = new(20, 20)
+    cabin = {3: (7, 13), 4: (6, 14), 5: (5, 15), 6: (4, 16), 7: (3, 17)}
+    for y, (x0, x1) in cabin.items():
+        hline(img, x0, x1, y, IC["R"])
+        if y >= 4:                                     # szyby
+            hline(img, x0 + 1, 9, y, IC["C"])
+            hline(img, 11, x1 - 1, y, IC["C"])
+    put(img, 7, 4, IC["H"])
+    put(img, 12, 4, IC["H"])
+    ic_rect(img, 0, 8, 19, 13, "R")                    # nadwozie
+    hline(img, 1, 18, 8, IC["P"])
+    ic_rect(img, 0, 12, 19, 13, "r")
+    ic_put(img, 0, 8, ".")
+    ic_rect(img, 18, 9, 19, 10, "Y")                   # reflektor
+    ic_rect(img, 0, 9, 0, 10, "O")
+    for cx in (4.5, 15.5):                             # koła
+        disc(img, cx, 14.5, 3.4, IC["D"])
+        disc(img, cx, 14.5, 1.6, IC["L"])
+    return icon_finish(img)
+
+
+def icon_wrench():
+    """Klucz płaski (SKLEP CZĘŚCI, CZĘŚCI)."""
+    ax, ay, bx, by = 4.0, 16.0, 15.5, 4.5
+    ux, uy = (bx - ax), (by - ay)
+    ln = math.hypot(ux, uy)
+    ux, uy = ux / ln, uy / ln
+
+    def test(x, y):
+        px, py = x + 0.5, y + 0.5
+        d, _ = seg_dist(px, py, ax, ay, bx, by)
+        inside = d <= 1.9 or math.hypot(px - bx, py - by) <= 4.6 or math.hypot(px - ax, py - ay) <= 3.4
+        if not inside:
+            return None
+        t = (px - bx) * ux + (py - by) * uy             # szczęki klucza
+        perp = -(px - bx) * uy + (py - by) * ux
+        if t > -1.2 and abs(perp) < 1.8:
+            return None
+        if math.hypot(px - ax, py - ay) <= 1.3:         # otwór w oczku
+            return None
+        side = -(px - ax) * uy + (py - ay) * ux
+        return "M" if side > 1.0 else "W" if side < -0.8 else "L"
+    return icon_finish(ic_shape(test))
+
+
+def icon_gear(teeth=8, r_body=6.4, r_tooth=9.4, r_hole=2.6, w=20, light="L", dark="M", top="W"):
+    cx = cy = w / 2
+
+    def test(x, y):
+        px, py = x + 0.5, y + 0.5
+        r = math.hypot(px - cx, py - cy)
+        if r <= r_hole:
+            return None
+        ang = (math.degrees(math.atan2(py - cy, px - cx)) + 360) % 360
+        step = 360 / teeth
+        tooth = abs((ang + step / 2) % step - step / 2) < step * 0.22
+        if r <= r_body or (tooth and r <= r_tooth):
+            if px + py < w * 0.8:
+                return top
+            return dark if px + py > w * 1.25 else light
+        return None
+    return ic_shape(test, w, w)
+
+
+def icon_options():
+    """Koło zębate (OPCJE)."""
+    return icon_finish(icon_gear())
+
+
+def icon_crate():
+    """Drewniana skrzynka z zamkiem (waluta: skrzynki)."""
+    img = new(20, 18)
+    rows = ["O", "O", "o", "n", "o", "k", "O", "O", "o", "o", "n", "O", "O", "o", "n", "O", "o", "n"]
+    for y, ch in enumerate(rows):
+        hline(img, 0, 19, y, IC[ch])
+    for x0 in (0, 18):                                 # okucia na rogach
+        ic_rect(img, x0, 0, x0 + 1, 17, "L")
+        vline(img, x0 + 1, 0, 17, IC["M"])
+    ic_rect(img, 7, 4, 12, 10, "k")                    # zamek
+    ic_rect(img, 8, 5, 11, 9, "Y")
+    hline(img, 8, 11, 9, IC["y"])
+    ic_rect(img, 9, 6, 10, 8, "k")
+    return icon_finish(img)
+
+
+def icon_diamond():
+    """Diament (waluta: diamenty)."""
+    def test(x, y):
+        if y <= 4:                                     # korona
+            x0, x1 = 4 - y, 15 + y
+            if not x0 <= x <= x1:
+                return None
+            if y == 0:
+                return "W" if x < 12 else "H"
+            if y == 4:
+                return "c"
+            return "H" if x < 7 else "W" if x < 13 else "C"
+        hw = 10 - (y - 5)                              # dolna część
+        if hw < 1 or not 10 - hw <= x <= 9 + hw:
+            return None
+        bl = 4 + (y - 5) * 0.6
+        br = 15 - (y - 5) * 0.6
+        return "H" if x < bl else "C" if x <= br else "e" if x > br + 1 else "c"
+    return icon_finish(ic_shape(test, 20, 15))
+
+
+def icon_cash():
+    """Plik banknotów (waluta: gotówka)."""
+    img = new(20, 16)
+    ic_rect(img, 4, 0, 19, 10, "g")                    # banknot z tyłu
+    hline(img, 4, 19, 0, IC["G"])
+    ic_rect(img, 0, 4, 16, 15, "k")                    # przerwa między banknotami
+    ic_rect(img, 0, 5, 15, 15, "G")                    # banknot z przodu
+    ic_rect(img, 1, 6, 14, 14, "g")
+    hline(img, 1, 14, 6, IC["G"])
+    disc(img, 8, 10.5, 3.3, IC["G"])                   # godło
+    disc(img, 8, 10.5, 1.8, IC["s"])
+    for (x, y) in [(2, 7), (13, 13), (2, 13), (13, 7)]:
+        put(img, x, y, IC["s"])
+    return icon_finish(img)
+
+
+def icon_lock():
+    """Kłódka (FABUŁA zablokowana)."""
+    img = new(16, 20)
+    for y in range(9):                                 # kabłąk
+        for x in range(16):
+            r = math.hypot(x + 0.5 - 8, y + 0.5 - 8)
+            if 3.0 <= r <= 5.4:
+                ic_put(img, x, y, "W" if x < 8 else "M")
+    ic_rect(img, 2, 8, 5, 9, "W")
+    ic_rect(img, 10, 8, 13, 9, "M")
+    ic_rect(img, 0, 9, 15, 19, "Y")                    # korpus
+    hline(img, 0, 15, 9, IC["W"])
+    ic_rect(img, 0, 17, 15, 19, "y")
+    hline(img, 0, 15, 19, IC["d"])
+    ic_rect(img, 6, 12, 9, 14, "k")                    # dziurka od klucza
+    ic_rect(img, 7, 15, 8, 16, "k")
+    return icon_finish(img)
+
+
+def icon_arrow_left():
+    """Strzałka w lewo (WRÓĆ, MENU)."""
+    def test(x, y):
+        if y > 13:
+            return None
+        d = abs(y - 6.5)
+        if x <= 7 and x >= d - 0.5:                    # grot
+            return "W" if y < 7 else "L"
+        if 7 <= x <= 19 and 4 <= y <= 9:               # trzon
+            return "W" if y < 7 else "L"
+        return None
+    return icon_finish(ic_shape(test, 20, 14))
+
+
+def icon_chevron(left):
+    """Szewron (poprzednie / następne auto); węższy (16x24), żeby strzałki obok auta
+    nie wchodziły na przyciski na wąskim ekranie."""
+    def test(x, y):
+        d = abs(y - 9.5)
+        x0 = int(d * 0.62)
+        xx = x if left else 10 - x
+        if x0 <= xx <= x0 + 4:
+            return "W" if y < 10 else "L"
+        return None
+    return icon_finish(ic_shape(test, 11, 20), width=16)
+
+
+def icon_pause():
+    """Pauza (przycisk w wyścigu; mniejsza, żeby zmieścić się w górnym pasie)."""
+    img = new(14, 14)
+    for x0 in (0, 8):
+        ic_rect(img, x0, 0, x0 + 5, 13, "W")
+        vline(img, x0 + 5, 0, 13, IC["L"])
+    return icon_finish(img, 18)
+
+
+def icon_street():
+    """Sygnalizator (tryb ULICA)."""
+    img = new(12, 20)
+    ic_rect(img, 0, 0, 11, 17, "M")
+    vline(img, 0, 0, 17, IC["L"])
+    ic_rect(img, 5, 18, 6, 19, "m")
+    for cy, c in [(3.5, "R"), (9.0, "Y"), (14.5, "G")]:
+        disc(img, 6, cy, 3.0, IC["k"])
+        disc(img, 6, cy, 2.0, IC[c])
+        put(img, 5, int(cy) - 1, IC["W"])
+    return icon_finish(img)
+
+
+def icon_ad():
+    """Ekran z przyciskiem odtwarzania (reklama)."""
+    img = new(20, 16)
+    ic_rect(img, 0, 0, 19, 13, "L")
+    ic_rect(img, 2, 2, 17, 11, "e")
+    hline(img, 2, 17, 2, IC["c"])
+    for i in range(7):                                 # trójkąt odtwarzania
+        vline(img, 8 + i, 3 + i // 2, 10 - i // 2, IC["W"])
+    ic_rect(img, 6, 14, 13, 15, "M")
+    return icon_finish(img)
+
+
+def icon_story():
+    """Otwarta książka (tryb FABUŁA)."""
+    img = new(20, 16)
+    ic_rect(img, 0, 1, 8, 13, "W")
+    ic_rect(img, 11, 1, 19, 13, "W")
+    hline(img, 0, 8, 0, IC["W"])
+    hline(img, 11, 19, 0, IC["W"])
+    for y in (4, 7, 10):
+        hline(img, 2, 7, y, IC["m"])
+        hline(img, 12, 17, y, IC["m"])
+    ic_rect(img, 9, 1, 10, 14, "k")
+    ic_rect(img, 0, 14, 19, 15, "R")
+    return icon_finish(img)
+
+
+def icon_dyno():
+    """Wykres mocy na kratce (HAMOWNIA)."""
+    img = new(20, 18)
+    ic_rect(img, 0, 0, 19, 17, "W")
+    for x in range(4, 20, 5):
+        vline(img, x, 1, 16, IC["L"])
+    for y in range(4, 18, 5):
+        hline(img, 1, 18, y, IC["L"])
+    pts_p = [(2, 14), (6, 12), (9, 8), (12, 5), (15, 3), (17, 3)]
+    pts_m = [(2, 11), (6, 8), (9, 6), (12, 7), (15, 9), (17, 12)]
+    for pts, c in [(pts_m, "e"), (pts_p, "R")]:
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            n = max(abs(x1 - x0), abs(y1 - y0))
+            for i in range(n + 1):
+                x = round(x0 + (x1 - x0) * i / n)
+                y = round(y0 + (y1 - y0) * i / n)
+                ic_rect(img, x, y, x, y + 1, c)
+    return icon_finish(img)
+
+
+BUTTON_ICONS = {
+    "icon_crate": icon_crate, "icon_diamond": icon_diamond, "icon_cash": icon_cash,
+    "icon_lock": icon_lock, "icon_flag": icon_flag, "icon_garage": icon_garage,
+    "icon_dealer": icon_car, "icon_parts": icon_wrench, "icon_options": icon_options,
+    "icon_pause": icon_pause, "icon_back": icon_arrow_left,
+    "icon_prev": lambda: icon_chevron(True), "icon_next": lambda: icon_chevron(False),
+    "icon_street": icon_street, "icon_ad": icon_ad, "icon_story": icon_story, "icon_dyno": icon_dyno,
 }
 
 # Kontrolki deski rozdzielczej (białe — w grze barwione przez modulate).
@@ -622,35 +728,38 @@ INDICATORS = {
 
 
 def gen_icons():
-    for name, rows in ICONS.items():
-        save(from_map(rows, ICON_PAL), f"ui/{name}.png")
+    for name, draw in BUTTON_ICONS.items():
+        save(draw(), f"ui/{name}.png")
     for name, rows in INDICATORS.items():
         save(from_map(rows, IND_PAL), f"hud/{name}.png")
 
-    # Próbka lakieru 16x16 (biała, w grze barwiona kolorem lakieru) i ramka wyboru 20x20.
-    sw = new(16, 16)
-    rect(sw, 0, 1, 15, 14, OUT)
-    rect(sw, 1, 0, 14, 15, OUT)
-    rect(sw, 1, 1, 14, 14, (236, 236, 236))
-    hline(sw, 2, 13, 1, WHITE)
-    vline(sw, 1, 2, 13, WHITE)
-    hline(sw, 2, 13, 13, (190, 190, 190))
-    hline(sw, 1, 14, 14, (150, 150, 150))
-    rect(sw, 3, 3, 5, 4, WHITE)
+    # Próbka lakieru 24x24 (biała, w grze barwiona kolorem lakieru) i ramka wyboru 28x28.
+    sw = new(24, 24)
+    rect(sw, 0, 1, 23, 22, OUT)
+    rect(sw, 1, 0, 22, 23, OUT)
+    rect(sw, 1, 1, 22, 22, OUT)
+    rect(sw, 2, 2, 21, 21, (236, 236, 236))
+    hline(sw, 3, 20, 2, WHITE)
+    vline(sw, 2, 3, 20, WHITE)
+    hline(sw, 3, 21, 20, (190, 190, 190))
+    hline(sw, 2, 21, 21, (150, 150, 150))
+    vline(sw, 21, 3, 21, (170, 170, 170))
+    rect(sw, 4, 4, 7, 5, WHITE)
     save(sw, "ui/swatch.png")
-    sel = new(20, 20)
-    rect(sel, 0, 1, 19, 18, OUT)
-    rect(sel, 1, 0, 18, 19, OUT)
-    rect(sel, 1, 1, 18, 18, YELLOW)
-    rect(sel, 2, 2, 17, 17, (190, 130, 20))
-    rect(sel, 3, 3, 16, 16, T)
+    sel = new(28, 28)
+    rect(sel, 0, 1, 27, 26, OUT)
+    rect(sel, 1, 0, 26, 27, OUT)
+    rect(sel, 1, 1, 26, 26, YELLOW)
+    rect(sel, 2, 2, 25, 25, (190, 130, 20))
+    rect(sel, 3, 3, 24, 24, T)
     save(sel, "ui/swatch_selected.png")
 
 
 # ---------------------------------------------------------------------------
-# Części tuningowe (etap 5): ikony 16x16, kropki poziomu, ikona hamowni
+# Części tuningowe: ikony 24x24 (wnętrze do 20x20 + obrys 2 px), kropki poziomu, hamownia
 # ---------------------------------------------------------------------------
-METAL = [(92, 96, 116), (150, 156, 176), (206, 210, 226), (246, 248, 255)]
+METAL = [(92, 96, 116), (150, 156, 176), (206, 210, 226), (246, 248, 255)]   # metal (hamownia)
+PMETAL = [(104, 108, 130), (164, 170, 192), (214, 218, 234), (248, 250, 255)]  # jaśniejszy, do ikon części
 
 
 def disc(img, cx, cy, r, c):
@@ -669,137 +778,122 @@ def ring(img, cx, cy, r0, r1, c):
 
 
 def part_icon_turbo():
-    img = new(16, 16)
-    rect(img, 8, 2, 14, 6, METAL[1])                     # wylot sprężarki
-    hline(img, 8, 14, 2, METAL[3])
-    hline(img, 8, 14, 6, METAL[0])
-    rect(img, 13, 1, 14, 7, METAL[2])                    # kołnierz
-    disc(img, 7, 9, 5.6, METAL[1])                       # obudowa (ślimak)
-    ring(img, 7, 9, 4.4, 5.6, METAL[2])
-    for y in range(16):
-        for x in range(16):
-            if circle_px(7, 9, x, y) <= 5.6 and x + y < 12:
-                put(img, x, y, METAL[3])
-    disc(img, 7, 9, 3.0, G1)                             # wirnik
-    for (x, y) in [(6, 7), (8, 8), (6, 9), (7, 10), (5, 8)]:
-        put(img, x, y, G4)
-    rect(img, 6, 8, 7, 9, METAL[2])                      # piasta
-    put(img, 6, 8, WHITE)
-    return outline(img)
+    img = new(20, 20)
+    ic_rect(img, 10, 1, 17, 7, "M")                    # wylot sprężarki
+    hline(img, 10, 17, 1, PMETAL[3])
+    hline(img, 10, 17, 7, PMETAL[0])
+    ic_rect(img, 17, 0, 19, 8, "L")                    # kołnierz
+    vline(img, 19, 0, 8, PMETAL[1])
+    disc(img, 9, 11, 8.4, PMETAL[1])                    # obudowa (ślimak)
+    ring(img, 9, 11, 6.6, 8.4, PMETAL[2])
+    for y in range(20):
+        for x in range(20):
+            if circle_px(9, 11, x, y) <= 8.4 and x + y < 14:
+                put(img, x, y, PMETAL[3])
+    disc(img, 9, 11, 4.6, IC["D"])                     # wirnik
+    for a in range(0, 360, 60):
+        for d in (1.6, 2.6, 3.6):
+            x = 9 + d * math.cos(math.radians(a + d * 18))
+            y = 11 + d * math.sin(math.radians(a + d * 18))
+            put(img, int(x), int(y), PMETAL[2])
+    disc(img, 9, 11, 1.4, PMETAL[3])                    # piasta
+    return icon_finish(img)
 
 
 def part_icon_injector():
-    img = new(16, 16)
-    rect(img, 6, 1, 9, 2, G2)                            # złącze
-    rect(img, 5, 3, 10, 8, METAL[1])                     # korpus
-    vline(img, 5, 3, 8, METAL[3])
-    vline(img, 10, 3, 8, METAL[0])
-    rect(img, 5, 5, 10, 6, RED)                          # pierścień
-    hline(img, 5, 10, 5, (255, 110, 100))
-    rect(img, 6, 9, 9, 10, METAL[0])                     # szyjka
-    rect(img, 7, 11, 8, 11, METAL[2])                    # dysza
-    for (x, y) in [(7, 13), (8, 13), (5, 14), (10, 14), (6, 15), (9, 15), (3, 15), (12, 15), (7, 15)]:
-        put(img, x, y, CYAN)
-    img = outline(img)
-    for (x, y) in [(5, 14), (10, 14), (3, 15), (12, 15)]:
-        put(img, x, y, (170, 240, 255))
-    return img
+    img = new(16, 20)
+    ic_rect(img, 5, 0, 10, 2, "m")                     # złącze
+    hline(img, 5, 10, 0, PMETAL[2])
+    ic_rect(img, 3, 3, 12, 10, "L")                    # korpus
+    vline(img, 3, 3, 10, PMETAL[3])
+    vline(img, 12, 3, 10, PMETAL[1])
+    ic_rect(img, 3, 6, 12, 7, "R")                     # pierścień
+    hline(img, 3, 12, 6, IC["P"])
+    ic_rect(img, 5, 11, 10, 13, "M")                   # szyjka
+    ic_rect(img, 6, 14, 9, 15, "L")                    # dysza
+    for (x, y) in [(6, 17), (9, 17), (4, 18), (7, 18), (8, 18), (11, 18), (2, 19), (5, 19), (10, 19), (13, 19)]:
+        ic_put(img, x, y, "C")
+    return icon_finish(img)
 
 
 def part_icon_ecu():
-    img = new(16, 16)
-    for i in range(4, 12, 2):                            # nóżki
-        vline(img, i, 1, 2, METAL[2])
-        vline(img, i, 13, 14, METAL[2])
-        hline(img, 1, 2, i, METAL[2])
-        hline(img, 13, 14, i, METAL[2])
-    img = outline(img)
-    rect(img, 3, 3, 12, 12, G1)                          # układ
-    rect(img, 4, 4, 11, 11, G2)
-    hline(img, 4, 11, 4, G3)
-    rect(img, 6, 6, 9, 9, G0)
-    rect(img, 7, 7, 8, 8, GREEN)
-    put(img, 7, 7, (190, 255, 200))
-    put(img, 10, 10, YELLOW)
-    hline(img, 3, 12, 3, OUT)
-    hline(img, 3, 12, 12, OUT)
-    vline(img, 3, 3, 12, OUT)
-    vline(img, 12, 3, 12, OUT)
-    return img
+    img = new(20, 20)
+    for i in range(5, 16, 3):                          # nóżki
+        ic_rect(img, i, 0, i + 1, 2, "L")
+        ic_rect(img, i, 17, i + 1, 19, "L")
+        ic_rect(img, 0, i, 2, i + 1, "L")
+        ic_rect(img, 17, i, 19, i + 1, "L")
+    ic_rect(img, 3, 3, 16, 16, "k")                    # układ
+    ic_rect(img, 4, 4, 15, 15, "m")
+    hline(img, 4, 15, 4, IC["M"])
+    vline(img, 4, 4, 15, IC["M"])
+    ic_rect(img, 7, 7, 12, 12, "D")
+    ic_rect(img, 8, 8, 11, 11, "g")
+    ic_rect(img, 8, 8, 9, 9, "G")
+    put(img, 13, 13, IC["Y"])
+    return icon_finish(img)
 
 
 def part_icon_exhaust():
-    img = new(16, 16)
-    rect(img, 1, 8, 10, 12, METAL[1])                    # rura
-    hline(img, 1, 10, 8, METAL[3])
-    hline(img, 1, 10, 9, METAL[2])
-    hline(img, 1, 10, 12, METAL[0])
-    rect(img, 11, 6, 14, 14, METAL[2])                   # końcówka
-    vline(img, 11, 6, 14, METAL[3])
-    rect(img, 13, 8, 14, 12, G0)
-    vline(img, 12, 7, 13, METAL[1])
-    img = outline(img)
-    for (cx, cy, r) in [(5, 4, 2.2), (10, 2.5, 1.6)]:    # dymek
-        layer = new(16, 16)
-        disc(layer, cx, cy, r, (150, 150, 170))
-        disc(layer, cx - 0.6, cy - 0.6, r * 0.55, (205, 205, 220))
-        img = Image.alpha_composite(img, layer)
-    return img
+    img = new(20, 18)
+    ic_rect(img, 0, 10, 12, 15, "M")                   # rura
+    hline(img, 0, 12, 10, PMETAL[3])
+    hline(img, 0, 12, 11, PMETAL[2])
+    hline(img, 0, 12, 15, PMETAL[0])
+    ic_rect(img, 13, 7, 19, 17, "L")                   # końcówka
+    vline(img, 13, 7, 17, PMETAL[3])
+    ic_rect(img, 16, 9, 19, 15, "D")
+    vline(img, 15, 8, 16, PMETAL[1])
+    for (cx, cy, r) in [(5, 5, 3.2), (11, 2.6, 2.4)]:   # dymek
+        disc(img, cx, cy, r, IC["M"])
+        disc(img, cx - 0.8, cy - 0.8, r * 0.55, IC["W"])
+    return icon_finish(img)
 
 
 def part_icon_tire():
-    img = new(16, 16)
-    disc(img, 8, 8, 7.0, G1)                             # opona
-    ring(img, 8, 8, 5.9, 7.0, G0)
-    for a in range(0, 360, 30):                          # bieżnik
-        x = 8 + 6.4 * math.cos(math.radians(a))
-        y = 8 + 6.4 * math.sin(math.radians(a))
-        put(img, int(x), int(y), G3)
-    disc(img, 8, 8, 4.0, METAL[1])                       # felga
-    ring(img, 8, 8, 3.2, 4.0, METAL[2])
-    for (x, y) in [(6, 6), (9, 6), (6, 9), (9, 9)]:
-        put(img, x, y, G2)
-    rect(img, 7, 7, 8, 8, METAL[3])
-    put(img, 5, 4, WHITE)
-    return outline(img)
+    img = new(20, 20)
+    disc(img, 10, 10, 9.6, (86, 86, 106))              # opona (jaśniejsza niż obrys)
+    for a in range(0, 360, 30):                        # bieżnik
+        x = 10 + 8.4 * math.cos(math.radians(a))
+        y = 10 + 8.4 * math.sin(math.radians(a))
+        ic_rect(img, int(x), int(y), int(x), int(y), "D")
+    disc(img, 10, 10, 5.6, PMETAL[2])                   # felga
+    ring(img, 10, 10, 4.4, 5.6, PMETAL[3])
+    for (x, y) in [(7, 7), (12, 7), (7, 12), (12, 12)]:
+        put(img, x, y, PMETAL[0])
+    disc(img, 10, 10, 1.6, PMETAL[1])
+    return icon_finish(img)
 
 
 def part_icon_gearbox():
-    img = new(16, 16)
-    for a in range(0, 360, 45):                          # zęby koła
-        for d in (5.6, 6.5):
-            x = 8 + d * math.cos(math.radians(a))
-            y = 8 + d * math.sin(math.radians(a))
-            rect(img, int(x) - 1 + (1 if x - int(x) > 0.5 else 0), int(y) - 1 + (1 if y - int(y) > 0.5 else 0),
-                 int(x) + (1 if x - int(x) > 0.5 else 0), int(y) + (1 if y - int(y) > 0.5 else 0), METAL[1])
-    disc(img, 8, 8, 5.2, METAL[1])
-    for y in range(16):
-        for x in range(16):
-            if circle_px(8, 8, x, y) <= 5.2 and x + y < 13:
-                put(img, x, y, METAL[2])
-    disc(img, 8, 8, 2.2, G0)
-    ring(img, 8, 8, 2.2, 3.0, METAL[3])
-    return outline(img)
+    """Dwa zazębione koła (skrzynia: przełożenia)."""
+    img = new(20, 20)
+    big = icon_gear(teeth=9, r_body=5.4, r_tooth=7.8, r_hole=2.0, w=16)
+    small = icon_gear(teeth=7, r_body=3.0, r_tooth=4.8, r_hole=1.0, w=10, light="Y", dark="y", top="W")
+    img.alpha_composite(big, (0, 4))
+    img.alpha_composite(small, (10, 0))
+    return icon_finish(img)
 
 
 def part_icon_weight():
-    img = new(16, 16)
-    for y in range(5, 15):                               # odważnik (trapez)
-        inset = (14 - y) // 3
-        hline(img, 1 + inset, 11 - inset, y, G2)
-        put(img, 1 + inset, y, G4)
-        put(img, 11 - inset, y, G1)
-    hline(img, 4, 8, 5, G4)
-    rect(img, 5, 2, 7, 4, G3)                            # uchwyt
-    rect(img, 5, 3, 7, 3, G1)
-    img = outline(img)
-    rect(img, 5, 3, 7, 3, OUT)
-    tiny_text(img, 4, 8, "K", YELLOW)
-    for i, (x0, x1) in enumerate([(13, 14), (13, 14), (13, 14), (12, 15), (13, 14)]):
-        hline(img, x0, x1, 5 + i, GREEN)                 # strzałka w dół
-    put(img, 13, 10, GREEN)
-    put(img, 14, 10, GREEN)
-    return img
+    img = new(20, 18)
+    for y in range(5, 18):                             # odważnik (trapez)
+        inset = (17 - y) // 3
+        hline(img, 0 + inset, 13 - inset, y, IC["M"])
+        put(img, 0 + inset, y, IC["L"])
+        put(img, 13 - inset, y, IC["m"])
+    hline(img, 3, 10, 5, IC["L"])
+    ring(img, 7, 4, 1.6, 3.2, IC["M"])                 # uchwyt
+    rect(img, 0, 5, 13, 5, IC["L"])
+    for (x, y) in [(3, 9), (3, 10), (3, 11), (3, 12), (3, 13), (4, 11), (5, 10), (5, 12), (6, 9), (6, 13),
+                   (8, 9), (9, 9), (10, 9), (8, 10), (8, 11), (8, 12), (8, 13), (9, 13), (10, 13), (10, 12),
+                   (10, 11), (9, 11)]:
+        put(img, x, y, IC["k"])                        # napis KG
+    ic_rect(img, 16, 6, 17, 13, "g")                   # strzałka w dół
+    for i in range(3):
+        hline(img, 14 + i, 19 - i, 14 + i, IC["g"])
+    vline(img, 16, 6, 13, IC["G"])
+    return icon_finish(img)
 
 
 def gen_parts():
@@ -818,22 +912,6 @@ def gen_parts():
         rect(pip, 1, 1, 4, 4, fill)
         hline(pip, 1, 3, 1, hi)
         save(pip, f"ui/parts/pip_{name}.png")
-    # Ikona hamowni 12x12 (wykres) w stylu pozostałych ikon przycisków.
-    dy = from_map([
-        "kkkkkkkkkkkk",
-        "kGGGGGGGGGGk",
-        "kGGGGGGGGRGk",
-        "kGGGGGGRRGGk",
-        "kGGGGGRGGGGk",
-        "kGGGGRGGGcGk",
-        "kGGRRGGGcGGk",
-        "kGRGGGccGGGk",
-        "kGGGcccGGGGk",
-        "kGccGGGGGGGk",
-        "kMMMMMMMMMMk",
-        "kkkkkkkkkkkk",
-    ], ICON_PAL)
-    save(dy, "ui/icon_dyno.png")
 
 
 # ---------------------------------------------------------------------------

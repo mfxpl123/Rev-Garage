@@ -6,8 +6,9 @@ extends RefCounted
 
 
 ## Opisy problemów z układem. [param safe] to bezpieczny obszar w pikselach widoku
-## (PixelScaler.ui_rect()). Pusta lista = układ w porządku.
-static func issues(root: Window, safe: Rect2) -> PackedStringArray:
+## (PixelScaler.ui_rect()), [param touch_min] najmniejszy rozmiar przycisku dotykowego
+## (PixelScaler.touch_min; 0 = bez sprawdzania). Pusta lista = układ w porządku.
+static func issues(root: Window, safe: Rect2, touch_min := 0.0) -> PackedStringArray:
 	var out := PackedStringArray()
 	var view := root.get_visible_rect()
 	var touch: Array = []
@@ -31,6 +32,9 @@ static func issues(root: Window, safe: Rect2) -> PackedStringArray:
 				"bezpieczną strefą" if interactive else "ekranem", r, limit])
 		if interactive:
 			touch.append([c, r])
+			var small := too_small(c, touch_min)
+			if small != "":
+				out.append("%s za mały do dotyku: %s" % [describe(c), small])
 	for i in touch.size():
 		for j in range(i + 1, touch.size()):
 			var a: Control = touch[i][0]
@@ -43,7 +47,8 @@ static func issues(root: Window, safe: Rect2) -> PackedStringArray:
 	return out
 
 
-## Widoczne przyciski i pedały: [{"path", "text", "rect" (piksele widoku), "disabled"}].
+## Widoczne przyciski i pedały: [{"path", "text", "rect" (piksele widoku, przycięty do listy
+## przewijanej), "full" (cały), "button", "icon_only", "disabled", "layer"}].
 ## Przykryte oknem (np. przyciski ekranu pod pauzą) też są na liście; "layer" mówi, na jakiej
 ## warstwie leżą (ścieżka węzła top_level albo CanvasLayer, "" = ekran).
 static func touch_targets(root: Window) -> Array:
@@ -60,6 +65,9 @@ static func touch_targets(root: Window) -> Array:
 			"path": scene_path(c),
 			"text": str(c.text).replace("\n", " ") if c is Button else "",
 			"rect": r,
+			"full": c.get_global_rect(),
+			"button": c is BaseButton,
+			"icon_only": c is TextureButton or (c is Button and c.text == ""),
 			"disabled": c is BaseButton and c.disabled,
 			"layer": "" if l == root else scene_path(l),
 		})
@@ -68,6 +76,19 @@ static func touch_targets(root: Window) -> Array:
 
 static func is_touch_target(c: Control) -> bool:
 	return c is BaseButton or c is TouchPad
+
+
+## Przycisk niższy niż [param touch_min] (a bez napisu także węższy): opis rozmiaru, inaczej "".
+## Liczy się cały przycisk, także część schowana w liście przewijanej.
+static func too_small(c: Control, touch_min: float) -> String:
+	if touch_min <= 0.0 or not c is BaseButton or c.has_meta(&"no_touch_min"):
+		return ""
+	var sz := c.get_global_rect().size
+	var icon_only: bool = c is TextureButton or (c is Button and c.text == "")
+	if sz.y < touch_min - 0.5 or (icon_only and sz.x < touch_min - 0.5):
+		return "%dx%d px, potrzeba %s%d px" % [roundi(sz.x), roundi(sz.y),
+			"%dx" % roundi(touch_min) if icon_only else "wysokości ", roundi(touch_min)]
+	return ""
 
 
 ## Warstwa rysowania: najbliższy przodek top_level (okna nad ekranem) albo CanvasLayer.

@@ -34,7 +34,7 @@ script = ExtResource("1_script")
 
 [node name="CityBackground" parent="." instance=ExtResource("2_city")]
 layout_mode = 1
-car_x_ratio = 0.27
+car_x_ratio = 0.25
 car_ground_from_bottom = 16
 car_scale = 2
 moon_x_ratio = 0.5
@@ -42,7 +42,7 @@ moon_x_ratio = 0.5
 [node name="Card" type="PanelContainer" parent="."]
 layout_mode = 1
 offset_left = 6.0
-offset_top = 24.0
+offset_top = 34.0
 offset_right = 196.0
 offset_bottom = 124.0
 
@@ -114,7 +114,7 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -182.0
-offset_top = 24.0
+offset_top = 34.0
 offset_right = -10.0
 offset_bottom = 200.0
 grow_horizontal = 0
@@ -196,36 +196,31 @@ focus_mode = 0
 icon = ExtResource("12_next")
 icon_alignment = 1
 
-[node name="Dealer" type="Button" parent="."]
+[node name="Bottom" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -204.0
-offset_top = -34.0
-offset_right = -102.0
-offset_bottom = -6.0
-grow_horizontal = 0
-grow_vertical = 0
-focus_mode = 0
-text = "SALON"
-icon = ExtResource("10_dealer")
-
-[node name="Back" type="Button" parent="."]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -96.0
-offset_top = -34.0
+offset_left = -300.0
+offset_top = -36.0
 offset_right = -10.0
 offset_bottom = -6.0
 grow_horizontal = 0
 grow_vertical = 0
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="Dealer" type="Button" parent="Bottom"]
+layout_mode = 2
+focus_mode = 0
+text = "SALON"
+icon = ExtResource("10_dealer")
+
+[node name="Back" type="Button" parent="Bottom"]
+layout_mode = 2
+focus_mode = 0
 text = "MENU"
 icon = ExtResource("7_back")
 
