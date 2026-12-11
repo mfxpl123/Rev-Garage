@@ -872,7 +872,7 @@ mniejsze niż 480x270 px mają własny układ. Zrzuty z Godota (emulacja iPhone'
   (poza wynikiem, wyżej); test w przeglądarkach: 9 scenariuszy bez uwag (iPhone 15: skala 5,
   najniższy przycisk 50 px CSS; Chrome 1280x720: profil komputera).
 
-### Podpowiedzi przed startem (`<hash>`)
+### Podpowiedzi przed startem (`909855f`)
 
 Zgłoszenie: podpowiedzi przed startem mają iść po kolei według tego, co gracz już zrobił, duże,
 w jednym stałym miejscu nad torem; pedały, o których mowa, pulsują obwódką; po kilku wyścigach
