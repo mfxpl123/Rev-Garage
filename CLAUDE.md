@@ -787,7 +787,7 @@ z Godota `docs/zrzut_wyscig_start.png`, `docs/zrzut_wyscig.png`, `docs/zrzut_wys
   iPhonie 15, iPhonie SE, Androidzie 20:9, Androidzie 16:9 i iPadzie; test w przeglądarkach:
   9 scenariuszy bez uwag.
 
-### Skala interfejsu wg urządzenia i układ kompaktowy (`<hash>`)
+### Skala interfejsu wg urządzenia i układ kompaktowy (`3e9f255`)
 
 Zgłoszenie: po zmianie wyścigu menu i inne ekrany były na telefonie i iPadzie za małe, z dużą
 pustą przestrzenią. Skala interfejsu zależy teraz od fizycznego rozmiaru ekranu, a ekrany
