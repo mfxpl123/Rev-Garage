@@ -1006,7 +1006,7 @@ Kroki dla użytkownika:
   - eksport Web bez zmian (ikony iOS nie trafiają do `index.pck`); testy 374 OK;
   - budowania i instalacji w Xcode nie da się sprawdzić bez Maca: robi to użytkownik.
 
-### Logowanie i zapis w chmurze (`<hash>`)
+### Logowanie i zapis w chmurze (`e01201f`)
 
 Zgłoszenie: opcjonalne logowanie i zapis w chmurze przez Firebase (Authentication + Firestore).
 Gra działa bez konta (gość, zapis lokalny jak dotąd). Na start tylko Google, z miejscem na
