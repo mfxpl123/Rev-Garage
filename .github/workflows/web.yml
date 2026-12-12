@@ -1,5 +1,6 @@
 # Buduje wersję Web (Godot, jednowątkowa) po każdym pushu, uruchamia testy
-# i publikuje grę z gałęzi domyślnej (main) na Cloudflare Pages (projekt „rev-garage”).
+# i publikuje grę z gałęzi domyślnej (main) na Cloudflare Pages (projekt „rev-garage”)
+# razem ze stronami prywatnosc.html i usun-konto.html (z web/).
 # Na czas przenosin gra trafia też na GitHub Pages; ten krok zniknie po sprawdzeniu Cloudflare.
 #
 # Sekrety repozytorium (Settings → Secrets and variables → Actions):
@@ -47,6 +48,11 @@ jobs:
             exit 1
           fi
 
+      # Konfiguracja logowania (config/firebase.json): tylko publiczne dane aplikacji Web z Firebase.
+      # Build staje, gdy plik nie jest poprawnym JSON-em albo wygląda na klucz prywatny.
+      - name: Kontrola konfiguracji Firebase
+        run: python3 tools/check_firebase_config.py config/firebase.json ${{ env.PUBLISH == 'true' && '--publish' || '' }}
+
       - name: Pamięć podręczna Godota i szablonu Web
         id: cache
         uses: actions/cache@v6
@@ -82,6 +88,11 @@ jobs:
       - name: Testy logiki
         run: ~/godot/godot --headless --path . -s tests/test_core.gd
 
+      # Logowanie i zapis w chmurze na emulatorach Firebase: reguły firebase/firestore.rules
+      # (każdy gracz tylko własne dane) i zapytania REST z gry. Bez prawdziwego projektu i sekretów.
+      - name: Testy chmury (emulator Firebase)
+        run: GODOT="$HOME/godot/godot" tools/cloud_emulator_test.sh
+
       - name: Eksport Web
         run: |
           set -euo pipefail
@@ -92,7 +103,7 @@ jobs:
           ls -la build/web
 
       # Grafiki z assets/licensed/ mogą trafić do gry tylko wewnątrz index.pck,
-      # nigdy jako osobne pliki na publicznej stronie.
+      # nigdy jako osobne pliki na publicznej stronie. Strony (niżej) dochodzą po tej kontroli.
       - name: Kontrola plików do publikacji
         run: |
           set -euo pipefail
@@ -102,6 +113,15 @@ jobs:
             echo "$extra"
             exit 1
           fi
+
+      # Strony obok gry: polityka prywatności, usuwanie konta (wymóg Google Play) i konfiguracja
+      # Firebase dla strony usuwania konta (te same publiczne dane, które są w grze).
+      - name: Strony prywatności i usuwania konta
+        run: |
+          set -euo pipefail
+          cp web/prywatnosc.html web/usun-konto.html build/web/
+          python3 tools/check_firebase_config.py config/firebase.json --out build/web/firebase-config.json ${{ env.PUBLISH == 'true' && '--publish' || '' }}
+          ls -la build/web
 
       - name: Paczka dla GitHub Pages
         uses: actions/upload-pages-artifact@v5

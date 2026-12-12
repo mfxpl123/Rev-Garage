@@ -4,7 +4,8 @@ extends Node
 ##
 ## Co 0,2 s zapisuje w window.rgTestState (JSON): scenę, rozmiar okna i widoku, skalę, wcięcia,
 ## przyciski i pedały z prostokątami w pikselach canvasu (test klika w nie jak gracz; pedały także
-## z obszarem dotyku), stan wyścigu (faza, bieg, prędkość) oraz wynik audytu układu (LayoutAudit).
+## z obszarem dotyku), stan wyścigu (faza, bieg, prędkość), stan konta w chmurze (CloudSave)
+## oraz wynik audytu układu (LayoutAudit).
 
 const INTERVAL := 0.2
 
@@ -46,6 +47,13 @@ func _process(delta: float) -> void:
 		race = {"phase": int(scene.get("phase")), "gear": p.gear, "kmh": p.speed * 3.6,
 			"rpm": p.rpm, "drive_rpm": p.drive_rpm(), "shift_rpm": p.optimal_shift_rpm(p.gear),
 			"shifting": p.shift_timer > 0.0, "help": hud != null and hud.is_help_visible()}
+	# Konto i zapis w chmurze (tools/web_cloud_test.js): stan (CloudSave.Status), e-mail, błąd, gotówka.
+	var cloud := {}
+	var cs := get_node_or_null("/root/CloudSave")
+	if cs:
+		cloud = {"status": int(cs.status), "status_name": cs.Status.find_key(cs.status), "text": cs.status_text(),
+			"email": cs.account_email(), "uid": str(cs.meta.get("uid", "")), "error": cs.last_error,
+			"cash": int(GameState.data["currencies"]["cash"])}
 	var ins: Vector4 = scaler.insets
 	var state := {
 		"scene": scene.scene_file_path if scene else "",
@@ -58,6 +66,7 @@ func _process(delta: float) -> void:
 		"paused": get_tree().paused,
 		"targets": targets,
 		"race": race,
+		"cloud": cloud,
 		"issues": Array(LayoutAudit.issues(root, scaler.ui_rect(), scaler.touch_min)),
 		"frame": Engine.get_process_frames(),
 	}

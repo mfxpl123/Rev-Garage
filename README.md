@@ -11,6 +11,11 @@ w jednym pliku: `config/cars.json`.
 
 **Zagraj w przeglądarce (także na iPhonie):** https://rev-garage.pages.dev
 
+Gra działa bez konta. Logowanie przez Google jest dobrowolne i zapisuje postęp w chmurze
+(sekcja „Logowanie i zapis w chmurze”). [Polityka prywatności](web/prywatnosc.html)
+(na stronie: https://rev-garage.pages.dev/prywatnosc.html), usunięcie konta:
+https://rev-garage.pages.dev/usun-konto.html.
+
 ![Menu główne](docs/zrzut_menu.png)
 
 | Garaż z wyborem auta | Start |
@@ -28,6 +33,10 @@ w jednym pliku: `config/cars.json`.
 | ![Falke R9 RS w salonie](docs/zrzut_auto_falke_r9rs.png) | ![Komunikat o wymianie aut](docs/zrzut_menu_wymiana_aut.png) |
 | **Opcje** | **Reset postępu** |
 | ![Opcje](docs/zrzut_opcje.png) | ![Potwierdzenie resetu postępu](docs/zrzut_opcje_reset.png) |
+| **Konto: gra jako gość** | **Konto: zalogowany** |
+| ![Okno konta, gość](docs/zrzut_konto_gosc.png) | ![Okno konta po zalogowaniu](docs/zrzut_konto_zalogowany.png) |
+| **Który postęp zostawić?** | **Propozycja po pierwszej wygranej** |
+| ![Wybór postępu](docs/zrzut_konto_wybor.png) | ![Propozycja zapisu w chmurze](docs/zrzut_konto_propozycja.png) |
 
 Wszystkie grafiki: [docs/podglad_grafik.png](docs/podglad_grafik.png), auta w powiększeniu:
 [docs/podglad_aut.png](docs/podglad_aut.png)
@@ -172,8 +181,16 @@ ma własne części, lakier, pomiar na hamowni i rekord.
 
 ### Opcje i zapis
 
-**Opcje:** dźwięk, wibracje, jednostki prędkości (km/h albo mph) i **Reset postępu**
-(z potwierdzeniem; zeruje auta, części, waluty, rekordy i poziom rywali, ustawienia zostają).
+**Opcje:** dźwięk, wibracje, jednostki prędkości (km/h albo mph), **Konto** (logowanie i zapis
+w chmurze, niżej) i **Reset postępu** (z potwierdzeniem; zeruje auta, części, waluty, rekordy
+i poziom rywali, ustawienia zostają; zalogowanemu graczowi także w chmurze).
+
+**Konto (dobrowolne):** bez logowania grasz jako gość, a postęp jest tylko na urządzeniu.
+*Opcje → Konto → ZALOGUJ SIĘ → ZALOGUJ PRZEZ GOOGLE* (albo jednorazowa propozycja po pierwszej
+wygranej) zapisuje postęp w chmurze. Potem gra wysyła go sama: po wyścigu, po zakupie i przy
+wyjściu z gry. Na nowym urządzeniu po zalogowaniu gra pobiera zapis z chmury; jeśli na urządzeniu
+jest inny postęp, pokazuje oba (gotówka, auta, rekordy) i gracz wybiera, który zostaje.
+W oknie konta są też **WYLOGUJ** i **USUŃ KONTO I DANE** (z potwierdzeniem).
 
 Gra zapisuje się sama po każdej zmianie (`user://save.json`). Poprzedni zapis zostaje jako
 kopia (`save.json.bak`), z której gra wczyta stan, gdy główny plik się uszkodzi. Zapisy
@@ -265,7 +282,23 @@ Od podpowiedzi przed startem także ich kolejność (zimne opony, opony gotowe, 
 na zimnych oponach, linia startu, po starcie, znikanie po zmianie biegu), pulsujące pedały,
 włączanie przyciskiem „?” po kilku wyścigach i panel podpowiedzi na ekranach różnej wielkości
 (w jednym miejscu, tekst w ramce, nie na przyciskach biegów ani choince).
+Od logowania i zapisu w chmurze także: odcisk zapisu i decyzję (wysłać, pobrać, zapytać gracza),
+podsumowanie postępu w oknie wyboru, treść dokumentu Firestore, konfigurację Firebase, logowanie,
+wysyłanie po zmianie postępu (nie po zmianie ustawień), pobranie na nowym urządzeniu, konflikt
+i wybór postępu, brak sieci, odrzucony zapis, wylogowanie, usunięcie konta (także z ponownym
+logowaniem) oraz okna konta na ekranach różnej wielkości (na atrapie Firebase, bez sieci).
 Testy używają osobnego pliku zapisu.
+
+Logowanie i zapis na **emulatorach Firebase** (prawdziwe zapytania z gry i reguły bezpieczeństwa
+Firestore, bez projektu w Firebase; robi to też workflow przy każdym pushu):
+
+```bash
+tools/cloud_emulator_test.sh          # Godot: logowanie, zapis, konflikt, reguły, usunięcie konta
+tools/cloud_emulator_test.sh --web    # + przeglądarki: przycisk logowania na stronie, okno Google,
+                                      #   zapis przy chowaniu karty, strona usun-konto.html
+```
+
+Wymaga Javy 11+ i Node.js (firebase-tools pobiera się przez `npx`), a `--web` także Playwrighta.
 
 ### Balans
 
@@ -302,7 +335,7 @@ project.godot            ustawienia (480x270, skalowanie całkowite, filtr Neare
 scenes/main_menu/        menu główne
 scenes/garage/           garaż: karta auta, wybór aktywnego auta, lakier, wybór trybu
 scenes/dealer/           salon: trzy auta, zakup i sprzedaż
-scenes/options/          opcje: dźwięk, wibracje, jednostki, reset postępu
+scenes/options/          opcje: dźwięk, wibracje, jednostki, konto, reset postępu
 scenes/race/             wyścig drag (fazy, start, meta, pauza, rozliczenie nagrody)
 scenes/result/           ekran wyniku: czasy, nagroda, podwojenie przez reklamę, podpowiedź ulepszenia
 scenes/parts_shop/       sklep części
@@ -310,18 +343,23 @@ scenes/dyno/             hamownia z wykresem mocy i momentu
 scripts/race/            fizyka auta, dane aut, części, rywale (z tabelą), nagrody, deska, sterowanie, widok toru, HUD
 scenes/common/           tło nocnego miasta (wielokrotnego użytku)
 scenes/ui/               pasek górny, żeton waluty
-scripts/autoload/        GameState, Economy, AdManager, AudioManager
+scripts/autoload/        GameState, Economy, AdManager, AudioManager, PixelScaler, CloudSave
+scripts/cloud/           logika zapisu w chmurze bez sieci (odcisk, decyzja, dokument Firestore)
 scripts/car/car_view.gd  auto z obracającymi się kołami
 scripts/ui/              warstwa paralaksy, wykres hamowni, okno potwierdzenia, logika elementów UI, audyt układu
 ui/theme.tres            motyw: czcionka, przyciski-klocki, panele
 config/cars.json         nazwy i opisy aut (jedyne miejsce z nazwami aut)
+config/firebase.json     publiczna konfiguracja Firebase (pusta = logowanie wyłączone)
+firebase/                reguły bezpieczeństwa Firestore i ustawienia emulatorów
 tools/                   generator grafik i czcionki (Python + Pillow + fontTools), symulacja balansu, zrzuty do docs/, cięcie eksportu Web dla Cloudflare, test układu w przeglądarkach
 tests/                   testy logiki
 assets/licensed/         kupione grafiki na licencji (tylko w prywatnym repozytorium, patrz niżej)
 export_presets.cfg       presety eksportu Web i iOS (projekt Xcode)
 platform/ios/            ikony aplikacji iOS z generatora (Godot ich nie importuje, czyta je tylko eksport)
 build/                   wyniki eksportu (Web, projekt Xcode w build/ios/), poza gitem
-web/shell.html           szablon strony wersji Web (rozmiar gry, plansza obrotu, wczytywanie)
+web/shell.html           szablon strony wersji Web (rozmiar gry, plansza obrotu, wczytywanie, logowanie Google)
+web/prywatnosc.html      polityka prywatności (publikowana obok gry)
+web/usun-konto.html      instrukcja i samodzielne usunięcie konta (wymóg Google Play)
 .github/workflows/       budowanie wersji Web i publikacja na Cloudflare Pages
 ```
 
@@ -336,6 +374,8 @@ web/shell.html           szablon strony wersji Web (rozmiar gry, plansza obrotu,
 - **AudioManager** — włączanie dźwięku i interfejs silnika (`set_engine_rpm`); pełny dźwięk w etapie 7.
 - **PixelScaler** — dobiera rozmiar widoku do ekranu, żeby skalowanie całkowite nie zostawiało
   szerokich czarnych pasów (patrz niżej).
+- **CloudSave** — dobrowolne konto i zapis postępu w chmurze (Firebase): logowanie, wysyłanie
+  po zmianie postępu, pobieranie, wybór postępu, wylogowanie i usunięcie konta.
 
 ## Ekran i skalowanie
 
@@ -503,8 +543,11 @@ Workflow potrzebuje dwóch sekretów repozytorium (*Settings → Secrets and var
 
 Bez sekretów gra się buduje i testuje, ale nie trafia na Cloudflare (w *Actions* widać
 ostrzeżenie). Token wpisuje się tylko w GitHub Secrets: nie wklejaj go do plików, czatu
-ani commitów. Workflow publikuje wyłącznie pliki `index.*` z eksportu; inne pliki w `build/web`
-zatrzymują publikację.
+ani commitów. Workflow publikuje wyłącznie pliki `index.*` z eksportu (inne pliki w `build/web`
+zatrzymują publikację), a po tej kontroli dokłada strony `web/prywatnosc.html`, `web/usun-konto.html`
+i `firebase-config.json` (kopia publicznej konfiguracji z `config/firebase.json` dla strony
+usuwania konta). Przed budowaniem sprawdza `config/firebase.json` (`tools/check_firebase_config.py`):
+poprawny JSON, tylko znane pola, żadnych kluczy prywatnych.
 
 Cloudflare Pages przyjmuje pliki do 25 MiB, a silnik gry (`index.wasm`) ma ok. 38 MiB.
 Dlatego workflow kopiuje eksport do `build/cloudflare` i tnie tam za duże pliki na części
@@ -514,6 +557,124 @@ Bez listy części, np. przy eksporcie lokalnym albo na innym hostingu, gra wczy
 
 Na czas przenosin gra trafia też na GitHub Pages (https://mfxpl123.github.io/Rev-Garage/);
 ta publikacja zostanie wyłączona po sprawdzeniu wersji na Cloudflare.
+
+## Logowanie i zapis w chmurze (Firebase)
+
+![Okno konta po zalogowaniu w Safari (emulacja iPhone'a 15)](docs/zrzut_web_konto_iphone.png)
+
+**Jak to działa.** Gra działa bez konta (gość, zapis tylko na urządzeniu). Logowanie jest dobrowolne:
+przycisk w *Opcje → Konto* albo jednorazowa propozycja po pierwszej wygranej („Zapisz postęp
+w chmurze, żeby nie stracić go przy zmianie telefonu”). Po zalogowaniu gra sama wysyła postęp
+(po wyścigu, po zakupie, przy wyjściu z gry albo schowaniu karty), a na nowym urządzeniu go pobiera.
+Gdy na urządzeniu i w chmurze są różne postępy, gra pokazuje oba (gotówka, wyścigi, auta z rekordami,
+czas zapisu) i gracz wybiera, który zostaje; drugi zostaje na urządzeniu w kopii zapasowej.
+
+**Dlaczego Firebase Authentication + Cloud Firestore i takie rozwiązanie:**
+
+- **Jeden kod zapisu na Web, Androida i iOS.** Gra rozmawia z Firebase przez zwykłe zapytania HTTPS
+  (REST) z GDScriptu (`scripts/autoload/cloud_save.gd`). To działa tak samo w przeglądarce
+  i w aplikacjach, bez wtyczki Firebase do Godota (takie wtyczki są nieoficjalne i często nie nadążają
+  za wersjami Godota i platformami).
+- **Osobno na każdej platformie jest tylko okno wyboru konta.** W wersji Web otwiera je oficjalna
+  biblioteka Firebase w stronie (`web/shell.html`). Na Androidzie i iOS zrobi to później mała wtyczka
+  z systemowym logowaniem Google (a potem Apple i Facebook). Wtyczka oddaje grze token, a gra
+  loguje się nim do Firebase (`CloudSave.sign_in_with_idp`). Dalej wszystko działa tak samo.
+- **Zapis jest przypisany do konta Firebase, nie do Google.** Dokument `saves/{uid}` ma identyfikator
+  konta Firebase. Facebook i Apple dochodzą jako kolejne sposoby logowania (wpis w `PROVIDERS`
+  i przycisk), bez zmian w zapisie. Firebase potrafi też połączyć kilka sposobów logowania z jednym kontem.
+- **Okno logowania (popup), a nie przekierowanie.** Safari blokuje dane innych witryn, przez co
+  logowanie z przekierowaniem bywa zepsute. Okno otwiera się od razu w obsłudze dotknięcia
+  przycisku, więc Safari go nie blokuje.
+- **Bezpieczeństwo:** reguły Firestore (`firebase/firestore.rules`) pozwalają każdemu graczowi czytać,
+  zapisywać i usuwać tylko własny dokument (`saves/{uid}`) i tylko ze znanymi polami. Zapis ma
+  warunek wersji, więc dwa telefony nie nadpiszą sobie postępu po cichu. Klucz API z konfiguracji
+  nie jest tajny (trafia do każdej gry), a dostęp pilnują reguły i lista domen logowania.
+
+### Co zrobić w konsoli Firebase (krok po kroku)
+
+Potrzebujesz tylko konta Google. Darmowy plan Spark wystarczy. Nazwy przycisków są takie, jak
+w angielskiej wersji konsoli; po polsku mogą się trochę różnić.
+
+1. **Projekt.** Wejdź na https://console.firebase.google.com i kliknij **Create a project**
+   (Utwórz projekt). Nazwa: `Rev Garage`. Google Analytics: **wyłącz** (gra go nie używa,
+   a polityka prywatności mówi, że nie ma analityki). Kliknij **Create project** i poczekaj.
+2. **Aplikacja Web.** Na stronie projektu kliknij ikonę **`</>`** (Web). Pseudonim aplikacji: `Rev Garage Web`.
+   **Nie** zaznaczaj Firebase Hosting (gra jest na Cloudflare Pages). Kliknij **Register app**.
+   Pokaże się kod z `firebaseConfig`: zostaw tę kartę otwartą (te same dane są później w
+   *Project settings → General → Your apps*).
+3. **Logowanie Google.** Menu po lewej: **Build → Authentication → Get started**. Zakładka
+   **Sign-in method** → **Google** → przełącznik **Enable**. *Project support email*: wybierz swój
+   adres (widzą go gracze w oknie zgody Google). Kliknij **Save**.
+4. **Nazwa w oknie Google.** Koło zębate → **Project settings → General → Public-facing name**:
+   `Rev Garage` (gracz zobaczy „Zaloguj się w aplikacji Rev Garage”).
+5. **Domena gry.** **Authentication → Settings → Authorized domains → Add domain**:
+   `rev-garage.pages.dev` → **Add**. (`localhost` i domena projektu są już na liście.)
+6. **Baza danych.** **Build → Firestore Database → Create database**. Gdy konsola zapyta o wersję,
+   wybierz **Standard**. Identyfikator bazy: zostaw `(default)`. Lokalizacja: **`europe-central2` (Warszawa)**.
+   Lokalizacji nie da się potem zmienić, a polityka prywatności mówi o centrum danych w UE.
+   Tryb: **Start in production mode** → **Create**.
+7. **Reguły bezpieczeństwa.** W Firestore zakładka **Rules**: usuń cały tekst i wklej zawartość pliku
+   [`firebase/firestore.rules`](firebase/firestore.rules) z tego repozytorium (na GitHubie przycisk
+   *Copy raw file*). Kliknij **Publish**.
+8. **Konfiguracja w grze.** Na GitHubie otwórz [`config/firebase.json`](config/firebase.json), kliknij
+   ołówek (*Edit this file*) i wpisz w cudzysłowach cztery wartości z kroku 2: `apiKey`,
+   `authDomain`, `projectId`, `appId`. Kliknij **Commit changes** (gałąź `main`). Workflow sprawdzi
+   plik i opublikuje grę (ok. 5 minut, zakładka *Actions*).
+
+   ```json
+   {
+   	"apiKey": "AIza…",
+   	"authDomain": "twoj-projekt.firebaseapp.com",
+   	"projectId": "twoj-projekt",
+   	"appId": "1:123456789:web:abc123"
+   }
+   ```
+
+**Nie wklejaj nigdzie (ani do tego pliku, ani do czatu) haseł ani kluczy prywatnych.** Gra potrzebuje
+tylko tych czterech publicznych wartości. Plik konta usługi (*service account*, JSON z `private_key`)
+nie jest do niczego potrzebny; workflow zatrzyma build, jeśli ktoś wklei go do `config/firebase.json`.
+Pusty plik wyłącza logowanie (gra działa jak dotąd, tylko jako gość).
+
+Gdzie widać dane: **Authentication → Users** (konta: e-mail, sposób logowania, daty),
+**Firestore Database → Data → saves** (jeden dokument na gracza, nazwany identyfikatorem konta).
+
+### Test logowania na iPhonie w Safari
+
+1. Poczekaj, aż workflow po zmianie `config/firebase.json` skończy się na zielono.
+2. Otwórz w Safari **https://rev-garage.pages.dev** (główny adres; adresy podglądu
+   `https://<hash>.rev-garage.pages.dev` nie są na liście domen logowania). Obróć telefon poziomo.
+3. **Opcje → Konto → ZALOGUJ SIĘ → ZALOGUJ PRZEZ GOOGLE.** Safari otworzy nową kartę z wyborem
+   konta Google; wybierz konto i potwierdź. Karta sama się zamknie, a gra pokaże „Zalogowano: …”
+   i przycisk **ZALOGOWANO**. Okno konta pokaże e-mail i „Postęp zapisany w chmurze: data”.
+   - Jeśli gra napisze, że przeglądarka zablokowała okno, dotknij przycisku jeszcze raz. Wyłączanie
+     blokady okien w *Ustawienia → Safari* nie powinno być potrzebne.
+   - Zamiast Opcji możesz wygrać pierwszy wyścig na świeżej grze: po wygranej pojawi się propozycja
+     zapisu w chmurze (tylko raz).
+4. **Automatyczny zapis:** przejedź wyścig albo kup część i otwórz *Opcje → Konto*: czas zapisu
+   się zmieni. W konsoli Firebase (*Firestore → saves*) widać dokument z postępem.
+5. **Drugie urządzenie:** otwórz grę na komputerze albo w prywatnej karcie Safari i zaloguj się tym
+   samym kontem. Gra wczyta postęp z chmury („Wczytano postęp z chmury”).
+6. **Wybór postępu:** w prywatnej karcie zagraj chwilę jako gość (np. jeden wyścig), potem się zaloguj.
+   Gra pokaże oba postępy obok siebie; wybierz, który zostaje.
+7. **Wyloguj** (postęp zostaje na telefonie) i **Usuń konto i dane** (*USUŃ* w potwierdzeniu).
+   Jeśli logowanie było dawniej niż kilka minut temu, Google wymaga ponownego logowania: gra poprosi
+   o nie i dokończy usuwanie. Strona https://rev-garage.pages.dev/usun-konto.html robi to samo bez gry.
+
+### Gdy coś nie działa
+
+| Komunikat albo objaw | Co zrobić |
+|---|---|
+| W okienku konta: „Logowanie nie jest jeszcze skonfigurowane” | `config/firebase.json` jest pusty albo niepełny (krok 8); workflow pokazuje to w logu kroku *Kontrola konfiguracji Firebase*. |
+| „Ta strona nie jest na liście domen logowania w Firebase” | Krok 5; sprawdź, czy grasz na głównym adresie, a nie na adresie podglądu. |
+| „Logowanie tym kontem jest wyłączone w konsoli Firebase” | Krok 3 (Google: *Enable*). |
+| „Chmura odrzuciła zapis (reguły Firestore)” | Krok 7: reguły z repozytorium nie są opublikowane albo zmieniono je ręcznie. |
+| „Nie udało się wczytać logowania” | Brak internetu albo zablokowany adres `www.gstatic.com` (np. przez blokadę treści); odśwież stronę. |
+| Okno Google otwiera się i zamyka bez logowania | Wyłącz na chwilę blokadę treści w Safari dla tej strony i spróbuj ponownie. |
+
+**Później:** na Androidzie i iOS wystarczy wtyczka z systemowym oknem logowania (Google, Apple,
+Facebook), która przekaże token do `CloudSave.sign_in_with_idp()`. Zapis, synchronizacja, wybór
+postępu i usuwanie konta są już gotowe. Przed wydaniem w Google Play dopisz w polityce prywatności
+(`web/prywatnosc.html`, rozdział 1) adres e-mail do kontaktu.
 
 ## Kupione grafiki (`assets/licensed/`)
 

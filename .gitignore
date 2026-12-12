@@ -22,3 +22,6 @@ build/*
 !build/ios/
 build/ios/*
 !build/ios/.gitkeep
+
+# Logi emulatorów Firebase (tools/cloud_emulator_test.sh)
+firebase/*.log

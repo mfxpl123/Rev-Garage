@@ -20,6 +20,7 @@ const NAMES := {
 
 func _ready() -> void:
 	GameState.progress_reset.connect(_on_progress_reset)
+	GameState.progress_replaced.connect(_on_progress_reset)
 
 
 func get_amount(currency: StringName) -> int:

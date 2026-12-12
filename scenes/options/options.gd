@@ -1,5 +1,6 @@
 extends Control
-## Opcje: dźwięk, wibracje, jednostki prędkości i reset postępu (z potwierdzeniem).
+## Opcje: dźwięk, wibracje, jednostki prędkości, konto (logowanie i zapis w chmurze, okno
+## [AccountDialog]: zaloguj, wyloguj, usuń konto i dane) i reset postępu (z potwierdzeniem).
 ##
 ## Ustawienia zapisują się od razu (GameState.set_setting). Reset postępu zeruje auta,
 ## części, waluty, rekordy i poziom rywali; ustawienia zostają.
@@ -19,6 +20,7 @@ var _bottom_row: HBoxContainer
 @onready var _vibration: Button = $Panel/VBox/Grid/Vibration
 @onready var _kmh: Button = $Panel/VBox/Grid/Units/Kmh
 @onready var _mph: Button = $Panel/VBox/Grid/Units/Mph
+@onready var _account: Button = $Panel/VBox/Grid/Account
 @onready var _progress: Label = $Panel/VBox/Progress
 @onready var _toast: PanelContainer = $Toast
 @onready var _toast_label: Label = $Toast/Label
@@ -29,7 +31,7 @@ var _bottom_row: HBoxContainer
 @onready var _back_btn: Button = $Back
 @onready var _progress_title: Label = $Panel/VBox/ProgressTitle
 @onready var _labels: Array[Control] = [$Panel/VBox/Grid/SoundLabel, $Panel/VBox/Grid/VibrationLabel,
-	$Panel/VBox/Grid/UnitsLabel]
+	$Panel/VBox/Grid/UnitsLabel, $Panel/VBox/Grid/AccountLabel]
 
 
 func _ready() -> void:
@@ -43,6 +45,9 @@ func _ready() -> void:
 	_kmh.pressed.connect(_set_units.bind("kmh"))
 	_mph.pressed.connect(_set_units.bind("mph"))
 	_reset.pressed.connect(_on_reset)
+	_account.pressed.connect(_on_account)
+	CloudSave.changed.connect(_refresh)
+	GameState.progress_replaced.connect(_refresh)
 	_back_btn.pressed.connect(_back)
 	_bottom_row = HBoxContainer.new()
 	_bottom_row.name = "BottomRow"
@@ -59,7 +64,7 @@ func _layout() -> void:
 	if not is_node_ready():
 		return
 	_compact = CompactLayout.is_compact(size)
-	var toggles: Array[Control] = [_sound, _vibration, _kmh, _mph]
+	var toggles: Array[Control] = [_sound, _vibration, _kmh, _mph, _account]
 	var kept: Array[Control] = [_panel, _units, _reset, _back_btn, $Version, _progress_title, _progress]
 	kept.append_array(toggles)
 	kept.append_array(_labels)
@@ -74,7 +79,7 @@ func _layout() -> void:
 		return
 	var top := float(CompactLayout.TOP)
 	var bottom := size.y - 2.0
-	for c: Control in [_sound, _vibration, _units, _kmh, _mph]:
+	for c: Control in [_sound, _vibration, _units, _kmh, _mph, _account]:
 		CompactLayout.keep(c)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for l in _labels:
@@ -100,9 +105,10 @@ func _layout() -> void:
 	CompactLayout.wrap_width(_progress, size.x - 12.0)
 	CompactLayout.show_if(_progress_title, true)
 	CompactLayout.show_if(_progress, true)
-	var texts := [_sound.text, _vibration.text]
+	var texts := [_sound.text, _vibration.text, _account.text]
 	_sound.text = "WYŁĄCZONY"
 	_vibration.text = "WYŁĄCZONE"
+	_account.text = _widest(_account, ["ZALOGUJ SIĘ", "ZALOGOWANO"])
 	for v: Array in [[2, true, true, 36.0], [4, true, true, 30.0], [4, false, true, 30.0],
 			[4, false, false, 30.0]]:
 		_grid.columns = v[0]
@@ -110,8 +116,10 @@ func _layout() -> void:
 		for l in _labels:
 			l.theme_type_variation = &"TitleLabel" if v[1] else &""
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL if v[0] == 2 else Control.SIZE_FILL
+			CompactLayout.restyle(l)
 		for b in toggles:
 			b.theme_type_variation = &"" if v[2] else &"SmallButton"
+			CompactLayout.restyle(b)
 		var h := 44.0
 		while h > v[3]:
 			_set_toggle_height(h)
@@ -124,6 +132,7 @@ func _layout() -> void:
 			break
 	_sound.text = texts[0]
 	_vibration.text = texts[1]
+	_account.text = texts[2]
 	CompactLayout.fit_optional([_progress, _progress_title], avail,
 		func() -> float: return _panel.get_combined_minimum_size().y)
 	var panel_h := minf(avail, _panel.get_combined_minimum_size().y)
@@ -145,6 +154,7 @@ func _refresh() -> void:
 	var mph := str(GameState.get_setting("units", "kmh")) == "mph"
 	_kmh.set_pressed_no_signal(not mph)
 	_mph.set_pressed_no_signal(mph)
+	_refresh_account()
 	var prog: Dictionary = GameState.data["progress"]
 	_progress.text = "Auta: %d, rywal: poziom %d, wyścigi: %d, gotówka: %s." % [
 		GameState.owned_cars().size(), GameState.rival_level(), int(prog["races"]),
@@ -152,8 +162,41 @@ func _refresh() -> void:
 	_layout()
 
 
+## Najszerszy z napisów przycisku (układ mierzony z nim nie skacze po zmianie napisu).
+static func _widest(b: Button, texts: Array) -> String:
+	var font := b.get_theme_font(&"font")
+	var fs := b.get_theme_font_size(&"font_size")
+	var best := str(texts[0])
+	for t: String in texts:
+		if font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > font.get_string_size(best,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x:
+			best = t
+	return best
+
+
+## Przycisk w wierszu „Konto”: ZALOGUJ SIĘ (gość), ZALOGOWANO (zielony) albo wyszarzony,
+## gdy logowania nie ma w tej wersji gry (pokazuje wtedy dlaczego).
+func _refresh_account() -> void:
+	var signed := CloudSave.is_signed_in()
+	_account.text = "ZALOGOWANO" if signed else "ZALOGUJ SIĘ"
+	var locked := not CloudSave.is_available()
+	_account.remove_theme_color_override("font_color")
+	_account.remove_theme_color_override("font_hover_color")
+	if locked:
+		_account.add_theme_color_override("font_color", Color(0.5, 0.5, 0.56))
+		_account.add_theme_color_override("font_hover_color", Color(0.58, 0.58, 0.64))
+	elif signed:
+		_account.add_theme_color_override("font_color", Color(0.55, 1.0, 0.55))
+		_account.add_theme_color_override("font_hover_color", Color(0.7, 1.0, 0.7))
+
+
+func _on_account() -> void:
+	AudioManager.play_ui(&"click")
+	AccountDialog.open(self)
+
+
 func _set_toggle_height(h: float) -> void:
-	for b: Control in [_sound, _vibration, _kmh, _mph]:
+	for b: Control in [_sound, _vibration, _kmh, _mph, _account]:
 		b.custom_minimum_size = Vector2(0.0, h)
 		PixelScaler.fit_touch(b)
 
@@ -174,8 +217,10 @@ func _set_units(units: String) -> void:
 
 func _on_reset() -> void:
 	AudioManager.play_ui(&"click")
+	# Zalogowany gracz: zapis w chmurze idzie za urządzeniem, więc reset obejmuje też chmurę.
+	var where := " (także w chmurze)" if CloudSave.is_signed_in() else ""
 	var d := ConfirmDialog.open(self, "RESET POSTĘPU?",
-		"Stracisz auta, części, gotówkę, rekordy i poziom rywali. Ustawienia zostaną.\nTego nie da się cofnąć.",
+		"Stracisz auta, części, gotówkę, rekordy i poziom rywali%s. Ustawienia zostaną.\nTego nie da się cofnąć." % where,
 		"RESETUJ", true)
 	d.confirmed.connect(_do_reset)
 

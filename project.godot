@@ -26,6 +26,7 @@ Economy="*res://scripts/autoload/economy.gd"
 AdManager="*res://scripts/autoload/ad_manager.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
 PixelScaler="*res://scripts/autoload/pixel_scaler.gd"
+CloudSave="*res://scripts/autoload/cloud_save.gd"
 
 [display]
 

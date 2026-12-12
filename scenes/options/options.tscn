@@ -94,6 +94,19 @@ theme_type_variation = &"SmallButton"
 toggle_mode = true
 text = "MPH"
 
+[node name="AccountLabel" type="Label" parent="Panel/VBox/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Konto"
+vertical_alignment = 1
+
+[node name="Account" type="Button" parent="Panel/VBox/Grid"]
+custom_minimum_size = Vector2(132, 22)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+text = "ZALOGUJ SIĘ"
+
 [node name="Gap" type="Control" parent="Panel/VBox"]
 custom_minimum_size = Vector2(0, 4)
 layout_mode = 2

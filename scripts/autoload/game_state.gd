@@ -15,6 +15,10 @@ signal progress_reset
 signal setting_changed(key: String, value: Variant)
 ## Zmiana aut w garażu: zakup, sprzedaż, wybór aktywnego auta.
 signal garage_changed
+## Zapis trafił na dysk (po wyścigu, zakupie, zmianie ustawień…). Słucha go CloudSave.
+signal saved
+## Postęp podmieniony w całości (zapis z chmury, [method adopt_payload]).
+signal progress_replaced
 
 const SAVE_VERSION := 3
 ## Gotówka na start nowej gry (pierwsza część po 2–3 wygranych, patrz tools/balance_sim.gd).
@@ -101,16 +105,47 @@ func load_game() -> void:
 			push_warning("Wczytano kopię zapasową zapisu.")
 			request_save()
 	if loaded_data is Dictionary:
-		var version := int(_num(loaded_data.get("version", 1), 1))
-		data = _merge(default_data(), loaded_data)
-		if version < SAVE_VERSION:
-			_migrate(data, version)
-			request_save()
-		# Zapis z nowszej wersji gry (np. po cofnięciu aktualizacji) zachowuje swój numer,
-		# żeby nowsza wersja nie przenosiła danych drugi raz.
-		data["version"] = maxi(version, SAVE_VERSION)
-		_sanitize(data)
+		data = _adopt(loaded_data)
 	loaded.emit()
+
+
+## Słownik z pliku albo z chmury → pełne, poprawne dane gry: brakujące klucze, przeniesienie
+## starszej wersji, poprawki wartości.
+func _adopt(loaded_data: Dictionary) -> Dictionary:
+	var version := int(_num(loaded_data.get("version", 1), 1))
+	var d := _merge(default_data(), loaded_data)
+	if version < SAVE_VERSION:
+		_migrate(d, version)
+		request_save()
+	# Zapis z nowszej wersji gry (np. po cofnięciu aktualizacji) zachowuje swój numer,
+	# żeby nowsza wersja nie przenosiła danych drugi raz.
+	d["version"] = maxi(version, SAVE_VERSION)
+	_sanitize(d)
+	return d
+
+
+# --- Zapis w chmurze (CloudSave) ---------------------------------------------
+
+## Postęp do zapisu w chmurze: wszystko oprócz ustawień (dźwięk, wibracje i jednostki zostają
+## na urządzeniu). Kopia.
+func cloud_payload() -> Dictionary:
+	var out := data.duplicate(true)
+	out.erase("settings")
+	return out
+
+
+## Podmienia postęp na zapis z chmury ([param payload] jak z [method cloud_payload]); ustawienia
+## tego urządzenia zostają. Zapis od razu na dysk i sygnały dla otwartych ekranów.
+func adopt_payload(payload: Dictionary) -> void:
+	var settings: Dictionary = data.get("settings", {}).duplicate(true)
+	var incoming := payload.duplicate(true)
+	incoming.erase("settings")
+	data = _adopt(incoming)
+	data["settings"] = _merge(data["settings"], settings)
+	_sanitize(data)
+	save_game()
+	progress_replaced.emit()
+	garage_changed.emit()
 
 
 func backup_path() -> String:
@@ -160,6 +195,7 @@ func save_game() -> void:
 		var f2 := FileAccess.open(save_path, FileAccess.WRITE)
 		if f2:
 			f2.store_string(text)
+	saved.emit()
 
 
 ## Zbiera wiele zmian z jednej klatki w jeden zapis.

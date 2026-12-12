@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rev Garage – usunięcie konta i danych</title>
+<style>
+	:root { color-scheme: dark; }
+	body {
+		margin: 0; padding: 24px 16px 48px; background: #14141f; color: #e8e8ef;
+		font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+	}
+	main { max-width: 760px; margin: 0 auto; }
+	h1 { font-size: 26px; margin: 0 0 4px; color: #ffb347; letter-spacing: 1px; }
+	h2 { font-size: 19px; margin: 32px 0 8px; color: #ffb347; border-bottom: 2px solid #2e2e44; padding-bottom: 4px; }
+	p, li { margin: 6px 0; }
+	ol, ul { padding-left: 22px; }
+	a { color: #7cc4ff; }
+	.meta { color: #9a9ab0; font-size: 14px; }
+	.box { background: #1e1e2e; border: 2px solid #2e2e44; border-radius: 6px; padding: 14px 16px; margin: 12px 0; }
+	button {
+		font-family: inherit; font-size: 16px; font-weight: bold; line-height: 1;
+		letter-spacing: 1px; color: #fff; cursor: pointer;
+		background: #3a3a52; border: 0; border-bottom: 4px solid #1b1b29; border-radius: 4px;
+		padding: 14px 18px; min-height: 48px; margin: 6px 8px 6px 0;
+	}
+	button.primary { background: #2f6fb3; border-bottom-color: #1a3f66; }
+	button.danger { background: #b3322f; border-bottom-color: #661a1a; }
+	button:disabled { opacity: 0.45; cursor: default; }
+	#status { min-height: 1.5em; }
+	.ok { color: #7be08a; }
+	.err { color: #ff8a80; }
+	[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1>REV GARAGE</h1>
+<p class="meta">Usunięcie konta i danych gry Rev Garage (twórca: Rev Garage).</p>
+
+<p>Konto w grze jest dobrowolne: służy tylko do zapisu postępu w chmurze. Usunięcie kasuje
+<b>konto logowania</b> (identyfikator konta, adres e-mail, nazwa i sposób logowania)
+oraz <b>zapis postępu w chmurze</b> (gotówka, auta, części, rekordy). Dzieje się to od razu
+i nie da się tego cofnąć. Postęp zapisany na Twoim urządzeniu zostaje jako zapis gościa.</p>
+
+<h2>Sposób 1: w grze</h2>
+<ol>
+<li>Otwórz grę i wejdź w <b>Opcje</b>.</li>
+<li>Przy pozycji <b>Konto</b> dotknij przycisku <b>ZALOGOWANO</b>.</li>
+<li>Dotknij <b>USUŃ KONTO I DANE</b> i potwierdź <b>USUŃ</b>.</li>
+<li>Jeśli gra poprosi, zaloguj się jeszcze raz (Google wymaga świeżego logowania przed usunięciem
+	konta). Gra usunie konto i zapis w chmurze i pokaże komunikat.</li>
+</ol>
+
+<h2>Sposób 2: na tej stronie (bez gry)</h2>
+<div class="box" id="tool">
+	<noscript><p>Ta część strony wymaga JavaScriptu. Skorzystaj ze sposobu 1 albo 3.</p></noscript>
+	<div id="step-login" hidden>
+		<p>Zaloguj się tym samym kontem Google, którego używasz w grze.</p>
+		<button id="login" class="primary" disabled>ZALOGUJ PRZEZ GOOGLE</button>
+	</div>
+	<div id="step-confirm" hidden>
+		<p>Zalogowano: <b id="who"></b></p>
+		<p>Usunąć konto i zapis postępu w chmurze? Tego nie da się cofnąć.</p>
+		<button id="delete" class="danger">USUŃ KONTO I DANE</button>
+		<button id="cancel">ANULUJ</button>
+	</div>
+	<p id="status" role="status" aria-live="polite"></p>
+</div>
+
+<h2>Sposób 3: wiadomość do nas</h2>
+<p>Jeśli nie możesz się zalogować, napisz na adres e-mail dewelopera podany w karcie gry
+w Google Play i App Store. Podaj adres e-mail konta Google, którego używasz w grze. Usuniemy konto
+i zapis w ciągu 30 dni i potwierdzimy to odpowiedzią.</p>
+
+<h2>Co zostaje</h2>
+<ul>
+<li>Postęp na urządzeniu (zapis gościa): usuniesz go w grze przez <b>Opcje → Reset postępu</b>
+	albo odinstalowując aplikację (w przeglądarce: czyszcząc dane strony).</li>
+<li>Google może jeszcze przez pewien czas trzymać dane w kopiach zapasowych swoich systemów,
+	zgodnie z zasadami usuwania danych Google Cloud. Nie korzystamy z nich.</li>
+<li>Twoje konto Google zostaje bez zmian: usuwamy tylko konto w grze Rev Garage.</li>
+</ul>
+<p>Więcej w <a href="prywatnosc.html">polityce prywatności</a>.</p>
+</main>
+
+<script>
+// Samodzielne usunięcie konta: logowanie Google (Firebase JS SDK w oknie), potem usunięcie
+// zapisu saves/{uid} z Firestore (REST, jak w grze) i konta (deleteUser). Konfiguracja Firebase
+// to firebase-config.json obok strony (kopia config/firebase.json z repozytorium, robi ją CI).
+(function () {
+	'use strict';
+	var SDK = 'https://www.gstatic.com/firebasejs/13.5.0/';
+	var $ = function (id) { return document.getElementById(id); };
+	var st = { cfg: null, fb: null, auth: null, user: null, busy: false };
+
+	function status(text, kind) {
+		var el = $('status');
+		el.textContent = text || '';
+		el.className = kind || '';
+	}
+
+	function show(step) {
+		$('step-login').hidden = step !== 'login';
+		$('step-confirm').hidden = step !== 'confirm';
+	}
+
+	function errorText(e) {
+		var code = (e && e.code) || '';
+		if (code === 'auth/popup-blocked') return 'Przeglądarka zablokowała okno logowania. Zezwól na wyskakujące okna dla tej strony i spróbuj jeszcze raz.';
+		if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'Logowanie przerwane.';
+		if (code === 'auth/unauthorized-domain') return 'Ta strona nie jest dodana do domen logowania w Firebase.';
+		if (code === 'auth/network-request-failed') return 'Brak połączenia z internetem. Spróbuj jeszcze raz.';
+		if (code === 'auth/requires-recent-login') return 'Google wymaga świeżego logowania. Zaloguj się jeszcze raz i usuń konto od razu.';
+		return 'Coś poszło nie tak (' + (code || (e && e.message) || 'błąd') + '). Spróbuj jeszcze raz albo skorzystaj ze sposobu 1 lub 3.';
+	}
+
+	function init() {
+		show('login');
+		status('Wczytywanie…');
+		fetch('firebase-config.json', { cache: 'no-store' }).then(function (r) {
+			return r.ok ? r.json() : {};
+		}).catch(function () { return {}; }).then(function (cfg) {
+			if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.authDomain) {
+				status('Logowanie w grze nie jest jeszcze włączone, więc nie ma kont do usunięcia.');
+				return;
+			}
+			st.cfg = cfg;
+			return Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js')]).then(function (m) {
+				var app = m[0].initializeApp({
+					apiKey: cfg.apiKey, authDomain: cfg.authDomain, projectId: cfg.projectId, appId: cfg.appId,
+				});
+				st.fb = m[1];
+				st.auth = m[1].initializeAuth(app, {
+					persistence: m[1].inMemoryPersistence,
+					popupRedirectResolver: m[1].browserPopupRedirectResolver,
+				});
+				st.auth.languageCode = 'pl';
+				if (cfg.emulator && cfg.emulator.auth) {
+					m[1].connectAuthEmulator(st.auth, cfg.emulator.auth, { disableWarnings: true });
+				}
+				$('login').disabled = false;
+				status('');
+			});
+		}).catch(function (e) {
+			console.error(e);
+			status('Nie udało się wczytać logowania. Sprawdź połączenie i odśwież stronę.', 'err');
+		});
+	}
+
+	// Okno logowania otwiera się od razu w obsłudze kliknięcia (inaczej Safari je blokuje).
+	$('login').addEventListener('click', function () {
+		if (!st.auth || st.busy) return;
+		st.busy = true;
+		$('login').disabled = true;
+		status('Logowanie…');
+		var provider = new st.fb.GoogleAuthProvider();
+		provider.setCustomParameters({ prompt: 'select_account' });
+		st.fb.signInWithPopup(st.auth, provider).then(function (res) {
+			st.user = res.user;
+			$('who').textContent = res.user.email || res.user.displayName || res.user.uid;
+			show('confirm');
+			status('');
+		}).catch(function (e) {
+			console.error(e);
+			status(errorText(e), 'err');
+		}).then(function () {
+			st.busy = false;
+			$('login').disabled = false;
+		});
+	});
+
+	$('cancel').addEventListener('click', function () {
+		var done = function () { st.user = null; show('login'); status('Anulowano. Nic nie zostało usunięte.'); };
+		st.fb.signOut(st.auth).then(done, done);
+	});
+
+	$('delete').addEventListener('click', function () {
+		if (!st.user || st.busy) return;
+		st.busy = true;
+		$('delete').disabled = true;
+		$('cancel').disabled = true;
+		status('Usuwanie…');
+		var user = st.user;
+		var base = (st.cfg.emulator && st.cfg.emulator.firestore) || 'https://firestore.googleapis.com';
+		var url = base + '/v1/projects/' + encodeURIComponent(st.cfg.projectId)
+			+ '/databases/(default)/documents/saves/' + encodeURIComponent(user.uid);
+		user.getIdToken().then(function (token) {
+			return fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+		}).then(function (r) {
+			// 404: konto nie miało zapisu w chmurze, to też w porządku.
+			if (!r.ok && r.status !== 404) throw { code: 'firestore/' + r.status };
+			return st.fb.deleteUser(user);
+		}).then(function () {
+			st.user = null;
+			show('');
+			status('Gotowe: konto w grze Rev Garage i zapis w chmurze zostały usunięte.', 'ok');
+		}).catch(function (e) {
+			console.error(e);
+			if (e && e.code === 'auth/requires-recent-login') {
+				st.user = null;
+				show('login');
+			}
+			status(errorText(e), 'err');
+		}).then(function () {
+			st.busy = false;
+			$('delete').disabled = false;
+			$('cancel').disabled = false;
+		});
+	});
+
+	init();
+})();
+</script>
+</body>
+</html>

@@ -8,6 +8,9 @@ extends Control
 ## Po przegranej (bez falstartu) podpowiedź: która część da najwięcej czasu za swoją cenę
 ## ([method PartsDB.recommend_async]) i przycisk SKLEP.
 ##
+## Po wygranej, raz na zawsze: propozycja zapisu w chmurze ([AccountDialog] w trybie "offer"),
+## jeśli logowanie jest dostępne, a gracz jest gościem (CloudSave.should_offer).
+##
 ## Na telefonie (panel nie mieści się w bezpiecznym obszarze, [CompactLayout]) panel zajmuje całą
 ## szerokość, „Podwój nagrodę” przechodzi do rzędu przycisków (krótszy napis, jeśli trzeba),
 ## a reszta pokazuje się według ważności: podpowiedź, różnica czasu, pozycje nagrody, reakcja…
@@ -25,6 +28,8 @@ const GOOD := Color(0.45, 1.0, 0.5)
 const DIM := Color(0.7, 0.7, 0.82)
 const TOP_H := TopBar.HEIGHT
 
+## Po ilu sekundach pojawia się propozycja zapisu w chmurze (po animacji nagrody).
+var cloud_offer_delay := 1.4
 ## Suma nagrody za wyścig (bez podwojenia).
 var reward_total := 0
 var doubled := false
@@ -101,6 +106,8 @@ func show_result(result: Dictionary, reward: Dictionary) -> void:
 	_fill_times(result, rival, falstart)
 	_fill_reward(reward)
 	_hint_wanted = not won and not falstart
+	if won:
+		_offer_cloud()
 	_hint.visible = _hint_wanted
 	if _hint.visible:
 		_find_upgrade_hint()
@@ -272,6 +279,18 @@ func _on_hint_button() -> void:
 		dealer_pressed.emit()
 	else:
 		shop_pressed.emit()
+
+
+# --- Propozycja zapisu w chmurze ------------------------------------------------
+
+func _offer_cloud() -> void:
+	if not CloudSave.should_offer():
+		return
+	await get_tree().create_timer(cloud_offer_delay).timeout
+	if not is_inside_tree() or not CloudSave.should_offer():
+		return
+	CloudSave.mark_offer_shown()
+	AccountDialog.open(self, "offer")
 
 
 # --- Podwojenie nagrody (reklama) -------------------------------------------

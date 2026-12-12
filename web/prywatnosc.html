@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rev Garage – polityka prywatności</title>
+<style>
+	:root { color-scheme: dark; }
+	body {
+		margin: 0; padding: 24px 16px 48px; background: #14141f; color: #e8e8ef;
+		font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+	}
+	main { max-width: 760px; margin: 0 auto; }
+	h1 { font-size: 26px; margin: 0 0 4px; color: #ffb347; letter-spacing: 1px; }
+	h2 { font-size: 19px; margin: 32px 0 8px; color: #ffb347; border-bottom: 2px solid #2e2e44; padding-bottom: 4px; }
+	h3 { font-size: 16px; margin: 20px 0 6px; color: #9fd3ff; }
+	p, li { margin: 6px 0; }
+	ul { padding-left: 22px; }
+	a { color: #7cc4ff; }
+	.meta { color: #9a9ab0; font-size: 14px; }
+	.box { background: #1e1e2e; border: 2px solid #2e2e44; border-radius: 6px; padding: 12px 16px; margin: 12px 0; }
+	table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 15px; }
+	th, td { text-align: left; vertical-align: top; border: 1px solid #2e2e44; padding: 6px 8px; }
+	th { background: #1e1e2e; color: #9fd3ff; }
+</style>
+</head>
+<body>
+<main>
+<h1>REV GARAGE</h1>
+<p class="meta">Polityka prywatności gry Rev Garage (Android, iOS i wersja w przeglądarce).
+Obowiązuje od 12 grudnia 2026 r.</p>
+
+<div class="box">
+<p><b>W skrócie:</b> grać można bez konta, a wtedy postęp zostaje tylko na urządzeniu.
+Logowanie jest dobrowolne i służy wyłącznie do zapisu postępu w chmurze, żeby nie zginął przy
+zmianie telefonu. Nie sprzedajemy danych, nie używamy ich do reklam ani do śledzenia.
+Konto i dane w chmurze usuniesz w każdej chwili w grze albo na stronie
+<a href="usun-konto.html">usuwania konta</a>.</p>
+</div>
+
+<h2>1. Kto odpowiada za dane</h2>
+<p>Administratorem danych jest twórca gry Rev Garage. Kontakt w sprawach prywatności: adres
+e-mail dewelopera podany w karcie gry w Google Play i App Store.</p>
+
+<h2>2. Gra bez logowania (konto gościa)</h2>
+<p>Bez logowania gra nie wysyła żadnych danych o Tobie. Postęp (gotówka, auta, części, rekordy,
+liczba wyścigów) i ustawienia (dźwięk, wibracje, jednostki) zapisują się tylko na Twoim urządzeniu:
+w aplikacji w jej pamięci, a w przeglądarce w pamięci strony. Odinstalowanie aplikacji albo
+wyczyszczenie danych strony usuwa ten zapis; w grze robi to też <i>Opcje → Reset postępu</i>.</p>
+
+<h2>3. Logowanie i zapis w chmurze (dobrowolne)</h2>
+<p>Logowanie włączasz sam: przyciskiem <i>Opcje → Konto → Zaloguj przez Google</i> albo po
+pierwszej wygranej, gdy gra to zaproponuje. Logowanie i zapis obsługuje usługa Google Firebase
+(Firebase Authentication i Cloud Firestore); Google przetwarza te dane w naszym imieniu.</p>
+
+<h3>Jakie dane zbiera logowanie</h3>
+<table>
+<tr><th>Dane</th><th>Skąd</th><th>Po co</th></tr>
+<tr><td>Identyfikator konta w grze (losowy ciąg znaków nadany przez Firebase)</td>
+	<td>Firebase Authentication</td><td>Rozpoznanie Twojego zapisu; pod nim leży zapis w chmurze.</td></tr>
+<tr><td>Adres e-mail, imię i nazwisko (nazwa wyświetlana) i adres zdjęcia profilowego z konta Google,
+	identyfikator konta Google</td>
+	<td>Google, za Twoją zgodą przy logowaniu</td>
+	<td>Firebase zapisuje je przy koncie. Gra pokazuje tylko adres e-mail (w <i>Opcje → Konto</i>),
+	żebyś wiedział, na które konto jesteś zalogowany. Zdjęcia nie używamy.</td></tr>
+<tr><td>Sposób logowania (np. Google), data założenia konta i ostatniego logowania</td>
+	<td>Firebase Authentication</td><td>Działanie i bezpieczeństwo konta.</td></tr>
+<tr><td>Adres IP i informacje o przeglądarce lub urządzeniu przy logowaniu</td>
+	<td>Google (dzienniki techniczne)</td><td>Bezpieczeństwo i ochrona przed nadużyciami po stronie Google.</td></tr>
+<tr><td>Zapis postępu: gotówka, diamenty, skrzynki, posiadane auta, lakiery, poziomy części, pomiary
+	z hamowni, liczba wyścigów i wygranych, poziom rywala, rekordy czasów; do tego wersja zapisu,
+	wersja gry, rodzaj urządzenia (Android, iOS albo przeglądarka) i czas zapisu</td>
+	<td>Twoja gra</td><td>Przeniesienie postępu na inne urządzenie i ochrona przed jego utratą.</td></tr>
+</table>
+<p>Ustawienia gry (dźwięk, wibracje, jednostki) nie trafiają do chmury. Gra nie zbiera lokalizacji,
+kontaktów, zdjęć ani identyfikatorów reklamowych.</p>
+<p>Na urządzeniu gra przechowuje token sesji oraz identyfikator, adres e-mail i nazwę konta, żeby
+nie trzeba było logować się przy każdym uruchomieniu. <i>Wyloguj</i> je usuwa; postęp zostaje
+wtedy na urządzeniu jako zapis gościa.</p>
+
+<h3>Kiedy dane trafiają do chmury</h3>
+<p>Po zalogowaniu gra zapisuje postęp w chmurze sama: po wyścigu, po zakupie i przy wyjściu z gry.
+Na nowym urządzeniu po zalogowaniu gra pobiera zapis z chmury; jeśli na urządzeniu jest inny postęp,
+pokazuje oba i to Ty wybierasz, który zostaje. Drugi zostaje na urządzeniu jako kopia zapasowa.</p>
+
+<h3>Kto ma dostęp</h3>
+<p>Twój zapis w chmurze może czytać i zmieniać tylko Twoje konto (reguły bezpieczeństwa bazy
+nie wpuszczają innych graczy). Dane widzi też Google jako dostawca usługi i twórca gry w konsoli
+Firebase, wyłącznie w celu utrzymania gry. Nie przekazujemy danych nikomu innemu.</p>
+
+<h3>Gdzie są przechowywane</h3>
+<p>Zapis postępu leży w bazie Cloud Firestore w centrum danych Google w Unii Europejskiej.
+Konto logowania (Firebase Authentication) Google może przetwarzać także poza Europejskim Obszarem
+Gospodarczym, w tym w USA, na podstawie standardowych klauzul umownych UE i ram ochrony danych
+UE–USA. Szczegóły: <a href="https://firebase.google.com/support/privacy" rel="noopener">Firebase
+i prywatność</a>, <a href="https://policies.google.com/privacy" rel="noopener">Polityka
+prywatności Google</a>.</p>
+
+<h3>Podstawa prawna i czas przechowywania</h3>
+<p>Dane logowania przetwarzamy, bo sam o to prosisz, włączając zapis w chmurze (art. 6 ust. 1
+lit. b RODO: wykonanie usługi). Przechowujemy je, dopóki nie usuniesz konta. Usunięcie jest
+natychmiastowe; Google może jeszcze przez pewien czas trzymać dane w kopiach zapasowych swoich
+systemów, zgodnie z zasadami usuwania danych Google Cloud.</p>
+
+<h2>4. Usunięcie konta i danych</h2>
+<ul>
+<li>W grze: <i>Opcje → Konto → Usuń konto i dane</i>, potem potwierdzenie.</li>
+<li>Na stronie: <a href="usun-konto.html">rev-garage.pages.dev/usun-konto.html</a>
+	(instrukcja i usunięcie po zalogowaniu przez Google, bez instalowania gry).</li>
+<li>Usunięcie kasuje konto logowania i zapis w chmurze. Postęp na urządzeniu zostaje
+	jako zapis gościa (usuniesz go <i>Opcje → Reset postępu</i>).</li>
+</ul>
+
+<h2>5. Wersja w przeglądarce</h2>
+<p>Strona z grą jest na serwerach Cloudflare Pages; jak każdy serwer WWW zapisują one techniczne
+dane połączenia (np. adres IP). Biblioteka logowania Firebase wczytuje się z serwerów Google
+(www.gstatic.com). Gra nie używa plików cookie do śledzenia ani narzędzi analitycznych.</p>
+
+<h2>6. Reklamy</h2>
+<p>Obecna wersja nie wyświetla prawdziwych reklam (przycisk „Podwój nagrodę” pokazuje planszę
+zastępczą) i nie zbiera danych do reklam. Jeśli reklamy się pojawią, ta polityka zostanie
+uzupełniona przed wydaniem takiej wersji.</p>
+
+<h2>7. Twoje prawa</h2>
+<p>Masz prawo do dostępu do swoich danych, ich sprostowania, usunięcia, ograniczenia przetwarzania
+i przeniesienia oraz do sprzeciwu. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych
+Osobowych (uodo.gov.pl). Napisz do nas na adres z rozdziału 1.</p>
+
+<h2>8. Dzieci</h2>
+<p>Do gry nie trzeba konta. Logowanie przez Google podlega zasadom Google dotyczącym wieku
+i kont dzieci (np. Family Link).</p>
+
+<h2>9. Zmiany</h2>
+<p>O zmianach tej polityki informujemy na tej stronie, z nową datą obowiązywania.</p>
+</main>
+</body>
+</html>

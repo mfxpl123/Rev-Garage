@@ -93,6 +93,8 @@ publicznego miejsca. Repozytorium jest przez to prywatne. Zasady: „Kupione gra
 - Preset eksportu Android (landscape, min SDK 24).
 - (Dodane później na prośbę użytkownika) preset eksportu iOS do testów na własnym iPhonie:
   sekcja „Eksport iOS na własnego iPhone'a”.
+- (Dodane później na prośbę użytkownika) autoload CloudSave: dobrowolne logowanie (Google)
+  i zapis postępu w chmurze (Firebase): sekcja „Logowanie i zapis w chmurze”.
 - README.md po polsku: jak zbudować i zainstalować APK na telefonie.
 
 ## Etapy
@@ -1004,6 +1006,143 @@ Kroki dla użytkownika:
   - eksport Web bez zmian (ikony iOS nie trafiają do `index.pck`); testy 374 OK;
   - budowania i instalacji w Xcode nie da się sprawdzić bez Maca: robi to użytkownik.
 
+### Logowanie i zapis w chmurze (`<hash>`)
+
+Zgłoszenie: opcjonalne logowanie i zapis w chmurze przez Firebase (Authentication + Firestore).
+Gra działa bez konta (gość, zapis lokalny jak dotąd). Na start tylko Google, z miejscem na
+Facebook i Apple bez przerabiania zapisu. Ma działać w wersji Web, a później na Androidzie i iOS.
+Do tego: „Wyloguj”, „Usuń konto i dane”, strona z instrukcją usunięcia konta (wymóg Google Play)
+i polityka prywatności. Zrzuty z Godota: `docs/zrzut_opcje_konto.png`, `zrzut_konto_gosc.png`,
+`zrzut_konto_zalogowany.png`, `zrzut_konto_usun.png`, `zrzut_konto_wybor.png`,
+`zrzut_konto_propozycja.png` (i `_iphone`); `zrzut_opcje*.png` przegenerowane. Z przeglądarki:
+`docs/zrzut_web_konto_iphone.png` (WebKit, emulacja iPhone'a 15, po zalogowaniu na emulatorze),
+`docs/zrzut_strona_usun_konto.png`. Kroki w konsoli Firebase i test na iPhonie: README,
+„Logowanie i zapis w chmurze (Firebase)”.
+
+- **Architektura** (wspólny rdzeń, osobno tylko wybór konta):
+  - `scripts/autoload/cloud_save.gd` (autoload **CloudSave**, po PixelScaler) rozmawia z Firebase
+    przez REST (`HTTPRequest`): odświeżanie tokenu `securetoken.googleapis.com/v1/token`,
+    `identitytoolkit.googleapis.com/v1/accounts:signInWithIdp` / `accounts:delete` /
+    `accounts:lookup`, Firestore `…/documents/saves/{uid}` (GET, DELETE) i zapis przez
+    `…/documents:commit`. Ten sam kod będzie działał na Androidzie i iOS.
+  - Wybór konta: w wersji Web Firebase JS SDK 13.5.0 z `www.gstatic.com` w `web/shell.html`
+    (most `window.rgAuth`, niżej); na Androidzie i iOS później wtyczka z systemowym logowaniem,
+    która poda token do `CloudSave.sign_in_with_idp("id_token=…&providerId=google.com")`.
+    Poza przeglądarką bez wtyczki `providers()` jest puste, a okno konta mówi, że logowanie będzie
+    w aplikacji później.
+  - Dostawcy: `CloudSave.PROVIDERS` (`google` → `google.com`, „Google”); nowy dostawca to wpis tu,
+    w `providerFor()` w `web/shell.html` i przycisk (`CloudLoginButton.provider`). Zapis jest
+    przypisany do uid konta Firebase, nie do dostawcy.
+  - `scripts/cloud/cloud_sync.gd` (klasa `CloudSync`, statyczna, bez autoloadów poza `CarDB`, więc
+    testy używają jej wprost): odcisk zapisu (`canonical`, `payload_hash` = SHA-256 kanonicznego
+    JSON-u), `decide`, `summary` / `summary_lines`, `to_document` / `from_document`, `commit_body` /
+    `commit_update_time`, `parse_config` / `config_ready`, `jwt_claims`, `error_code`,
+    `is_session_dead`, `format_time`.
+  - Konfiguracja: `config/firebase.json` (apiKey, authDomain, projectId, appId; pusty = logowanie
+    wyłączone, okno konta mówi „nie jest jeszcze skonfigurowane”). To dane publiczne (są w każdej
+    grze); dostęp pilnują reguły i lista domen. Pole `emulator` (`{"auth", "firestore"}`, adresy)
+    tylko do testów lokalnych; workflow go nie przepuszcza na `main`.
+- **Zapis w chmurze:** jeden dokument `saves/{uid}` z polami `CloudSync.DOC_FIELDS`: `data` (tekst
+  JSON postępu = `GameState.cloud_payload()`, czyli `GameState.data` bez `settings`), `hash`,
+  `save_version`, `game_version`, `platform`; czas zapisu to `updateTime` z Firestore.
+  - **Warunek wersji:** zapis przez `documents:commit` z `currentDocument` = `{"updateTime": ostatnio
+    widziana}` albo `{"exists": false}`. Emulator Firestore pomija warunek podany w adresie
+    (`?currentDocument.updateTime=`; zawsze „required base version (0)”), dlatego warunek jest
+    w treści zapytania. Odrzucenie (400 FAILED_PRECONDITION, 409, 404) → porównanie z chmurą;
+    po `MAX_CONFLICTS` = 3 odrzuceniach z rzędu przerwa `RETRY_DELAY` (30 s) zamiast pętli zapytań.
+  - **Decyzja** `CloudSync.decide(lokalny, chmura, zsynchronizowany, lokalny_świeży, chmura_świeża)`:
+    brak w chmurze → wyślij; równe → nic; lokalny = ostatnio zsynchronizowany → pobierz; chmura =
+    ostatnio zsynchronizowany → wyślij; świeża gra na urządzeniu → pobierz; świeża w chmurze → wyślij;
+    inaczej okno wyboru (`SaveChoiceDialog`).
+  - **Kiedy:** sygnał `GameState.saved` (każdy zapis gry; zmiana samych ustawień nie wysyła, bo odcisk
+    się nie zmienia) → wysłanie po `upload_delay` (2 s); pauza, wyjście z gry i utrata fokusu →
+    od razu; w przeglądarce przy chowaniu karty strona wysyła przygotowany zapis sama (`fetch` z
+    `keepalive`, `rgAuth.setPending`), a gra po powrocie przyjmuje wynik (`flushed`). Po powrocie
+    do gry po ponad `RECHECK_AFTER` (60 s) gra sprawdza chmurę. Bez sieci: stan OFFLINE i ponowienie.
+  - **Pobranie:** `GameState.adopt_payload()` (ustawienia z urządzenia zostają; `_adopt` = to samo
+    scalanie, migracja i poprawki co przy wczytaniu pliku) i sygnał `progress_replaced` (opcje,
+    waluty). Kopie: `user://save.before_cloud.json` (postęp z urządzenia przed pobraniem, gdy nie był
+    świeży), `user://save.cloud_backup.json` (zapis z chmury zastąpiony wyborem „na tym urządzeniu”).
+  - Sesja na urządzeniu: `user://cloud.json` (uid, e-mail, nazwa, dostawca, refresh token, odcisk
+    i czas ostatniej synchronizacji, `offer_shown`). Token ID tylko w pamięci.
+- **Usunięcie konta:** potwierdzenie → jeśli logowanie (`auth_time` z tokenu) starsze niż
+  `REAUTH_AGE` (240 s; Firebase wymaga < 5 min), stan REAUTH i ponowne logowanie tym samym kontem
+  (inne konto: komunikat) → DELETE dokumentu → `accounts:delete` → gość, postęp na urządzeniu
+  zostaje. Konto usunięte gdzie indziej (strona, inny telefon): przy odświeżeniu tokenu sesja się
+  kończy, a gra, póki stary token ID jest ważny, sprawdza `accounts:lookup` i przy USER_NOT_FOUND
+  usuwa dokument, który mogła w międzyczasie odtworzyć (`_cleanup_if_deleted`; odświeżenie zgłasza
+  to różnie: USER_NOT_FOUND na serwerze, INVALID_REFRESH_TOKEN w emulatorze).
+- **Reguły** `firebase/firestore.rules` (wkleja je użytkownik w konsoli): `saves/{uid}` czyta
+  i usuwa tylko właściciel (`request.auth.uid == uid`); zapis tylko właściciel i tylko pola z
+  `DOC_FIELDS` (`data` tekst 1–199 999 znaków, `hash` 64 znaki, `save_version` liczba całkowita,
+  `game_version` / `platform` do 32 znaków); wszystko inne zamknięte (także lista `saves`).
+  `firebase/firebase.json`: emulatory auth 9099, firestore 8080; `firebase/` ma `.gdignore`
+  i jest w `exclude_filter` obu presetów.
+- **Wersja Web** (`web/shell.html`, `window.rgAuth`):
+  - `init(konfiguracja)` (gra woła tylko przy uzupełnionej konfiguracji) wczytuje SDK
+    (`import()` z gstatic), `initializeAuth` z `inMemoryPersistence` i `browserPopupRedirectResolver`,
+    język `pl`, emulator z konfiguracji;
+  - okno Google (`signInWithPopup`) musi się otworzyć w obsłudze dotknięcia, inaczej Safari je
+    blokuje, a Godot obsługuje dotyk dopiero w następnej klatce. Dlatego `CloudLoginButton`
+    (`scripts/ui/cloud_login_button.gd`) co klatkę podaje stronie swój prostokąt w pikselach canvasu
+    (`rgAuth.setZone`, `CloudSave.web_set_zone`), a strona na `touchend` / `mouseup` (faza capture)
+    w tym prostokącie od razu woła `signInWithPopup`. Naciśnięcie w Godocie to tylko zapas
+    (`signIn` zwraca wtedy `busy`);
+  - po zalogowaniu strona oddaje tokeny grze (`{type: 'signin', …}`) i wylogowuje SDK; dalej sesję
+    prowadzi gra przez REST (jak na telefonie);
+  - `setPending` / `flush` (keepalive, wyżej), zdarzenia `ready`, `signin`, `tap`, `flushed`, `page`.
+- **Interfejs:**
+  - Opcje: wiersz „Konto” z przyciskiem ZALOGUJ SIĘ / ZALOGOWANO (zielony) → `AccountDialog`
+    (`scripts/ui/account_dialog.gd`, `AccountDialog.open(rodzic, "account" | "offer")`): stan konta,
+    ZALOGUJ PRZEZ GOOGLE, WYLOGUJ (potwierdzenie), USUŃ KONTO I DANE (czerwony, potwierdzenie),
+    PRYWATNOŚĆ (gość), ZAMKNIJ; przy ponownym logowaniu do usunięcia ZALOGUJ / ANULUJ.
+    Reset postępu u zalogowanego gracza mówi „(także w chmurze)”.
+  - Propozycja po pierwszej wygranej: `ResultScreen._offer_cloud()` po `cloud_offer_delay` (1,4 s),
+    gdy `CloudSave.should_offer()` (dostępne, gość, nigdy nie pokazana i nigdy nie zalogowany);
+    tytuł „ZAPISZ POSTĘP W CHMURZE”, przyciski ZALOGUJ PRZEZ GOOGLE i NIE TERAZ. Po zalogowaniu
+    się zamyka.
+  - Wybór postępu: `SaveChoiceDialog` (`scripts/ui/save_choice_dialog.gd`) w nakładce CloudSave
+    (warstwa 90): „KTÓRY POSTĘP ZOSTAWIĆ?”, kolumny NA TYM URZĄDZENIU / W CHMURZE (czas zapisu,
+    gotówka, wyścigi i wygrane, auta z rekordami), ZOSTAW TEN pod każdą, WYLOGUJ (NIC NIE ZMIENIAJ).
+  - Komunikaty CloudSave (`toast`) na górze ekranu, na pasku walut (na dole zasłaniały ZAMKNIJ).
+  - Okna mają warianty dla telefonu (`_fit`: tytuł 24/12, przyciski 24/12, bez dopisku stanu)
+    i układają przyciski w rzędy. Czcionka Rev Pixel ma od tej zmiany znak „@” (e-mail).
+- **Strony** (publikowane obok gry; przed publikacją dochodzą po kontroli „tylko `index.*`”):
+  `web/prywatnosc.html` (polityka prywatności: gość bez danych, jakie dane zbiera logowanie, zapis
+  w chmurze, Firestore w UE, Firebase Authentication także poza EOG, brak reklam i analityki, prawa
+  z RODO, usunięcie konta) i `web/usun-konto.html` (trzy sposoby: w grze, na stronie po zalogowaniu
+  przez Google, wiadomość do dewelopera; co jest usuwane i co zostaje). Strona usuwania czyta
+  `firebase-config.json` (CI robi go z `config/firebase.json` przez `tools/check_firebase_config.py`).
+- **CI** (`.github/workflows/web.yml`): kontrola `config/firebase.json` (JSON, znane pola, żadnych
+  kluczy prywatnych: `private_key`, `client_email`…, bez `emulator` na `main`), testy na emulatorze
+  (`tools/cloud_emulator_test.sh`), strony i `firebase-config.json` w `build/web` (GitHub Pages)
+  i `build/cloudflare`.
+- **Testy:**
+  - `tests/test_core.gd` (`_test_cloud_sync`, `_test_cloud`, `_test_cloud_ui`; razem 491 OK)
+    na atrapie `FakeFirebase` (tokeny, Firestore z warunkiem wersji i tylko własnym dokumentem,
+    `reject_commits`, brak sieci);
+  - `tools/cloud_emulator_test.sh` uruchamia emulatory (`npx firebase-tools@15 emulators:exec`,
+    projekt `demo-rev-garage`) i `tools/cloud_emulator_test.gd` (45 OK): prawdziwe zapytania gry,
+    odświeżenie tokenu, reguły (cudzy dokument, lista, złe pola, za duże dane, inne kolekcje),
+    drugi telefon, konflikt z warunkiem wersji, wybór, konto usunięte gdzie indziej, usunięcie konta;
+  - `--web`: eksport Web z konfiguracją emulatora (prawdziwy `config/firebase.json` wraca po teście)
+    i `tools/web_cloud_test.js` (22 OK; Chromium i WebKit z emulacją iPhone'a 15): dotknięcie
+    przycisku otwiera okno logowania, wybór konta w oknie emulatora, pobranie zapisu z chmury,
+    zapis przez `keepalive` przy chowaniu karty, strona `usun-konto.html`. Hak `?rgtest` podaje
+    `cloud` (stan, e-mail, uid, błąd, gotówka). W tej sesji `www.gstatic.com` i `apis.google.com`
+    są zablokowane: `FIREBASE_SDK_DIR` (pliki z paczki npm `firebase@13.5.0`) i `GAPI_STUB=1`
+    (atrapa `gapi.iframes` na `postMessage`, opis w skrypcie).
+- **Sprawdzone:** zrzuty `tools/screenshots.gd options,cloud` bez uwag przy 16:9, 4:3, iPhonie 15,
+  iPhonie SE, Androidzie 20:9 i iPadzie; testy wyżej. Prawdziwego projektu Firebase i logowania
+  Google w Safari nie da się sprawdzić z tej sesji: robi to użytkownik (README).
+
+**Do decyzji użytkownika:**
+- Adres e-mail do kontaktu w polityce prywatności i na stronie usuwania konta: teraz „adres podany
+  w karcie gry w Google Play i App Store”; przed wydaniem trzeba go wpisać (Google Play wymaga
+  kontaktu). Strona usuwania obiecuje usunięcie na prośbę e-mailem w ciągu 30 dni.
+- Android i iOS: wtyczki logowania (Google, potem Apple — App Store wymaga „Sign in with Apple”,
+  gdy aplikacja ma logowanie Google — i Facebook) przy eksporcie na te platformy.
+
 ---
 
 ## Ustalenia techniczne
@@ -1014,7 +1153,10 @@ Kroki dla użytkownika:
 python3 tools/generate_sprites.py             # grafiki, czcionka, podglądy w docs/ (pip install pillow fonttools)
 godot --headless --path . --import            # import po zmianie zasobów
 godot --headless --path . --quit              # sprawdzenie startu, musi być bez błędów
-godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 374 OK)
+godot --headless --path . -s tests/test_core.gd   # testy logiki (obecnie 491 OK)
+tools/cloud_emulator_test.sh                  # logowanie i zapis na emulatorach Firebase (Java, Node; 45 OK)
+tools/cloud_emulator_test.sh --web            # + test w przeglądarkach (Playwright; 22 OK)
+python3 tools/check_firebase_config.py config/firebase.json   # kontrola konfiguracji Firebase (jak w CI)
 godot --headless --path . -s tools/balance_sim.gd -- --quick      # balans: ceny i kariery wszystkich aut (ok. 20 min)
 godot --headless --path . -s tools/balance_sim.gd -- --quick --sell   # to samo, gracz sprzedaje stare auto
 godot --headless --path . -s tools/balance_sim.gd                 # pełny raport: + rywale i szanse wygranej
@@ -1086,7 +1228,9 @@ godot --headless --path . --export-release "iOS" build/ios/RevGarage.ipa   # pro
   `fit_optional`), a przy 480x270 i więcej wraca do układu ze sceny. Sceny projektuj dla 480x270;
   nowy ekran musi przejść audyt także w 360x190 (test `_test_compact_layouts`). Najpierw dopasuj
   treść, potem `place` paneli; etykiety z zawijaniem mierz po `wrap_width`; usuwane dzieci
-  `remove_child` przed `queue_free`.
+  `remove_child` przed `queue_free`. Po zmianie `theme_type_variation` (np. czcionka 24 → 12)
+  w tej samej klatce, w której mierzysz, wołaj `CompactLayout.restyle(węzeł)`: Label i Button
+  trzymają do końca klatki stare minimum (opcje po zalogowaniu wychodziły poza ekran).
 - **Powiększenie sceny** (tylko wyścig, `PixelScaler.set_zoom_wanted(true)` w `_ready`, `false`
   w `_exit_tree`): `PixelScaler.zoom` i węzeł `Stage` w scenie; zasady i przykłady w „Wyścig pod
   telefon”. Ekran z powiększeniem liczy układ w px sceny (rozmiar = ⌈widok / zoom⌉), a przyciski
@@ -1103,8 +1247,9 @@ godot --headless --path . --export-release "iOS" build/ios/RevGarage.ipa   # pro
     (`bleed`; metadana `bleed_bottom = false` zostawia dół w bezpiecznym obszarze, np. tor nad deską).
   - Pasek górny (`TopBar`), górny pas HUD i deska same rozciągają tło pod wcięcia; ich przyciski
     i pedały zostają w bezpiecznym obszarze. Obszary dotyku pedałów przy krawędzi sięgają krawędzi ekranu.
-  - Nakładki na cały ekran (pauza, `ConfirmDialog`, `ResultScreen`) są `top_level` i mają panel
-    na środku (`CenterContainer`); nowe okna dialogowe rób tak samo.
+  - Nakładki na cały ekran (pauza, `ConfirmDialog`, `ResultScreen`, `AccountDialog`,
+    `SaveChoiceDialog`) są `top_level` i mają panel na środku (`CenterContainer`); nowe okna
+    dialogowe rób tak samo.
   - Na komputerze `--safe-area=lewo,góra,prawo,dół` (px okna) udaje wcięcia telefonu.
 - **`PixelScaler` reaguje na `size_changed` z opóźnieniem** (`CONNECT_DEFERRED`). Godot emituje
   ten sygnał w trakcie przeliczania skalowania okna; zmiana `content_scale_size` w tym momencie
@@ -1155,7 +1300,9 @@ godot --headless --path . --export-release "iOS" build/ios/RevGarage.ipa   # pro
   - Wszystkie dane gracza są w `GameState.data`.
   - Gałęzie: `currencies`, `garage` (owned, current, paint, upgrades, dyno),
     `progress` (races, wins, rival_level, best_times), `settings`.
-  - Po zmianie wołaj `GameState.request_save()`.
+  - Po zmianie wołaj `GameState.request_save()`. Każdy zapis emituje `GameState.saved` (zapis
+    w chmurze, CloudSave); podmiana całego postępu (`adopt_payload`, pobranie z chmury) emituje
+    `progress_replaced` i `garage_changed`. Do chmury trafia `GameState.cloud_payload()` (bez `settings`).
   - Nowe pola dodawaj w `default_data()`; stare zapisy uzupełnią się same.
   - Zmiana id albo struktury: podbij `SAVE_VERSION` i dopisz przeniesienie w `_migrate()`.
     Stałe starych wersji (np. `V2_CAR_PRICES`) są zamrożone w `game_state.gd`: nie zmieniaj ich
@@ -1249,7 +1396,9 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   filtrem Nearest (960x540).
 - Wszystkie zrzuty z `docs/` robi `tools/screenshots.gd` (osobny plik zapisu, prawdziwy postęp
   nietknięty): `... -s tools/screenshots.gd -- docs <tryby> [sufiks]`, tryby po przecinku albo `all`:
-  `menu migration dealer garage shop dyno race help hints cold pause loss options` (`help`: okno
+  `menu migration dealer garage shop dyno race help hints cold pause loss options cloud` (`cloud`:
+  okno konta gościa i zalogowanego, potwierdzenie usunięcia, wybór postępu, propozycja po wygranej,
+  na osobnym pliku sesji i bez sieci; `help`: okno
   instrukcji przed pierwszym wyścigiem; `hints`: podpowiedzi krok po kroku `zrzut_podpowiedz_1…4`
   i `_goraco`, z obwódkami w najjaśniejszej chwili; `cold`: podjazd na zimnych oponach). Sufiks (np. `_4x3`) trafia
   do nazw plików. Przy każdym zrzucie skrypt sprawdza układ i wypisuje `UKŁAD:` dla elementów
@@ -1301,6 +1450,9 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
   `PartsDB`, `RivalTable`), nie mogą używać nazw autoloadów. Po dodaniu nowej klasy z `class_name`
   uruchom `--import`, żeby trafiła do globalnej listy klas. Deska dostaje jednostki od `race.gd` (`set_units`).
   Do węzłów korzystających z autoloadów (np. `ResultScreen`) testy sięgają bez typu (`Node`).
+  CloudSave testy biorą z `root.get_node("CloudSave")` i podmieniają: `meta_path` (osobny plik sesji),
+  `provider_override`, `transport` (atrapa sieci z `request()` i `sign_in()`), `upload_delay`,
+  `retry_delay`, `load_config(tekst)`.
   Dotyczy to też `ConfirmDialog` (używa `AudioManager`): testy rozpoznają okno po ścieżce skryptu
   (`_open_dialog()` w `tests/test_core.gd`). Klasy statyczne używające autoloadów
   (`CompactLayout`, `LayoutAudit`) testy ładują przez `load("res://…")` i wołają bez typu.
@@ -1310,5 +1462,6 @@ Wszystkie sposoby działają naraz (`scripts/race/race_input.gd`):
 - Repozytorium: https://github.com/mfxpl123/Rev-Garage (gałąź `main`); po przenosinach
   hostingu prywatne.
 - Commity piszemy po polsku, jeden commit na etap lub poprawkę.
-- Każdy push uruchamia build Web i testy; push na `main` publikuje grę na Cloudflare Pages
+- Każdy push uruchamia build Web, testy logiki i testy chmury na emulatorze Firebase; push na `main`
+  publikuje grę ze stronami `prywatnosc.html` i `usun-konto.html` na Cloudflare Pages
   (na czas przenosin także na GitHub Pages).

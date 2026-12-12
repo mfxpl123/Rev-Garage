@@ -141,6 +141,8 @@ func _run() -> void:
 	await _test_race_hints(gs)
 	await _test_race_flow(gs)
 	await _test_compact_layouts(gs)
+	_test_cloud_sync()
+	await _test_cloud(gs)
 
 	# Sprzątanie.
 	_remove_test_files()
@@ -1225,3 +1227,549 @@ func _test_records(gs: Node) -> void:
 	_check(old_save["progress"].has("best_times") and old_save["progress"]["races"] == 3,
 		"stary zapis dostaje pole rekordów")
 	_check(gs.rival_level() == 1, "poziom rywala w nowym zapisie")
+
+
+# --- Logowanie i zapis w chmurze ----------------------------------------------
+
+const TEST_CLOUD_META := "user://test_cloud.json"
+const TEST_FIREBASE := '{"apiKey": "klucz", "authDomain": "rev-test.firebaseapp.com", "projectId": "rev-test", "appId": "1:2:web:3"}'
+
+
+## Logika bez sieci: odcisk zapisu, decyzja, podsumowanie, dokument Firestore, konfiguracja.
+func _test_cloud_sync() -> void:
+	var gs_default := {"version": 3, "currencies": {"cash": 1500, "diamonds": 10, "crates": 1},
+		"garage": {"owned": ["hayate_epr"], "current": "hayate_epr", "paint": {"hayate_epr": "czerwony"},
+			"upgrades": {}, "dyno": {}},
+		"progress": {"races": 0, "wins": 0, "rival_level": 1, "best_times": {}}}
+	var h := CloudSync.payload_hash(gs_default)
+	var round_trip: Dictionary = JSON.parse_string(JSON.stringify(gs_default, "\t"))
+	_check(CloudSync.payload_hash(round_trip) == h, "chmura: odcisk taki sam po zapisie do JSON")
+	var reordered := {"progress": gs_default["progress"], "garage": gs_default["garage"],
+		"currencies": gs_default["currencies"], "version": 3.0}
+	_check(CloudSync.payload_hash(reordered) == h, "chmura: odcisk nie zależy od kolejności kluczy i int/float")
+	var other := gs_default.duplicate(true)
+	other["currencies"]["cash"] = 1501
+	_check(CloudSync.payload_hash(other) != h, "chmura: inna gotówka, inny odcisk")
+	_check(CloudSync.is_fresh(gs_default), "chmura: nowa gra to świeży zapis")
+	other["progress"]["races"] = 1
+	_check(not CloudSync.is_fresh(other), "chmura: po wyścigu zapis nie jest świeży")
+
+	# decide(lokalny, chmura, zsynchronizowany, lokalny świeży, chmura świeża)
+	_check(CloudSync.decide("a", "", "", false, false) == CloudSync.UPLOAD, "decyzja: brak zapisu w chmurze → wyślij")
+	_check(CloudSync.decide("a", "a", "", false, false) == CloudSync.SAME, "decyzja: te same → nic")
+	_check(CloudSync.decide("a", "b", "a", false, false) == CloudSync.DOWNLOAD,
+		"decyzja: tu bez zmian, chmura nowsza → pobierz")
+	_check(CloudSync.decide("a", "b", "b", false, false) == CloudSync.UPLOAD,
+		"decyzja: chmura bez zmian, tu nowy postęp → wyślij")
+	_check(CloudSync.decide("a", "b", "", true, false) == CloudSync.DOWNLOAD,
+		"decyzja: nowe urządzenie ze świeżą grą → pobierz")
+	_check(CloudSync.decide("a", "b", "", false, true) == CloudSync.UPLOAD,
+		"decyzja: w chmurze świeża gra → wyślij")
+	_check(CloudSync.decide("a", "b", "", false, false) == CloudSync.ASK, "decyzja: dwa różne postępy → pytaj")
+	_check(CloudSync.decide("a", "b", "c", false, false) == CloudSync.ASK,
+		"decyzja: oba zmienione od synchronizacji → pytaj")
+
+	var sum := CloudSync.summary({"currencies": {"cash": 1234567.0},
+		"garage": {"owned": ["kessler_k140", "hayate_epr"]},
+		"progress": {"races": 40.0, "wins": 22.0, "best_times": {"hayate_epr": 12.9014}}})
+	var lines := CloudSync.summary_lines(sum)
+	_check(lines[0] == "Gotówka: 1 234 567" and lines[1] == "Wyścigi: 40, wygrane: 22",
+		"podsumowanie: gotówka i wyścigi (%s)" % [lines])
+	_check(lines.size() == 4 and lines[2] == "%s: 12,901 s" % CarDB.display_name("hayate_epr")
+		and lines[3] == "%s: bez czasu" % CarDB.display_name("kessler_k140"),
+		"podsumowanie: auta w kolejności salonu z rekordami (%s)" % [lines])
+	_check(CloudSync.group_digits(1000) == "1 000" and CloudSync.group_digits(999) == "999",
+		"podsumowanie: odstępy w kwotach")
+
+	var doc := CloudSync.to_document(gs_default, "0.1.0", "Web")
+	_check(doc["fields"].keys() == Array(CloudSync.DOC_FIELDS), "dokument: tylko pola z reguł Firestore")
+	doc["updateTime"] = "2026-12-12T13:03:05.123456Z"
+	var back := CloudSync.from_document(JSON.parse_string(JSON.stringify(doc)))
+	_check(back["hash"] == h and back["payload"] is Dictionary and back["update_time"] == doc["updateTime"]
+		and back["platform"] == "Web", "dokument: obieg zapis → Firestore → zapis")
+	var first := CloudSync.commit_body("rev-test", "u9", doc, "")
+	var w: Dictionary = first["writes"][0]
+	_check(w["update"]["name"] == "projects/rev-test/databases/(default)/documents/saves/u9"
+		and w["update"]["fields"] == doc["fields"] and w["currentDocument"] == {"exists": false},
+		"zapis (commit): pierwszy tylko, gdy dokumentu nie ma")
+	_check(CloudSync.commit_body("rev-test", "u9", doc, "2026-12-12T13:03:05.123456Z")["writes"][0]["currentDocument"]
+		== {"updateTime": "2026-12-12T13:03:05.123456Z"}, "zapis (commit): kolejny tylko na ostatnio widzianą wersję")
+	_check(CloudSync.commit_update_time({"writeResults": [{"updateTime": "A"}], "commitTime": "B"}) == "A"
+		and CloudSync.commit_update_time({"commitTime": "B"}) == "B" and CloudSync.commit_update_time(null) == "",
+		"zapis (commit): czas nowej wersji z odpowiedzi")
+	_check(CloudSync.from_document({"fields": {"data": {"stringValue": "{zepsute"}}})["hash"] == "",
+		"dokument: uszkodzona treść = brak zapisu")
+	_check(CloudSync.format_time("2026-12-12T13:03:05.123456Z", 60) == "12.12.2026, 14:03",
+		"czas zapisu w strefie urządzenia")
+
+	var cfg := CloudSync.parse_config(TEST_FIREBASE)
+	_check(CloudSync.config_ready(cfg) and cfg["projectId"] == "rev-test", "konfiguracja z JSON")
+	var repo_cfg := CloudSync.parse_config(FileAccess.get_file_as_string("res://config/firebase.json"))
+	_check(repo_cfg.is_empty() or CloudSync.config_ready(repo_cfg),
+		"config/firebase.json: pusty (logowanie wyłączone) albo kompletny")
+	var snippet := 'const firebaseConfig = {\n  apiKey: "AIza-x",\n  authDomain: "gra.firebaseapp.com",\n' \
+		+ '  projectId: "gra-123",\n  storageBucket: "gra.appspot.com",\n  appId: "1:2:web:3"\n};'
+	var cfg2 := CloudSync.parse_config(snippet)
+	_check(CloudSync.config_ready(cfg2) and cfg2["apiKey"] == "AIza-x" and not cfg2.has("storageBucket"),
+		"konfiguracja wklejona z konsoli Firebase (JS)")
+	_check(CloudSync.parse_config('{"apiKey": "", "authDomain": "", "projectId": "", "appId": ""}').is_empty(),
+		"pusta konfiguracja = logowanie wyłączone")
+	var claims := CloudSync.jwt_claims(FakeFirebase.token("uid-1", 1700000000))
+	_check(claims.get("user_id") == "uid-1" and int(claims.get("auth_time", 0)) == 1700000000, "token: odczyt danych")
+	_check(CloudSync.error_code('{"error": {"code": 400, "message": "CREDENTIAL_TOO_OLD_LOGIN_AGAIN"}}')
+		== "CREDENTIAL_TOO_OLD_LOGIN_AGAIN", "kod błędu Identity Toolkit")
+	_check(CloudSync.error_code('{"error": {"code": 400, "message": "precondition failed", "status": "FAILED_PRECONDITION"}}')
+		== "FAILED_PRECONDITION", "kod błędu Firestore")
+	_check(CloudSync.is_session_dead("TOKEN_EXPIRED") and not CloudSync.is_session_dead(""), "sesja do ponownego logowania")
+
+
+## Czeka, aż CloudSave osiągnie jeden ze stanów (najwyżej ok. 3 s).
+func _wait_cloud(cs: Node, wanted: Array, what: String) -> void:
+	var t := Time.get_ticks_msec()
+	while not (int(cs.status) in wanted and not cs._busy) and Time.get_ticks_msec() - t < 3000:
+		await process_frame
+	_check(int(cs.status) in wanted and not cs._busy, "%s (stan %s)" % [what, cs.Status.keys()[cs.status]])
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+## Audyt układu bez komunikatów nakładki CloudSave (dymek leży względem całego okna testów).
+func _cloud_audit(cs: Node, area: Vector2) -> PackedStringArray:
+	cs._toast_panel.visible = false
+	var audit: GDScript = load("res://scripts/ui/layout_audit.gd")
+	return audit.issues(root, Rect2(Vector2.ZERO, area))
+
+
+func _cloud_doc_payload(fb: FakeFirebase, uid: String) -> Variant:
+	if not fb.docs.has(uid):
+		return null
+	return JSON.parse_string(fb.docs[uid]["fields"]["data"]["stringValue"])
+
+
+func _choice_dialog(cs: Node) -> Node:
+	for c in cs.overlay().get_children():
+		if c.has_method("is_save_choice") and not c._closing:
+			return c
+	return null
+
+
+func _test_cloud(gs: Node) -> void:
+	var cs: Node = root.get_node("CloudSave")
+	var S: Dictionary = cs.Status
+	var real_meta: String = cs.meta_path
+	var fb := FakeFirebase.new()
+	cs.meta_path = TEST_CLOUD_META
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_CLOUD_META))
+	cs.provider_override = ["google"]
+	cs.transport = fb
+	cs.upload_delay = 0.05
+	cs.retry_delay = 0.2
+	cs.load_config(TEST_FIREBASE)
+	cs.reload_meta()
+	_check(cs.status == S.GUEST and cs.is_available() and cs.should_offer(), "chmura: gość, logowanie dostępne")
+
+	# Urządzenie A: gra z postępem, pierwsze logowanie → wysłanie do chmury.
+	gs.data = gs.default_data()
+	gs.data["currencies"]["cash"] = 5000
+	gs.data["progress"]["races"] = 5
+	gs.data["progress"]["wins"] = 3
+	gs.save_game()
+	fb.next_uid = "u1"
+	cs.sign_in("google")
+	await _wait_cloud(cs, [S.SYNCED], "logowanie → zapis w chmurze")
+	var cloud: Variant = _cloud_doc_payload(fb, "u1")
+	_check(cloud is Dictionary and CloudSync.payload_hash(cloud) == CloudSync.payload_hash(gs.cloud_payload()),
+		"w chmurze ten sam postęp co na urządzeniu")
+	_check(cloud is Dictionary and not cloud.has("settings"), "ustawienia nie trafiają do chmury")
+	_check(cs.is_signed_in() and cs.account_email() == "u1@example.com" and cs.account_provider_name() == "Google",
+		"zalogowany: e-mail i dostawca")
+	_check(not cs.should_offer(), "po zalogowaniu bez propozycji po wygranej")
+	var stored_keys: Array = fb.docs["u1"]["fields"].keys()
+	stored_keys.sort()
+	var allowed: Array = CloudSync.DOC_FIELDS.duplicate()
+	allowed.sort()
+	_check(stored_keys == allowed, "dokument ma tylko dozwolone pola (%s)" % [stored_keys])
+
+	# Zapis po wyścigu / zakupie wysyła się sam.
+	var eco: Node = root.get_node("Economy")
+	eco.add(&"cash", 700)
+	await process_frame
+	_check(cs.status == S.PENDING, "nowy postęp czeka na wysłanie")
+	await _wait_cloud(cs, [S.SYNCED], "wysłanie po zmianie gotówki")
+	cloud = _cloud_doc_payload(fb, "u1")
+	_check(cloud is Dictionary and int(cloud["currencies"]["cash"]) == 5700, "chmura ma nową gotówkę")
+	var patches := fb.count("COMMIT")
+	gs.set_setting("units", "mph")
+	await _frames(10)
+	await _wait_cloud(cs, [S.SYNCED], "zmiana ustawień")
+	_check(fb.count("COMMIT") == patches, "zmiana ustawień nie wysyła zapisu")
+	gs.set_setting("units", "kmh")
+
+	# Wylogowanie: postęp zostaje na urządzeniu.
+	await cs.sign_out()
+	_check(cs.status == S.GUEST and not cs.is_signed_in() and int(gs.data["currencies"]["cash"]) == 5700,
+		"wylogowanie: postęp zostaje")
+	_check(not cs.should_offer(), "po wylogowaniu propozycja już się nie pokazuje")
+
+	# Urządzenie B (nowa gra) → logowanie pobiera zapis z chmury bez pytania.
+	gs.data = gs.default_data()
+	gs.save_game()
+	cs.sign_in("google")
+	await _wait_cloud(cs, [S.SYNCED], "nowe urządzenie: pobranie z chmury")
+	_check(int(gs.data["currencies"]["cash"]) == 5700 and int(gs.data["progress"]["races"]) == 5,
+		"nowe urządzenie dostało postęp z chmury")
+	_check(gs.get_setting("units") == "kmh", "ustawienia urządzenia zostają po pobraniu")
+	var on_disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(gs.save_path))
+	_check(on_disk is Dictionary and int(on_disk["currencies"]["cash"]) == 5700, "pobrany postęp zapisany na dysku")
+
+	# Drugie urządzenie zmieniło chmurę, tu bez zmian → pobranie przy sprawdzeniu.
+	fb.edit_cloud("u1", func(d: Dictionary) -> void: d["currencies"]["cash"] = 9100)
+	cs._request_sync()
+	await _wait_cloud(cs, [S.SYNCED], "zmiana z innego urządzenia")
+	_check(int(gs.data["currencies"]["cash"]) == 9100, "pobrano postęp z innego urządzenia")
+
+	# Oba zmienione → okno wyboru; „W CHMURZE” zostaje.
+	fb.edit_cloud("u1", func(d: Dictionary) -> void:
+		d["currencies"]["cash"] = 12000
+		d["progress"]["races"] = 50)
+	gs.data["progress"]["races"] = 6
+	cs._upload_timer.stop()
+	cs._dirty = false
+	cs._request_sync()
+	await _wait_cloud(cs, [S.CHOICE], "różne postępy → wybór")
+	var dlg: Node = _choice_dialog(cs)
+	_check(dlg != null, "okno wyboru na nakładce")
+	_check(cs.choice["local"]["races"] == 6 and cs.choice["cloud"]["races"] == 50
+		and cs.choice["cloud"]["cash"] == 12000 and str(cs.choice["cloud_time"]) != "",
+		"okno wyboru: oba postępy i czas zapisu w chmurze")
+	var patches_before := fb.count("COMMIT")
+	eco.add(&"cash", 1)
+	await _frames(10)
+	_check(fb.count("COMMIT") == patches_before and cs.status == S.CHOICE, "w trakcie wyboru nic się nie wysyła")
+	dlg._choose(false)
+	await _wait_cloud(cs, [S.SYNCED], "wybór: zapis z chmury")
+	_check(int(gs.data["progress"]["races"]) == 50 and int(gs.data["currencies"]["cash"]) == 12000,
+		"zostaje postęp z chmury")
+	_check(FileAccess.file_exists(cs.BACKUP_PATH), "kopia postępu z urządzenia przed pobraniem")
+	_check(fb.count("COMMIT") == patches_before, "pobranie nie wysyła zapisu")
+
+	# Jeszcze raz, tym razem zostaje postęp z urządzenia.
+	fb.edit_cloud("u1", func(d: Dictionary) -> void: d["progress"]["races"] = 70)
+	gs.data["progress"]["races"] = 51
+	cs._request_sync()
+	await _wait_cloud(cs, [S.CHOICE], "znowu różne postępy")
+	cs.resolve_choice(true)
+	await _wait_cloud(cs, [S.SYNCED], "wybór: zapis z urządzenia")
+	cloud = _cloud_doc_payload(fb, "u1")
+	_check(cloud is Dictionary and int(cloud["progress"]["races"]) == 51, "chmura ma postęp z urządzenia")
+	var cloud_backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(cs.CLOUD_BACKUP_PATH))
+	_check(cloud_backup is Dictionary and int(cloud_backup["progress"]["races"]) == 70,
+		"kopia zastąpionego zapisu z chmury")
+
+	# Wysyłanie, gdy chmura zmieniła się w międzyczasie (warunek updateTime) → porównanie, wybór.
+	fb.edit_cloud("u1", func(d: Dictionary) -> void: d["progress"]["races"] = 80)
+	eco.add(&"cash", 5)
+	await _wait_cloud(cs, [S.CHOICE], "konflikt przy wysyłaniu → wybór")
+	_check(fb.count_status(400) + fb.count_status(409) > 0, "Firestore odrzucił nieaktualny zapis (warunek)")
+	cs.resolve_choice(true)
+	await _wait_cloud(cs, [S.SYNCED], "po wyborze")
+
+	# Chmura ciągle odrzuca zapis (warunek wersji): kilka prób, potem przerwa zamiast pętli.
+	fb.reject_commits = true
+	var commits := fb.count("COMMIT")
+	eco.add(&"cash", 3)
+	await _wait_cloud(cs, [S.OFFLINE], "odrzucany zapis")
+	_check(cs.status == S.OFFLINE and fb.count("COMMIT") - commits == cs.MAX_CONFLICTS,
+		"odrzucany zapis: %d prób, potem przerwa (%d)" % [cs.MAX_CONFLICTS, fb.count("COMMIT") - commits])
+	await _frames(5)
+	_check(fb.count("COMMIT") - commits == cs.MAX_CONFLICTS, "odrzucany zapis: bez kolejnych prób przed przerwą")
+	fb.reject_commits = false
+	await _wait_cloud(cs, [S.SYNCED], "zapis po przerwie")
+	_check(cs.status == S.SYNCED, "po przerwie zapis przechodzi")
+
+	# Brak sieci: czeka i wysyła później.
+	fb.offline = true
+	eco.add(&"cash", 10)
+	await _wait_cloud(cs, [S.OFFLINE], "brak sieci")
+	var cash_now: int = eco.get_amount(&"cash")
+	fb.offline = false
+	await _wait_cloud(cs, [S.SYNCED], "sieć wróciła")
+	cloud = _cloud_doc_payload(fb, "u1")
+	_check(cloud is Dictionary and int(cloud["currencies"]["cash"]) == cash_now, "po powrocie sieci zapis w chmurze")
+
+	# Usunięcie konta tuż po zalogowaniu.
+	_check(cs.status_text().begins_with("Postęp zapisany w chmurze"), "tekst stanu po zapisie")
+	await cs.delete_account()
+	await _wait_cloud(cs, [S.GUEST], "usunięcie konta")
+	_check(not fb.docs.has("u1") and not fb.users.values().has("u1"), "usunięte konto i dokument")
+	_check(int(gs.data["currencies"]["cash"]) == cash_now, "po usunięciu konta postęp zostaje na urządzeniu")
+	var meta_file: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEST_CLOUD_META))
+	_check(meta_file is Dictionary and not meta_file.has("refresh_token"), "sesja usunięta z urządzenia")
+
+	# Usunięcie po starym logowaniu: najpierw ponowne logowanie (to samo konto).
+	fb.next_uid = "u2"
+	fb.auth_age = 1000
+	cs.sign_in("google")
+	await _wait_cloud(cs, [S.SYNCED], "logowanie u2")
+	cs.delete_account()
+	await _wait_cloud(cs, [S.REAUTH], "stare logowanie → ponowne logowanie")
+	_check(fb.docs.has("u2"), "przed ponownym logowaniem nic nie jest usuwane")
+	eco.add(&"cash", 1)
+	await _frames(3)
+	_check(cs._upload_timer.is_stopped(), "w trakcie usuwania nic się nie wysyła")
+	fb.auth_age = 0
+	fb.next_uid = "u3"
+	cs.sign_in("google")
+	await _wait_cloud(cs, [S.REAUTH], "inne konto przy ponownym logowaniu")
+	_check(cs.last_error.begins_with("To inne konto") and fb.docs.has("u2"), "inne konto: odmowa")
+	fb.next_uid = "u2"
+	cs.sign_in("google")
+	await _wait_cloud(cs, [S.GUEST], "ponowne logowanie → usunięcie")
+	_check(not fb.docs.has("u2") and not fb.users.values().has("u2"), "usunięte po ponownym logowaniu")
+
+	# Sesja unieważniona (konto usunięte na stronie usuwania) → gość z komunikatem.
+	fb.next_uid = "u4"
+	cs.sign_in("google")
+	await _wait_cloud(cs, [S.SYNCED], "logowanie u4")
+	fb.users.clear()
+	cs._id_token = ""
+	cs._request_sync()
+	await _wait_cloud(cs, [S.GUEST], "unieważniona sesja")
+	_check(not cs.is_signed_in() and cs.last_error.begins_with("Sesja wygasła"), "unieważniona sesja: komunikat")
+
+	# Błąd logowania (okno zablokowane) → gość z podpowiedzią.
+	fb.fail_with = "auth/popup-blocked"
+	cs.sign_in("google")
+	await _wait_cloud(cs, [S.GUEST], "zablokowane okno")
+	_check(cs.last_error.contains("jeszcze raz"), "zablokowane okno: podpowiedź")
+	fb.fail_with = ""
+
+	await _test_cloud_ui(gs, cs, fb)
+
+	# Sprzątanie: prawdziwa sesja i konfiguracja.
+	for c in cs.overlay().get_children():
+		if c.has_method("is_save_choice"):
+			c.queue_free()
+	cs.transport = null
+	cs.provider_override = null
+	cs.upload_delay = cs.UPLOAD_DELAY
+	cs.retry_delay = cs.RETRY_DELAY
+	cs.meta_path = real_meta
+	for path in [TEST_CLOUD_META, cs.BACKUP_PATH, cs.CLOUD_BACKUP_PATH]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	cs.load_config()
+	cs.reload_meta()
+
+
+## Okna konta, wyboru i propozycji: treść według stanu i układ na telefonie (360x190) i komputerze.
+func _test_cloud_ui(gs: Node, cs: Node, fb: FakeFirebase) -> void:
+	var S: Dictionary = cs.Status
+	var dialog_script: GDScript = load("res://scripts/ui/account_dialog.gd")
+	var choice_script: GDScript = load("res://scripts/ui/save_choice_dialog.gd")
+	for area: Vector2 in [Vector2(360, 190), Vector2(480, 270)]:
+		var host := Control.new()
+		host.size = area
+		root.add_child(host)
+		var d: Control = dialog_script.open(host)
+		await process_frame
+		d.top_level = false
+		d.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		await _frames(2)
+		_check(d.button_texts() == PackedStringArray(["ZALOGUJ PRZEZ GOOGLE", "ZAMKNIJ", "PRYWATNOŚĆ"]),
+			"okno konta (gość): %s" % [d.button_texts()])
+		var issues := _cloud_audit(cs, area)
+		_check(issues.is_empty(), "układ okna konta (gość) w %s: %s" % [area, issues])
+		# Zalogowany.
+		fb.next_uid = "u9"
+		cs.sign_in("google")
+		await _wait_cloud(cs, [S.SYNCED], "logowanie z okna konta")
+		await _frames(2)
+		_check(d.button_texts() == PackedStringArray(["WYLOGUJ", "USUŃ KONTO I DANE", "ZAMKNIJ"]),
+			"okno konta (zalogowany): %s" % [d.button_texts()])
+		issues = _cloud_audit(cs, area)
+		_check(issues.is_empty(), "układ okna konta (zalogowany) w %s: %s" % [area, issues])
+		# Ponowne logowanie przy usuwaniu.
+		fb.auth_age = 1000
+		cs._id_token = ""
+		cs.delete_account()
+		await _wait_cloud(cs, [S.REAUTH], "okno konta: ponowne logowanie")
+		await _frames(2)
+		_check(d.button_texts() == PackedStringArray(["ZALOGUJ PRZEZ GOOGLE", "ANULUJ"]),
+			"okno konta (ponowne logowanie): %s" % [d.button_texts()])
+		issues = _cloud_audit(cs, area)
+		_check(issues.is_empty(), "układ okna ponownego logowania w %s: %s" % [area, issues])
+		cs.cancel_delete()
+		await _wait_cloud(cs, [S.SYNCED], "anulowane usuwanie")
+		fb.auth_age = 0
+		await cs.sign_out()
+		host.queue_free()
+		await process_frame
+
+		# Okno wyboru zapisu z trzema autami.
+		var local: Dictionary = gs.default_data()
+		local["garage"]["owned"] = CarDB.ORDER.duplicate()
+		local["progress"]["best_times"] = {"hayate_epr": 12.901, "kessler_k140": 11.224, "falke_r9rs": 9.871}
+		local["currencies"]["cash"] = 1234567
+		local["progress"]["races"] = 412
+		local["progress"]["wins"] = 230
+		var host2 := Control.new()
+		host2.size = area
+		root.add_child(host2)
+		var ch: Control = choice_script.new()
+		ch.setup({"local": CloudSync.summary(local), "cloud": CloudSync.summary(gs.default_data()),
+			"local_time": "12.12.2026, 14:03", "cloud_time": "11.12.2026, 09:41"})
+		host2.add_child(ch)
+		await _frames(2)
+		issues = _cloud_audit(cs, area)
+		_check(issues.is_empty(), "układ okna wyboru w %s: %s" % [area, issues])
+		host2.queue_free()
+		await process_frame
+
+	# Propozycja po pierwszej wygranej: raz, tylko gościowi.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_CLOUD_META))
+	cs.reload_meta()
+	_check(cs.should_offer(), "propozycja dostępna dla gościa")
+	var shown := 0
+	for won in [false, true, true]:
+		var res: Control = load("res://scenes/result/result_screen.tscn").instantiate()
+		res.cloud_offer_delay = 0.05
+		root.add_child(res)
+		await process_frame
+		res.show_result({"won": won, "rival_nick": "Rywal", "level": 3, "et": 15.2, "rival_et": 15.9,
+			"reaction": 0.21, "sixty": 2.6, "speed_text": "150 km/h", "best": 15.0},
+			{"total": 250, "items": [["Za udział (poziom 3)", 250]]})
+		var t := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t < 400:
+			await process_frame
+		var offer: Node = null
+		for c in res.get_children():
+			if c.get_script() == dialog_script:
+				offer = c
+		if offer != null:
+			shown += 1
+			_check(won and offer.mode == "offer" and offer.button_texts()[0] == "ZALOGUJ PRZEZ GOOGLE"
+				and offer.button_texts()[1] == "NIE TERAZ", "propozycja po wygranej: %s" % [offer.button_texts()])
+			var issues := _cloud_audit(cs, root.get_visible_rect().size)
+			_check(issues.is_empty(), "układ propozycji: %s" % [issues])
+			_check(not cs.should_offer(), "propozycja oznaczona jako pokazana")
+		res.queue_free()
+		await process_frame
+	_check(shown == 1, "propozycja tylko raz i tylko po wygranej (pokazana %d razy)" % shown)
+
+
+## Atrapa Firebase (Authentication + Firestore REST) do testów CloudSave bez sieci. Pilnuje
+## tego samego, co reguły Firestore (tylko własny dokument) i warunków zapisu (updateTime).
+class FakeFirebase:
+	extends RefCounted
+
+	var docs := {}
+	## refresh token → uid
+	var users := {}
+	var offline := false
+	var next_uid := "u1"
+	## Ile sekund temu było logowanie (auth_time w tokenie).
+	var auth_age := 0
+	var fail_with := ""
+	## Każdy zapis odrzucony warunkiem wersji (np. chmura, która nie rozumie warunku).
+	var reject_commits := false
+	var calls: Array = []
+	var _clock := 0
+
+	static func token(uid: String, auth_time: int) -> String:
+		var head := Marshalls.utf8_to_base64('{"alg":"none"}')
+		var body := Marshalls.utf8_to_base64(JSON.stringify({"user_id": uid, "sub": uid, "auth_time": auth_time}))
+		return "%s.%s.x" % [head.replace("=", "").replace("+", "-").replace("/", "_"),
+			body.replace("=", "").replace("+", "-").replace("/", "_")]
+
+	func _tok(uid: String) -> String:
+		return token(uid, int(Time.get_unix_time_from_system()) - auth_age)
+
+	func sign_in(_provider: String) -> Dictionary:
+		await Engine.get_main_loop().process_frame
+		if fail_with != "":
+			return {"ok": false, "error": fail_with}
+		users["rt-" + next_uid] = next_uid
+		return {"ok": true, "idToken": _tok(next_uid), "refreshToken": "rt-" + next_uid, "uid": next_uid,
+			"email": next_uid + "@example.com", "name": "Gracz", "provider": "google.com",
+			"expiresAt": (Time.get_unix_time_from_system() + 3600.0) * 1000.0}
+
+	func count(method: String) -> int:
+		return calls.filter(func(c: Array) -> bool: return c[0] == method).size()
+
+	func count_status(code: int) -> int:
+		return calls.filter(func(c: Array) -> bool: return c[2] == code).size()
+
+	## Zmiana zapisu w chmurze „z innego urządzenia”.
+	func edit_cloud(uid: String, change: Callable) -> void:
+		var d: Dictionary = JSON.parse_string(docs[uid]["fields"]["data"]["stringValue"])
+		change.call(d)
+		var doc := CloudSync.to_document(d, "0.1.0", "Android")
+		_clock += 1
+		doc["updateTime"] = "2026-12-12T10:00:%02d.%06dZ" % [_clock % 60, _clock]
+		docs[uid] = doc
+
+	func _reply(method: String, url: String, code: int, body: Variant) -> Dictionary:
+		calls.append([method, url, code])
+		return {"code": code, "body": JSON.stringify(body) if body != null else ""}
+
+	func _err(method: String, url: String, code: int, msg: String, status := "") -> Dictionary:
+		return _reply(method, url, code, {"error": {"code": code, "message": msg, "status": status}})
+
+	func request(method: String, url: String, headers: PackedStringArray, body: String) -> Dictionary:
+		await Engine.get_main_loop().process_frame
+		if offline:
+			calls.append([method, url, 0])
+			return {"code": 0, "body": ""}
+		var token_uid := ""
+		for h in headers:
+			if h.begins_with("Authorization: Bearer "):
+				token_uid = str(CloudSync.jwt_claims(h.trim_prefix("Authorization: Bearer ")).get("user_id", ""))
+		if "securetoken" in url:
+			var rt := body.get_slice("refresh_token=", 1).uri_decode()
+			if not users.has(rt):
+				return _err(method, url, 400, "TOKEN_EXPIRED")
+			return _reply(method, url, 200, {"id_token": _tok(users[rt]), "refresh_token": rt,
+				"expires_in": "3600", "user_id": users[rt]})
+		if "accounts:delete" in url:
+			var claims := CloudSync.jwt_claims(str(JSON.parse_string(body)["idToken"]))
+			if Time.get_unix_time_from_system() - int(claims.get("auth_time", 0)) > 300:
+				return _err(method, url, 400, "CREDENTIAL_TOO_OLD_LOGIN_AGAIN")
+			for rt in users.keys():
+				if users[rt] == claims.get("user_id"):
+					users.erase(rt)
+			return _reply(method, url, 200, {})
+		if url.ends_with("/documents:commit"):
+			# Zapis z warunkiem (jak Firestore): tylko własny dokument, tylko znane pola.
+			var write: Dictionary = JSON.parse_string(body)["writes"][0]
+			var uid: String = str(write["update"]["name"]).get_slice("/documents/saves/", 1)
+			if token_uid != uid:
+				return _err("COMMIT", url, 403, "Missing or insufficient permissions.", "PERMISSION_DENIED")
+			var pre: Dictionary = write.get("currentDocument", {})
+			if pre.has("exists") and not bool(pre["exists"]) and docs.has(uid):
+				return _err("COMMIT", url, 409, "exists", "ALREADY_EXISTS")
+			if reject_commits or (pre.has("updateTime") and (not docs.has(uid) or docs[uid]["updateTime"] != pre["updateTime"])):
+				return _err("COMMIT", url, 400, "precondition", "FAILED_PRECONDITION")
+			var fields: Dictionary = write["update"]["fields"]
+			for key in fields:
+				if not key in CloudSync.DOC_FIELDS:
+					return _err("COMMIT", url, 403, "field", "PERMISSION_DENIED")
+			_clock += 1
+			var t := "2026-12-12T10:00:%02d.%06dZ" % [_clock % 60, _clock]
+			docs[uid] = {"fields": fields, "updateTime": t}
+			return _reply("COMMIT", url, 200, {"writeResults": [{"updateTime": t}], "commitTime": t})
+		if "/documents/saves/" in url:
+			var uid := url.get_slice("/documents/saves/", 1).get_slice("?", 0)
+			if token_uid != uid:
+				return _err(method, url, 403, "Missing or insufficient permissions.", "PERMISSION_DENIED")
+			match method:
+				"GET":
+					if not docs.has(uid):
+						return _err(method, url, 404, "not found", "NOT_FOUND")
+					return _reply(method, url, 200, docs[uid])
+				"DELETE":
+					docs.erase(uid)
+					return _reply(method, url, 200, {})
+		return _err(method, url, 404, "unknown")

@@ -5,15 +5,15 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 3000x2000x24" godot --path . --rendering-driver opengl3 \
 ##       --resolution 1440x810 -s tools/screenshots.gd -- docs <tryby> [sufiks]
 ## Tryby (po przecinku albo „all”): menu migration dealer garage shop dyno race help hints cold
-## pause loss options (hints: podpowiedzi przed startem krok po kroku, cold: podjazd na zimnych
-## oponach).
+## pause loss options cloud (hints: podpowiedzi przed startem krok po kroku, cold: podjazd na zimnych
+## oponach, cloud: okno konta, wybór zapisu i propozycja zapisu w chmurze po wygranej; bez sieci).
 ## Sufiks trafia do nazw plików (np. „_4x3” → zrzut_menu_4x3.png). Przy każdym zrzucie skrypt
 ## sprawdza układ i wypisuje „UKŁAD:” dla elementów poza ekranem, poza bezpieczną strefą
 ## albo nachodzących na siebie, a na udawanym telefonie także za małych przycisków.
 ## Wcięcia telefonu: --safe-area=lewo,góra,prawo,dół (piksele okna); ekran dotykowy o gęstości
 ## x pikseli na punkt: --touch-dpr=x (np. 3 jak iPhone; przyciski min. 44 pt).
 const ALL_MODES := ["menu", "migration", "dealer", "garage", "shop", "dyno", "race", "help",
-	"hints", "cold", "pause", "loss", "options"]
+	"hints", "cold", "pause", "loss", "options", "cloud"]
 
 var out_dir := ""
 var suffix := ""
@@ -95,9 +95,15 @@ func _run() -> void:
 		suffix = args[2]
 	gs = root.get_node("GameState")
 	gs.save_path = "user://screenshot_save.json"
+	# Logowanie wyłączone (zrzuty bez propozycji zapisu w chmurze), osobny plik sesji.
+	var cs := root.get_node("CloudSave")
+	cs.meta_path = "user://screenshot_cloud.json"
+	cs.provider_override = []
+	cs.reload_meta()
 	for mode in modes:
 		await _mode(mode)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://screenshot_save.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://screenshot_cloud.json"))
 	print("Problemy z układem: ", layout_issues)
 	quit()
 
@@ -198,8 +204,61 @@ func _mode(mode: String) -> void:
 			current_scene._on_reset()
 			await _wait(0.6)
 			await _shot("zrzut_opcje_reset.png")
+		"cloud":
+			await _cloud()
 		_:
 			push_error("Nieznany tryb zrzutów: " + mode)
+
+
+## Logowanie i zapis w chmurze (stany ustawiane bez sieci): okno konta gościa i zalogowanego,
+## potwierdzenie usunięcia konta, wybór zapisu i propozycja po wygranej.
+func _cloud() -> void:
+	var cs := root.get_node("CloudSave")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(cs.meta_path))
+	cs.provider_override = ["google"]
+	cs.load_config('{"apiKey": "x", "authDomain": "x.firebaseapp.com", "projectId": "x", "appId": "x"}')
+	cs.reload_meta()
+	change_scene_to_file("res://scenes/options/options.tscn")
+	await _wait(0.5)
+	await _shot("zrzut_opcje_konto.png")
+	current_scene._on_account()
+	await _wait(0.4)
+	await _shot("zrzut_konto_gosc.png")
+	cs.meta = {"uid": "demo", "email": "gracz@example.com", "provider": "google.com", "refresh_token": "x",
+		"last_sync": int(Time.get_unix_time_from_system()), "offer_shown": true}
+	cs.status = cs.Status.SYNCED
+	cs.changed.emit()
+	await _wait(0.3)
+	await _shot("zrzut_konto_zalogowany.png")
+	var dialog: Node = current_scene.get_child(current_scene.get_child_count() - 1)
+	dialog._ask_delete()
+	await _wait(0.4)
+	await _shot("zrzut_konto_usun.png")
+	change_scene_to_file("res://scenes/main_menu/main_menu.tscn")
+	await _wait(0.5)
+	var other: Dictionary = gs.default_data()
+	other["currencies"]["cash"] = 48210
+	other["progress"]["races"] = 37
+	other["progress"]["wins"] = 19
+	other["progress"]["best_times"] = {"hayate_epr": 13.264}
+	cs.choice = {"local": CloudSync.summary(gs.cloud_payload()), "cloud": CloudSync.summary(other),
+		"local_time": "12.12.2026, 18:42", "cloud_time": "10.12.2026, 21:07"}
+	cs.status = cs.Status.CHOICE
+	cs._show_choice()
+	await _wait(0.4)
+	await _shot("zrzut_konto_wybor.png")
+	for c in cs.overlay().get_children():
+		if c.has_method("is_save_choice"):
+			c.queue_free()
+	# Propozycja po wygranej (gość, pierwsza wygrana).
+	cs.meta = {}
+	cs.status = cs.Status.GUEST
+	gs.data["garage"]["current"] = "hayate_epr"
+	gs.data["progress"]["rival_level"] = 3
+	await _race("", "", "zrzut_konto_propozycja.png")
+	cs.provider_override = []
+	cs.load_config()
+	cs.reload_meta()
 
 
 ## Zrzut, gdy pulsujące obwódki pedałów są najjaśniejsze.

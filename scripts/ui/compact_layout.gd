@@ -135,6 +135,14 @@ static func show_if(c: Control, on: bool) -> void:
 	c.visible = on
 
 
+## Po zmianie wariantu motywu albo rozmiaru czcionki: etykieta i przycisk przeliczają tekst od
+## razu. Bez tego najmniejsza szerokość zostaje ze starej czcionki do następnego rysowania
+## (wysokość już jest nowa), więc pomiar układu w tej samej klatce wychodzi za wąski.
+static func restyle(c: Control) -> void:
+	c.notification(Control.NOTIFICATION_THEME_CHANGED)
+	c.update_minimum_size()
+
+
 ## Etykieta z zawijaniem o szerokości [param w]: wysokość liczy się od razu dla tej szerokości
 ## (kontener ustawi ją dopiero w następnej klatce), więc [method fit_optional] mierzy dobrze.
 static func wrap_width(l: Label, w: float) -> void:

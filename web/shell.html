@@ -365,6 +365,165 @@ body {
 	window.rgApplyLayout = apply;
 })();
 		</script>
+		<script>
+// Logowanie Google (Firebase Authentication) dla zapisu w chmurze: most window.rgAuth między
+// stroną a grą (autoload CloudSave, scripts/autoload/cloud_save.gd).
+// - Gra woła rgAuth.init(konfiguracja) tylko z uzupełnionym config/firebase.json; dopiero wtedy
+//   strona wczytuje Firebase JS SDK (z CDN gstatic, wersja przypięta w SDK niżej).
+// - Okno Google otwiera się od razu w obsłudze dotknięcia (touchend / mouseup) przycisku
+//   logowania: gra podaje jego prostokąt w pikselach canvasu (setZone). Safari blokuje okna
+//   otwarte później, a Godot obsługuje dotyk dopiero w następnej klatce.
+// - Po zalogowaniu strona oddaje grze tokeny ({type: 'signin', ...}) i wylogowuje się z SDK
+//   (sesja w pamięci): dalej sesję i zapis prowadzi gra przez REST (tak samo jak na telefonie).
+// - Przy chowaniu strony (inna karta, zamknięcie) wysyła czekający postęp (fetch keepalive),
+//   który gra przygotowała w setPending.
+(function () {
+	'use strict';
+	var SDK = 'https://www.gstatic.com/firebasejs/13.5.0/';
+	var canvas = document.getElementById('canvas');
+	var st = { cfg: null, fb: null, auth: null, loading: false, failed: false, busy: false, attempt: 0,
+		zones: {}, pending: null, lastTap: 0 };
+	var rgAuth = window.rgAuth = {};
+
+	function emit(obj) {
+		if (typeof rgAuth.onEvent !== 'function') return;
+		try { rgAuth.onEvent(JSON.stringify(obj)); } catch (e) { console.error(e); }
+	}
+
+	rgAuth.init = function (cfgJson) {
+		if (st.cfg) return;
+		try { st.cfg = JSON.parse(cfgJson); } catch (e) { return; }
+		st.loading = true;
+		Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js')]).then(function (m) {
+			var app = m[0].initializeApp({
+				apiKey: st.cfg.apiKey, authDomain: st.cfg.authDomain,
+				projectId: st.cfg.projectId, appId: st.cfg.appId,
+			}, 'rev-garage');
+			st.fb = m[1];
+			// Sesja tylko w pamięci strony: po przekazaniu tokenów do gry SDK niczego nie trzyma.
+			st.auth = m[1].initializeAuth(app, {
+				persistence: m[1].inMemoryPersistence,
+				popupRedirectResolver: m[1].browserPopupRedirectResolver,
+			});
+			st.auth.languageCode = 'pl';
+			if (st.cfg.emulator && st.cfg.emulator.auth) {
+				m[1].connectAuthEmulator(st.auth, st.cfg.emulator.auth, { disableWarnings: true });
+			}
+			st.loading = false;
+			emit({ type: 'ready', ok: true });
+		}).catch(function (e) {
+			console.error(e);
+			st.loading = false;
+			st.failed = true;
+			emit({ type: 'ready', ok: false });
+		});
+	};
+
+	function providerFor(name) {
+		if (name === 'google') {
+			var p = new st.fb.GoogleAuthProvider();
+			p.setCustomParameters({ prompt: 'select_account' });
+			return p;
+		}
+		// Kolejni dostawcy (Facebook, Apple) dochodzą tutaj: FacebookAuthProvider, OAuthProvider('apple.com').
+		return null;
+	}
+
+	// Zwraca: 'started', 'busy', 'not-ready' (SDK jeszcze się wczytuje), 'unavailable'.
+	function start(name) {
+		if (st.busy) return 'busy';
+		if (!st.auth) return st.loading ? 'not-ready' : 'unavailable';
+		var provider = providerFor(name);
+		if (!provider) return 'unavailable';
+		st.busy = true;
+		var id = ++st.attempt;
+		var fb = st.fb;
+		fb.signInWithPopup(st.auth, provider).then(function (cred) {
+			var u = cred.user;
+			return u.getIdTokenResult().then(function (tr) {
+				var out = { type: 'signin', ok: true, idToken: tr.token, refreshToken: u.refreshToken,
+					uid: u.uid, email: u.email || '', name: u.displayName || '',
+					provider: (u.providerData[0] && u.providerData[0].providerId) || provider.providerId,
+					expiresAt: Date.parse(tr.expirationTime) };
+				return fb.signOut(st.auth).catch(function () {}).then(function () {
+					if (id === st.attempt) emit(out);
+				});
+			});
+		}).catch(function (e) {
+			if (id === st.attempt) emit({ type: 'signin', ok: false, error: (e && e.code) || String(e) });
+		}).then(function () {
+			if (id === st.attempt) st.busy = false;
+		});
+		return 'started';
+	}
+
+	rgAuth.signIn = start;
+	rgAuth.cancel = function () { st.attempt++; st.busy = false; };
+	rgAuth.setZone = function (id, provider, x, y, w, h) {
+		st.zones[id] = { provider: provider, x: x, y: y, w: w, h: h };
+	};
+	rgAuth.clearZone = function (id) { delete st.zones[id]; };
+	rgAuth.setPending = function (json) {
+		try { st.pending = json ? JSON.parse(json) : null; } catch (e) { st.pending = null; }
+	};
+	rgAuth.state = function () {
+		return JSON.stringify({ ready: !!st.auth, loading: st.loading, failed: st.failed, busy: st.busy,
+			zones: st.zones, pending: !!st.pending });
+	};
+
+	// Dotknięcie przycisku logowania (piksele canvasu jak w grze).
+	function tap(clientX, clientY) {
+		var ids = Object.keys(st.zones);
+		if (!ids.length) return;
+		var r = canvas.getBoundingClientRect();
+		if (r.width <= 0 || r.height <= 0) return;
+		var x = (clientX - r.left) * canvas.width / r.width;
+		var y = (clientY - r.top) * canvas.height / r.height;
+		for (var i = 0; i < ids.length; i++) {
+			var z = st.zones[ids[i]];
+			if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) {
+				var now = Date.now();
+				if (now - st.lastTap < 400) return;
+				st.lastTap = now;
+				emit({ type: 'tap', provider: z.provider, status: start(z.provider) });
+				return;
+			}
+		}
+	}
+	canvas.addEventListener('touchend', function (e) {
+		if (e.changedTouches.length === 1 && e.touches.length === 0) {
+			tap(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+		}
+	}, true);
+	canvas.addEventListener('mouseup', function (e) {
+		if (e.button === 0) tap(e.clientX, e.clientY);
+	}, true);
+
+	// Chowanie strony: wysłanie czekającego postępu nawet wtedy, gdy karta zaraz zniknie.
+	function flush() {
+		var p = st.pending;
+		if (!p) return;
+		st.pending = null;
+		try {
+			fetch(p.url, { method: p.method, headers: p.headers, body: p.body, keepalive: true })
+				.then(function (res) {
+					return res.text().then(function (t) {
+						emit({ type: 'flushed', status: res.status, hash: p.hash, body: t });
+					});
+				})
+				.catch(function () { emit({ type: 'flushed', status: 0, hash: p.hash }); });
+		} catch (e) {
+			console.error(e);
+		}
+	}
+	document.addEventListener('visibilitychange', function () {
+		var visible = document.visibilityState === 'visible';
+		if (!visible) flush();
+		emit({ type: 'page', visible: visible });
+	});
+	window.addEventListener('pagehide', flush);
+})();
+		</script>
 		<script src="$GODOT_URL"></script>
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;

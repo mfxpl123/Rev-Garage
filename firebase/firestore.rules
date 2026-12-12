@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// Reguły Cloud Firestore dla zapisu postępu Rev Garage (wklej w konsoli Firebase:
+// Firestore Database → Reguły, albo wgraj: firebase deploy --only firestore:rules).
+//
+// Każdy gracz ma jeden dokument saves/{uid}, gdzie uid to identyfikator jego konta Firebase.
+// Gracz może czytać, zapisywać i usuwać tylko swój dokument; wszystko inne jest zamknięte.
+// Zapis musi mieć tylko znane pola (jak CloudSync.to_document w scripts/cloud/cloud_sync.gd).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validSave() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['data', 'hash', 'save_version', 'game_version', 'platform'])
+        && d.keys().hasAll(['data', 'hash'])
+        && d.data is string && d.data.size() > 0 && d.data.size() < 200000
+        && d.hash is string && d.hash.size() == 64
+        && (!('save_version' in d) || d.save_version is int)
+        && (!('game_version' in d) || (d.game_version is string && d.game_version.size() <= 32))
+        && (!('platform' in d) || (d.platform is string && d.platform.size() <= 32));
+    }
+
+    match /saves/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validSave();
+    }
+
+    // Wszystko poza saves/{uid}: brak dostępu.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
